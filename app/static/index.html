@@ -193,6 +193,8 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 .dayh{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 8px}
 .dayh b{font-size:16px}
 .dayh[hidden]{display:none}
+.op .nosit{color:var(--mut);font-weight:500;font-size:14.5px}.op .opx{margin-top:4px;font-size:13.5px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#fCtx:empty{display:none}#fCtx{margin:2px 0 6px}
 /* фон дня */
 .dwc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
 .dwc[hidden]{display:none}
@@ -347,6 +349,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 </div></nav>
 <div id="fin" role="dialog" aria-modal="true" aria-labelledby="finH"><div class="fin-in">
   <h2 id="finH">Подвести итог</h2><p class="note" id="finSub" style="margin:0 0 12px"></p>
+  <div class="f"><label for="fSit">Что происходило</label><div class="note" id="fCtx"></div><textarea id="fSit" rows="2" placeholder="С чего началось: где был, что случилось, о чём думал"></textarea></div>
   <div class="f"><div class="lab">Уровень в конце (0–10) <small id="fLvTxt"></small></div><div class="scale" id="fScale"></div></div>
   <div class="f"><div class="lab">Что помогло / Что я сделал?</div><div class="chips" id="fHelp"></div><textarea id="fHelpT" rows="1" placeholder="Другое…" aria-label="Другое"></textarea></div>
   <div class="f"><label for="fSum">Итог</label><textarea id="fSum" rows="2" placeholder="Чем закончилось, что понял"></textarea></div>
@@ -511,7 +514,7 @@ function render(){
   {const bs=bgStat(entries.filter(e=>e.ts>Date.now()-7*864e5));$("sum").innerHTML=`<span>За 7 дней: <b>${wk.length}</b> ${plural(wk.length)}</span><span>Средний уровень: <b>${avg}</b></span><span>Максимум: <b>${mx}</b></span>`+(bs?`<span style="flex-basis:100%">Фон дней: ${[1,2,3].map(v=>`<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${BG[v].c};margin:0 3px 0 6px"></i><b>${bs.c[v]}</b>`).join("")} <span class="note">(${bs.n} ${bs.n%10===1&&bs.n%100!==11?"день":bs.n%10>=2&&bs.n%10<=4&&(bs.n%100<12||bs.n%100>14)?"дня":"дней"} отмечено)</span></span>`:"")}
   const op=sorted().filter(e=>e.open);
   $("openBox").hidden=!op.length;
-  $("openList").innerHTML=op.map(e=>{const sit=sitOf(e);return `<article class="op" data-id="${esc(e.id)}"><div class="top"><span class="pill">идёт ${esc(fmtDur(Date.now()-e.ts))}</span>${e.level!=null?`<span class="mini" style="background:${col(e.level)}">${e.level}</span>`:""}<span class="note">с ${esc(fmt(e.ts))}</span></div>${sit?`<div class="t">${esc(sit)}</div>`:""}<div class="act"><button class="ghost prim" data-a="fin" type="button">Подвести итог</button><button class="ghost" data-a="edit" type="button">Дописать</button></div></article>`}).join("");
+  $("openList").innerHTML=op.map(e=>{const sit=sitOf(e);return `<article class="op" data-id="${esc(e.id)}"><div class="top"><span class="pill">идёт ${esc(fmtDur(Date.now()-e.ts))}</span>${e.level!=null?`<span class="mini" style="background:${col(e.level)}">${e.level}</span>`:""}<span class="note">с ${esc(fmt(e.ts))}</span></div>${sit?`<div class="t">${esc(sit)}</div>`:`<div class="t nosit">Без описания — что происходит? Можно дописать сейчас или при итоге.</div>`}${(()=>{const x=[bodyOf(e)&&"тело: "+bodyOf(e),thOf(e)&&"мысли: "+thOf(e)].filter(Boolean).join(" · ");return x?`<div class="note opx">${esc(x)}</div>`:""})()}<div class="act"><button class="ghost prim" data-a="fin" type="button">Подвести итог</button><button class="ghost" data-a="edit" type="button">Дописать</button></div></article>`}).join("");
   const v=sorted().filter(e=>!isDay(e)&&(calDay?dayKey(e.ts)===calDay:!e.open));renderCal();renderDays();
   $("list").innerHTML=v.length?v.map(e=>{const body=bodyOf(e),help=helpOf(e),sit=sitOf(e),th=thOf(e),nt=noteOf(e);
     return `<article class="e" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(fmt(e.ts))}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${body?`<div><dt>Что чувствую в теле: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Мысли: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Что помогло / сделал: </dt><dd>${esc(help)}</dd></div>`:""}${nt?`<div><dt>Комментарий: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Итог: </dt><dd>${esc(e.summary)}</dd></div>`:""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосовая${esc(vdur(v))} — прислать в чат</button>`:"").join(" ")}<div class="act"><button class="ghost" data-a="edit" type="button">Изменить</button><button class="ghost" data-a="del" type="button">Удалить</button></div></div></article>`}).join(""):(calDay?`<div class="empty">В этот день записей нет.</div>`:`<div class="empty">Пока пусто. Нажми «Новая запись» на главной.</div>`);
@@ -537,7 +540,7 @@ function renderFin(){const e=finE();if(!e)return;
   $("fHelp").innerHTML=quick.help.map(v=>`<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${finSel.includes(v)}">${esc(v)}</button>`).join("");
   const end=finEnd||Date.now();$("fEndL").textContent=(finEnd?fmt(finEnd):"сейчас")+" · длилось "+fmtDur(end-e.ts)}
 function openFinish(id){const e=entries.find(x=>x.id===id);if(!e)return;finId=id;finLv=e.levelEnd??null;finSel=ru(e.help).filter(x=>quick.help.includes(x));finEnd=e.endTs||null;
-  $("fSum").value=e.summary||"";$("fHelpT").value="";$("finSub").textContent=`Началось ${fmt(e.ts)}`+(e.level!=null?` · уровень в начале ${e.level}`:"");$("fEndBox").classList.remove("on");renderFin();$("fin").classList.add("on")}
+  $("fSum").value=e.summary||"";$("fHelpT").value="";$("fSit").value=e.sit||"";$("fCtx").textContent=[ru(e.sitQ).join(", "),bodyOf(e)&&"Тело: "+bodyOf(e),thOf(e)&&"Мысли: "+thOf(e)].filter(Boolean).join(" · ");$("finSub").textContent=`Началось ${fmt(e.ts)}`+(e.level!=null?` · уровень в начале ${e.level}`:"");$("fEndBox").classList.remove("on");renderFin();$("fin").classList.add("on")}
 $("fScale").onclick=ev=>{const b=ev.target.closest(".lv");if(b){finLv=+b.dataset.l===finLv?null:+b.dataset.l;renderFin()}};
 $("fHelp").onclick=ev=>{const b=ev.target.closest(".chip");if(!b)return;const v=b.dataset.v;finSel=finSel.includes(v)?finSel.filter(x=>x!==v):[...finSel,v];b.setAttribute("aria-pressed",finSel.includes(v))};
 $("fEndB").onclick=()=>{$("fEndBox").classList.toggle("on");$("fEnd").value=toLocal(finEnd||Date.now())};
@@ -546,7 +549,7 @@ $("fNo").onclick=()=>{$("fin").classList.remove("on");finId=null};
 $("fin").onclick=ev=>{if(ev.target.id==="fin")$("fNo").onclick()};
 $("fOk").onclick=async()=>{const e=finE();if(!e)return;const rec={...e};delete rec.id;delete rec.saved;
   let end=finEnd||Date.now();if(end<e.ts)end=e.ts;
-  rec.open=false;rec.endTs=end;rec.levelEnd=finLv;rec.summary=$("fSum").value.trim();
+  rec.open=false;rec.endTs=end;rec.levelEnd=finLv;rec.summary=$("fSum").value.trim();rec.sit=$("fSit").value.trim();
   rec.help=[...new Set([...ru(e.help),...finSel])];rec.helpT=[e.helpT,$("fHelpT").value.trim()].filter(Boolean).join(", ");
   $("fOk").disabled=true;
   try{await saveRec(finId,rec);$("fin").classList.remove("on");flash(`Запись закрыта ✓ · длилось ${fmtDur(end-e.ts)}`);finId=null}catch(err){flash("Не получилось сохранить итог")}
