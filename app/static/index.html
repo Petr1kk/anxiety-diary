@@ -918,7 +918,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
     const probe=document.createElement("div");probe.style.cssText="position:absolute;width:0;height:0;background:var(--bg);color:var(--card)";document.body.appendChild(probe);
     const paint=()=>{const cs=getComputedStyle(probe),bg=hex(cs.backgroundColor),card=hex(cs.color);
       try{if(bg&&tg.setBackgroundColor)tg.setBackgroundColor(bg)}catch(e){}
-      try{if(card&&tg.setHeaderColor)tg.setHeaderColor(card)}catch(e){}
+      try{if(bg&&tg.setHeaderColor)tg.setHeaderColor(bg)}catch(e){}
       try{if(card&&tg.setBottomBarColor)tg.setBottomBarColor(card)}catch(e){}};
     paint();new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","style","class"]});
     try{tg.onEvent&&tg.onEvent("themeChanged",paint)}catch(e){}
@@ -930,6 +930,65 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
 body.native-btns .card>.row{display:none}
 body.native-btns.native-main-only .card>.row{display:flex;position:static;box-shadow:none}
 body.native-btns.native-main-only #saveB{display:none}
+</style>
+<style id="design">
+/* ===== Дизайн-слой «Тихая тетрадь» — правила в DESIGN.md ===== */
+:root{
+  --bg:light-dark(#EEF3EF,#0E1714);--card:light-dark(#FFFFFF,#15211C);--gs:light-dark(#E2ECE5,#1D2B25);
+  --line:light-dark(#D3DED7,#263731);--ink:light-dark(#13201A,#E6EEE9);--mut:light-dark(#5A6B62,#8FA399);
+  --g:light-dark(#1E6A45,#9BD8B0);--gi:light-dark(#FFFFFF,#0E1714);--acc:#F0A93B;--acc-ink:#2A1A00;
+  --r-lg:20px;--r-md:14px;--r-sm:12px;
+  --lift:light-dark(0 1px 2px rgba(19,32,26,.06),none);
+}
+body{font-size:15.5px;letter-spacing:.005em;-webkit-font-smoothing:antialiased}
+/* шапка — продолжение фона, без цветной полосы */
+header{background:var(--bg);color:var(--ink);padding:14px max(4vw,14px) 10px}
+header h1,#hTitle{font-size:24px;font-weight:750;letter-spacing:-.015em;line-height:1.15}
+header p,header small,#st{color:var(--mut)!important;opacity:1!important}
+header .back{background:var(--gs);color:var(--ink);border:0;border-radius:var(--r-sm)}
+.card{margin-top:0}
+/* поверхности: одна толщина рамки, без декоративных теней и полосок */
+.f,.sec,.tile,.e,.rep,.op,.big,.shi{border:1px solid var(--line);box-shadow:var(--lift)}
+.f,.sec,.rep,.tile,.big{border-radius:var(--r-lg)}
+.e,.op,.shi{border-radius:var(--r-md)}
+.f:first-child,.big{border-top-width:1px;border-top-color:var(--line)}
+.card>.row{border-radius:var(--r-lg);box-shadow:0 -6px 20px -14px rgba(0,0,0,.35)}
+/* главная */
+.big{padding:16px 16px;gap:14px}
+.big .ic{border-radius:var(--r-md)}
+.tile{min-height:112px;padding:14px 14px 12px}
+.tile b{font-size:16px;font-weight:700;letter-spacing:-.005em}
+.tile.acc{background:var(--acc);border-color:transparent;color:var(--acc-ink)}
+.tile.acc small,.tile.acc svg{color:var(--acc-ink)!important;opacity:.85}
+/* кнопки: основная залитая, вторичная — мягкая заливка */
+.save{border-radius:var(--r-md);font-weight:700;letter-spacing:.005em}
+.save.alt{background:var(--gs);color:var(--g);border:0}
+.ghost{background:var(--gs);border:0;border-radius:var(--r-sm);font-weight:600}
+.ghost.prim,.prim{background:var(--g)!important;color:var(--gi)!important}
+/* переключатели — сегменты */
+.seg{background:var(--gs);padding:4px;border-radius:var(--r-sm);gap:4px}
+.seg button{border:0;background:transparent;border-radius:9px;color:var(--mut);min-height:40px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);border:0;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+/* чипы */
+.chip{background:var(--gs);border:1.5px solid transparent;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--g);color:var(--gi);border-color:var(--g)}
+.chip.add{background:transparent;border:1.5px dashed var(--line);color:var(--g)}
+/* поля ввода */
+textarea,input[type=text],input[type=datetime-local],input:not([type]){background:var(--bg);border:1.5px solid var(--line);border-radius:var(--r-sm)}
+textarea:focus,input:focus{border-color:var(--g);outline:none;box-shadow:0 0 0 3px light-dark(rgba(30,106,69,.12),rgba(155,216,176,.14))}
+/* шкала уровня: невыбранные тихие, выбранный — цвет уровня */
+.lv{background:var(--gs);color:var(--ink);border-radius:var(--r-sm)}
+/* разделы записи */
+.sec .si{border-radius:10px}
+.sec.done .si{background:var(--g);color:var(--gi)}
+/* нижнее меню: активный пункт — мягкая «таблетка» под иконкой */
+nav.tabs{background:var(--card);border-top:1px solid var(--line)}
+nav.tabs button svg{padding:3px 14px;box-sizing:content-box;border-radius:999px;transition:background .15s}
+nav.tabs button[aria-current=page]{color:var(--g)}
+nav.tabs button[aria-current=page] svg{background:var(--gs)}
+/* заголовки внутри экранов */
+.scr h2,.wrap h2{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.note,small{color:var(--mut)}
 </style>
 </body>
 </html>
