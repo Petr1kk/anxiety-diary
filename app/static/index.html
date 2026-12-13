@@ -58,12 +58,12 @@ textarea{min-height:52px}textarea:focus,input:focus{border-color:var(--g);outlin
 .has-mic .mic{display:grid}
 .time{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:16px}
 .time b{color:var(--ink)}
-.link{background:none;border:0;color:var(--g);font-weight:600;text-decoration:underline;padding:8px 0;font-size:14px}
+.link{background:none;border:0;color:var(--g);font-weight:600;text-decoration:underline;padding:8px 0;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
 #dtBox{display:none;width:100%}#dtBox.on{display:flex;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px}
 .chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px}
 .chip[aria-pressed=true]{background:var(--g);border-color:var(--g);color:var(--gi);font-weight:600}
-.scale{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}
+.scale{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .lv{height:52px;border-radius:10px;border:0;font-weight:700;font-size:17px;background:var(--gs);color:var(--ink)}
 .lv[aria-pressed=true]{color:#fff;transform:scale(1.08);box-shadow:0 6px 14px -6px rgba(0,0,0,.5)}
 .sc-l{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:6px}
@@ -79,9 +79,9 @@ textarea{min-height:52px}textarea:focus,input:focus{border-color:var(--g);outlin
 .qrow{display:flex;gap:6px;margin-bottom:6px}.qrow input{flex:1;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;font-size:16px;min-height:42px}
 .qrow button{min-width:44px;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-weight:700}
 .qbar{display:flex;gap:8px;margin:4px 0 10px;flex-wrap:wrap}.qbar button{min-height:40px}
-.lab .link{padding:4px 0;font-size:13px}
+.lab .link{padding:4px 2px;font-size:13px;min-height:44px}
 #msg{font-size:14px;color:var(--g);min-height:20px;margin-top:8px;font-weight:600}
-@media(max-width:420px){.lv{height:46px;font-size:15px;border-radius:8px}.scale{gap:3px}}
+@media(max-width:420px){.lv{height:46px;font-size:16px}}
 </style>
 <style>
 h2{font-size:20px;margin:34px 0 12px;font-weight:800}
@@ -711,11 +711,10 @@ let cur="home";
 function go(s){if(!TITLES[s])s="home";cur=s;document.querySelectorAll(".scr").forEach(x=>x.hidden=x.dataset.s!==s);
   $("hTitle").textContent=s==="rec"&&editId?"Изменить запись":TITLES[s];$("backB").hidden=s==="home";
   document.querySelectorAll("nav.tabs [data-go]").forEach(b=>{if(b.dataset.go===s)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  try{if(TG&&TG.BackButton){if(s==="home")TG.BackButton.hide();else TG.BackButton.show()}}catch(e){}
-  if(s!=="help")stopBreath();window.scrollTo(0,0)}
+  if(s!=="help")stopBreath();window.scrollTo(0,0);try{window.__onScreen&&window.__onScreen(s)}catch(e){}}
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-go]");if(b)go(b.dataset.go)});
 $("backB").onclick=()=>go("home");
-try{if(TG&&TG.BackButton)TG.BackButton.onClick(()=>go("home"))}catch(e){}
+
 $("hDate").textContent=new Date().toLocaleDateString("ru-RU",{weekday:"short",day:"numeric",month:"long"});
 function updPv(only){(only?[only]:document.querySelectorAll(".sec[data-k]")).forEach(d=>{const k=d.dataset.k;const t=[k==="body"?[...bmap].map(z=>ZN[z]).join(", "):"",...sel[k],$(TA[k]).value.trim()].filter(Boolean).join(", ")+(k==="note"&&voices.length?" · голосовых: "+voices.length:"");
   d.querySelector(".pv").textContent=t||"Нажми, чтобы добавить";d.classList.toggle("done",!!t)})}
@@ -827,6 +826,7 @@ body.kb-open nav.tabs{display:none}
 body.kb-open .card>.row{position:static;box-shadow:none}
 body.kb-open{padding-bottom:16px}
 body.kb-open #msg{bottom:8px}
+body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
 @media (orientation:landscape) and (max-height:520px){
   body.kb-open header{display:none}
   body.kb-open .sec>summary{min-height:44px;padding:6px 12px}
@@ -841,7 +841,9 @@ body.kb-open #msg{bottom:8px}
   // ставим поле по центру видимой части экрана (над клавиатурой)
   function center(){const el=document.activeElement;if(!isField(el))return;
     try{el.scrollIntoView({block:"center",behavior:"auto"})}catch(e){el.scrollIntoView()}}
-  function centerSoon(){center();setTimeout(center,120);setTimeout(center,350)}
+  const setVvh=()=>document.documentElement.style.setProperty("--vvh",(window.visualViewport?visualViewport.height:innerHeight)+"px");
+  setVvh();
+  function centerSoon(){setVvh();center();setTimeout(()=>{setVvh();center()},120);setTimeout(center,350)}
   document.addEventListener("focusin",e=>{if(!isField(e.target))return;clearTimeout(blurT);document.body.classList.add("kb-open");centerSoon()});
   document.addEventListener("focusout",e=>{if(!isField(e.target))return;
     // небольшая пауза: при переходе между полями клавиатура не закрывается
@@ -872,5 +874,62 @@ body.kb-open #msg{bottom:8px}
   if(window.visualViewport)visualViewport.addEventListener("resize",watch);
 }
 </script>
+<script>
+/* Нативные кнопки Telegram: «Сохранить» и «Ещё в процессе» внизу, «Назад» в шапке; цвета шапки под тему */
+{
+  const tg=window.Telegram&&Telegram.WebApp;
+  const ok=tg&&tg.initData&&tg.MainButton&&(!tg.isVersionAtLeast||tg.isVersionAtLeast("6.1"));
+  if(ok){
+    const mb=tg.MainButton,sb=(!tg.isVersionAtLeast||tg.isVersionAtLeast("7.10"))&&tg.SecondaryButton?tg.SecondaryButton:null;
+    const form=document.getElementById("form"),saveB=document.getElementById("saveB"),openB=document.getElementById("openB");
+    document.body.classList.add("native-btns");
+    if(!sb)document.body.classList.add("native-main-only");
+    let screen="home";
+    const OVERLAYS=["#codeM","#fin","#momM","#confirm"];
+    const openOverlay=()=>OVERLAYS.map(q=>document.querySelector(q)).find(el=>el&&el.classList.contains("on"));
+    const locked=()=>{const l=document.getElementById("lock");return l&&l.classList.contains("on")};
+    const breathing=()=>{const b=document.getElementById("breath");return b&&(b.classList.contains("on")||b.open)};
+    function sync(){
+      const show=screen==="rec"&&!openOverlay()&&!locked();
+      if(show){mb.setText(saveB.textContent.trim());mb.show();if(sb){sb.setText(openB.textContent.trim());sb.show()}}
+      else{mb.hide();if(sb)sb.hide()}
+      if(tg.BackButton){if(locked()||(screen==="home"&&!openOverlay()))tg.BackButton.hide();else tg.BackButton.show()}
+    }
+    const submit=b=>{if(form.requestSubmit)form.requestSubmit(b);else b.click()};
+    mb.onClick(()=>{try{tg.HapticFeedback.impactOccurred("light")}catch(e){}submit(saveB)});
+    if(sb)sb.onClick(()=>submit(openB));
+    if(tg.BackButton)tg.BackButton.onClick(()=>{
+      const ov=openOverlay();
+      if(ov){if(ov.id==="codeM"){document.getElementById("codeOk").click()}
+        else{const close=ov.querySelector("#fNo,#mNo,#cNo");if(close)close.click();else ov.classList.remove("on")}
+        setTimeout(sync,0);return}
+      if(typeof go==="function")go("home")});
+    window.__onScreen=s=>{screen=s;sync()};
+    // подписи кнопок меняются (правка записи) и окна открываются/закрываются — обновляем кнопки
+    const mo=new MutationObserver(()=>sync());
+    [saveB,openB].forEach(el=>mo.observe(el,{childList:true,characterData:true,subtree:true}));
+    OVERLAYS.concat(["#lock"]).forEach(q=>{const el=document.querySelector(q);if(el)mo.observe(el,{attributes:true,attributeFilter:["class"]})});
+    // текущий экран при старте
+    const vis=document.querySelector(".scr:not([hidden])");screen=vis?vis.dataset.s:"home";sync();
+  }
+  // шапка и фон Telegram в цвет приложения
+  if(tg){
+    const hex=c=>{const m=c.match(/\d+/g);return m?"#"+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,"0")).join(""):null};
+    const probe=document.createElement("div");probe.style.cssText="position:absolute;width:0;height:0;background:var(--bg);color:var(--card)";document.body.appendChild(probe);
+    const paint=()=>{const cs=getComputedStyle(probe),bg=hex(cs.backgroundColor),card=hex(cs.color);
+      try{if(bg&&tg.setBackgroundColor)tg.setBackgroundColor(bg)}catch(e){}
+      try{if(card&&tg.setHeaderColor)tg.setHeaderColor(card)}catch(e){}
+      try{if(card&&tg.setBottomBarColor)tg.setBottomBarColor(card)}catch(e){}};
+    paint();new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","style","class"]});
+    try{tg.onEvent&&tg.onEvent("themeChanged",paint)}catch(e){}
+  }
+}
+</script>
+<style>
+/* в Telegram кнопки сохранения — нативные, свою панель прячем */
+body.native-btns .card>.row{display:none}
+body.native-btns.native-main-only .card>.row{display:flex;position:static;box-shadow:none}
+body.native-btns.native-main-only #saveB{display:none}
+</style>
 </body>
 </html>
