@@ -473,7 +473,12 @@ $("clearB").onclick=resetForm;
 function readForm(){const o={level,voice:[...voices],bodyMap:[...bmap],sel:JSON.parse(JSON.stringify(sel))};for(const k in QK){o[QK[k][0]]=[...sel[k]];o[QK[k][1]]=$(TA[k]).value.trim()}return o}
 function fillForm(e,raw){for(const k in QK){const arr=ru(e[QK[k][0]]);if(raw&&e.sel){sel[k]=[...(e.sel[k]||[])];$(TA[k]).value=e[QK[k][1]]||"";continue}sel[k]=arr.filter(x=>quick[k].includes(x));$(TA[k]).value=[...arr.filter(x=>!quick[k].includes(x)),e[QK[k][1]]].filter(Boolean).join(", ")}setLevel(e.level??null);voices=[...(e.voice||[])];renderVoices();bmap=new Set((e.bodyMap||[]).filter(z=>ZN[z]));renderBM();addK=null;editK=null;renderAllQA();updPv()}
 function draft(){if(editId)return;try{localStorage.setItem("ad_draft",JSON.stringify(readForm()))}catch(e){}}
-$("form").addEventListener("input",e=>{if(e.target.id!=="dt")draft();updPv()});
+// черновик сохраняем не на каждую букву, а через паузу; превью обновляем только у своего раздела
+let draftT=0,pvT=0;
+function draftSoon(){clearTimeout(draftT);draftT=setTimeout(draft,600)}
+$("form").addEventListener("input",e=>{if(e.target.id==="dt")return;draftSoon();
+  const sec=e.target.closest(".sec[data-k]");cancelAnimationFrame(pvT);pvT=requestAnimationFrame(()=>updPv(sec))});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&draftT){clearTimeout(draftT);draft()}});
 $("form").addEventListener("click",()=>setTimeout(updPv));
 try{const d=JSON.parse(localStorage.getItem("ad_draft")||"null");if(d)fillForm(d,true)}catch(e){}
 showTime();
@@ -712,7 +717,7 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("[data-go]");if
 $("backB").onclick=()=>go("home");
 try{if(TG&&TG.BackButton)TG.BackButton.onClick(()=>go("home"))}catch(e){}
 $("hDate").textContent=new Date().toLocaleDateString("ru-RU",{weekday:"short",day:"numeric",month:"long"});
-function updPv(){document.querySelectorAll(".sec[data-k]").forEach(d=>{const k=d.dataset.k;const t=[k==="body"?[...bmap].map(z=>ZN[z]).join(", "):"",...sel[k],$(TA[k]).value.trim()].filter(Boolean).join(", ")+(k==="note"&&voices.length?" · голосовых: "+voices.length:"");
+function updPv(only){(only?[only]:document.querySelectorAll(".sec[data-k]")).forEach(d=>{const k=d.dataset.k;const t=[k==="body"?[...bmap].map(z=>ZN[z]).join(", "):"",...sel[k],$(TA[k]).value.trim()].filter(Boolean).join(", ")+(k==="note"&&voices.length?" · голосовых: "+voices.length:"");
   d.querySelector(".pv").textContent=t||"Нажми, чтобы добавить";d.classList.toggle("done",!!t)})}
 // отметить момент
 $("mScale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" style="background:${col(i)};color:#fff">${i}</button>`).join("");
@@ -814,6 +819,57 @@ async function load(){const st=await api("GET","/api/state");if(st.locked){showL
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load().catch(()=>{})});
 })();
 render();
+}
+</script>
+<style>
+/* клавиатура открыта: убираем всё, что перекрывает поле ввода */
+body.kb-open nav.tabs{display:none}
+body.kb-open .card>.row{position:static;box-shadow:none}
+body.kb-open{padding-bottom:16px}
+body.kb-open #msg{bottom:8px}
+@media (orientation:landscape) and (max-height:520px){
+  body.kb-open header{display:none}
+  body.kb-open .sec>summary{min-height:44px;padding:6px 12px}
+  body.kb-open .sec .si{display:none}
+  body.kb-open .sec .body{padding:0 12px 8px}
+}
+</style>
+<script>
+{
+  const isField=el=>el&&(el.tagName==="TEXTAREA"||(el.tagName==="INPUT"&&!/^(button|checkbox|radio|range|file|submit|color)$/.test(el.type)));
+  let blurT=0;
+  // ставим поле по центру видимой части экрана (над клавиатурой)
+  function center(){const el=document.activeElement;if(!isField(el))return;
+    try{el.scrollIntoView({block:"center",behavior:"auto"})}catch(e){el.scrollIntoView()}}
+  function centerSoon(){center();setTimeout(center,120);setTimeout(center,350)}
+  document.addEventListener("focusin",e=>{if(!isField(e.target))return;clearTimeout(blurT);document.body.classList.add("kb-open");centerSoon()});
+  document.addEventListener("focusout",e=>{if(!isField(e.target))return;
+    // небольшая пауза: при переходе между полями клавиатура не закрывается
+    blurT=setTimeout(()=>{if(!isField(document.activeElement))document.body.classList.remove("kb-open")},150)});
+  // клавиатура открылась/закрылась или повернули экран — вернуть поле в центр
+  let rT=0;const onResize=()=>{clearTimeout(rT);rT=setTimeout(centerSoon,60)};
+  window.addEventListener("resize",onResize);
+  window.addEventListener("orientationchange",onResize);
+  if(window.visualViewport)visualViewport.addEventListener("resize",onResize);
+  try{const tg=window.Telegram&&Telegram.WebApp;if(tg&&tg.onEvent)tg.onEvent("viewportChanged",onResize)}catch(e){}
+  // клавиатуру закрыли кнопкой «назад» на Android — поле остаётся в фокусе; снимаем режим, когда экран снова полный
+  const vh=()=>window.visualViewport?visualViewport.height:window.innerHeight;
+  const ori=()=>window.innerWidth>window.innerHeight?"l":"p";
+  const full={p:0,l:0};let kbShown=false,rotating=0;
+  full[ori()]=vh();
+  let lastO=ori();
+  const turned=()=>{kbShown=false;clearTimeout(rotating);rotating=setTimeout(()=>{rotating=0;watch();centerSoon()},700)};
+  window.addEventListener("orientationchange",turned);
+  const watch=()=>{const o=ori(),h=vh();
+    if(o!==lastO){lastO=o;turned()}
+    if(rotating)return;
+    if(!full[o]){full[o]=h;return}  // первый замер в этой ориентации — не знаем, открыта ли клавиатура
+    if(h>full[o])full[o]=h;
+    if(!isField(document.activeElement)){kbShown=false;return}
+    if(h<full[o]-150)kbShown=true;
+    else if(kbShown&&h>=full[o]-80){kbShown=false;document.activeElement.blur()}};
+  window.addEventListener("resize",watch);
+  if(window.visualViewport)visualViewport.addEventListener("resize",watch);
 }
 </script>
 </body>
