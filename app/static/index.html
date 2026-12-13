@@ -448,7 +448,8 @@ const bgStat=list=>{const c={1:0,2:0,3:0};list.filter(isDay).forEach(e=>{if(c[e.
 const dayDate=e=>{const [y,m,d]=String(e.day||"").split("-");return d?`${d}.${m}.${y}`:fmtShort(e.ts)};
 const hm=t=>new Date(t).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
 const notesOf=m=>!m?[]:Array.isArray(m.notes)?m.notes:(m.note?[{t:m.ts,x:m.note}]:[]);
-const bgText=e=>{const n=notesOf(e);return(BG[e.bg]?BG[e.bg].t:"фон не отмечен")+(n.length?" — "+n.map((x,i)=>(n.length>1?`${i+1}) `:"")+hm(x.t)+" "+x.x).join("; "):"")};
+const noteLabel=x=>[x.bg&&BG[x.bg]?BG[x.bg].s:"",x.x||""].filter(Boolean).join(": ");
+const bgText=e=>{const n=notesOf(e);return(BG[e.bg]?BG[e.bg].t:"фон не отмечен")+(n.length?" — "+n.map((x,i)=>(n.length>1?`${i+1}) `:"")+hm(x.t)+" "+noteLabel(x)).join("; "):"")};
 const ZN={head:"голова",throat:"горло",neck:"шея / затылок",shoulders:"плечи",chest:"грудь",upperback:"верх спины",stomach:"живот",lowerback:"поясница",arms:"руки",hands:"кисти",legs:"ноги"};
 const zonesOf=e=>(Array.isArray(e.bodyMap)?e.bodyMap:[]).filter(z=>ZN[z]).map(z=>ZN[z]).join(", ");
 const bodyOf=e=>[zonesOf(e),valOf(e,"body")].filter(Boolean).join(" — "),helpOf=e=>valOf(e,"help"),sitOf=e=>valOf(e,"sit"),thOf=e=>valOf(e,"th"),noteOf=e=>valOf(e,"note");
@@ -811,9 +812,9 @@ const dwDraft={};let dwEdit=null,dwForce=false;
 function dwHTML(k,title,sub){const m=dayMark(k),n=notesOf(m),ed=dwEdit&&dwEdit.k===k?dwEdit.i:null,dr=dwDraft[k]??"";
   return `<div class="dw" data-day="${k}"><div class="dwh"><b>${title}</b>${sub?`<small>${sub}</small>`:""}</div>
   <div class="bgb">${[1,2,3].map(v=>`<button type="button" data-bg="${v}" aria-pressed="${!!(m&&m.bg===v)}"><i style="background:${BG[v].c}"></i>${BG[v].s}</button>`).join("")}</div>
-  <div class="dnl">${n.map((x,i)=>`<button type="button" class="dn${ed===i?" ed":""}" data-ni="${i}" aria-label="Изменить запись ${i+1}"><b>${i+1}</b><small>${hm(x.t)}</small><span>${esc(x.x)}</span></button>`).join("")}</div>
-  <textarea class="bgn" maxlength="500" rows="2" placeholder="${ed!=null?"Исправь запись "+(ed+1):"Запись "+(n.length+1)+": что сейчас с тревогой? Необязательно"}">${esc(dr)}</textarea>
-  <div class="bgr"><button type="button" class="save bgs" ${dr.trim()?"":"disabled"}>${ed!=null?"Сохранить изменения":"Сохранить запись "+(n.length+1)}</button>${ed!=null?`<button type="button" class="ghost bgc">Отмена</button><button type="button" class="ghost bgd">Удалить</button>`:""}</div>
+  <div class="dnl">${n.map((x,i)=>`<button type="button" class="dn${ed===i?" ed":""}" data-ni="${i}" aria-label="Изменить запись ${i+1}"><b${x.bg&&BG[x.bg]?` style="background:${BG[x.bg].c};color:#fff"`:""}>${i+1}</b><small>${hm(x.t)}</small><span>${esc(noteLabel(x))}</span></button>`).join("")}</div>
+  <textarea class="bgn" maxlength="500" rows="2" placeholder="${ed!=null?"Исправь описание отметки "+(ed+1):"Описание — необязательно. Отметка ставится тапом по варианту"}">${esc(dr)}</textarea>
+  <div class="bgr"><button type="button" class="save bgs" ${dr.trim()||ed!=null?"":"hidden"} ${dr.trim()?"":"disabled"}>${ed!=null?"Сохранить изменения":"Добавить описание"}</button>${ed!=null?`<button type="button" class="ghost bgc">Отмена</button><button type="button" class="ghost bgd">Удалить</button>`:""}</div>
   ${m?`<button type="button" class="link bgx">убрать отметку дня</button>`:""}</div>`}
 function paintDW(box,k,title,sub){const a=document.activeElement,foc=a&&box.contains(a)&&a.classList.contains("bgn");
   if(foc&&!dwForce)return;box.innerHTML=dwHTML(k,title,sub);
@@ -828,15 +829,19 @@ async function putDay(k,patch,msg){const m=dayMark(k);const [y,mo,d]=k.split("-"
 async function delDay(k){const id="day-"+k;dwForce=true;
   try{if(online){await api("DELETE","/api/entries/"+encodeURIComponent(id));entries=entries.filter(x=>x.id!==id)}else{entries=local.all().filter(x=>x.id!==id);local.save(entries)}dwEdit=null;delete dwDraft[k];render();flash("Отметка дня убрана")}catch(e){flash("Не получилось")}}
 document.addEventListener("click",async ev=>{const w=ev.target.closest(".dw");if(!w)return;const k=w.dataset.day,n=notesOf(dayMark(k));
-  const b=ev.target.closest("[data-bg]");if(b){const v=+b.dataset.bg;putDay(k,{bg:v},"Фон дня: "+BG[v].t.toLowerCase());return}
+  const b=ev.target.closest("[data-bg]");if(b){const v=+b.dataset.bg,now=Date.now(),last=n[n.length-1];
+    const nn=last&&last.bg&&!last.x&&now-last.t<120000?[...n.slice(0,-1),{...last,bg:v}]:[...n,{t:now,bg:v,x:""}];
+    putDay(k,{bg:v,notes:nn},`Отмечено в ${hm(now)}: ${BG[v].s.toLowerCase()}`);return}
   const ni=ev.target.closest("[data-ni]");if(ni){const i=+ni.dataset.ni;dwEdit={k,i};dwDraft[k]=n[i].x;const box=w.parentNode;dwForce=true;renderDays();const t=box.querySelector(".bgn");t.focus();t.setSelectionRange(t.value.length,t.value.length);return}
   if(ev.target.closest(".bgc")){dwEdit=null;dwDraft[k]="";dwForce=true;renderDays();return}
   if(ev.target.closest(".bgd")){const i=dwEdit.i;if(!confirm("Удалить запись "+(i+1)+"?"))return;const nn=n.filter((_,j)=>j!==i);dwEdit=null;dwDraft[k]="";putDay(k,{notes:nn},"Запись удалена");return}
   if(ev.target.closest(".bgs")){const x=(dwDraft[k]||"").trim();if(!x)return;let nn,msg;
-    if(dwEdit&&dwEdit.k===k){nn=n.map((o,j)=>j===dwEdit.i?{...o,x}:o);msg=`Запись ${dwEdit.i+1} исправлена ✓`}else{nn=[...n,{t:Date.now(),x}];msg=`Запись ${nn.length} за день сохранена ✓`}
+    if(dwEdit&&dwEdit.k===k){nn=n.map((o,j)=>j===dwEdit.i?{...o,x}:o);msg=`Запись ${dwEdit.i+1} исправлена ✓`}else{const last=n[n.length-1],cur=dayMark(k);
+      if(last&&last.bg&&!last.x&&Date.now()-last.t<15*60000){nn=[...n.slice(0,-1),{...last,x}];msg="Описание добавлено ✓"}
+      else{nn=[...n,{t:Date.now(),bg:cur&&cur.bg||null,x}];msg=`Отметка ${nn.length} сохранена ✓`}}
     const keep=dwEdit;dwEdit=null;dwDraft[k]="";if(!await putDay(k,{notes:nn},msg)){dwEdit=keep;dwDraft[k]=x;dwForce=true;renderDays()}return}
   if(ev.target.closest(".bgx")){if(confirm("Убрать отметку дня вместе с записями?"))delDay(k)}});
-document.addEventListener("input",ev=>{if(!ev.target.classList.contains("bgn"))return;const w=ev.target.closest(".dw");dwDraft[w.dataset.day]=ev.target.value;const s=w.querySelector(".bgs");if(s)s.disabled=!ev.target.value.trim()});
+document.addEventListener("input",ev=>{if(!ev.target.classList.contains("bgn"))return;const w=ev.target.closest(".dw");dwDraft[w.dataset.day]=ev.target.value;const s=w.querySelector(".bgs");if(s){const v=!!ev.target.value.trim();s.disabled=!v;s.hidden=!v&&!w.querySelector(".bgc")}});
 renderBM();
 updPv();go("home");
 

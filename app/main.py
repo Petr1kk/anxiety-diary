@@ -615,7 +615,8 @@ async def share_page(request):
                 [{"t": e.get("ts"), "x": e["note"]}] if e.get("note") else [])
             y, mo, d = (str(e.get("day", "")).split("-") + ["", "", ""])[:3]
             txt = b[0] + ("" if not notes else " — " + "; ".join(
-                (f"{i + 1}) " if len(notes) > 1 else "") + fmt_dt(n.get("t") or e.get("ts", 0))[-5:] + " " + str(n.get("x", ""))
+                (f"{i + 1}) " if len(notes) > 1 else "") + fmt_dt(n.get("t") or e.get("ts", 0))[-5:] + " " + ": ".join(
+                    x for x in [{1: "Нормально", 2: "Есть тревога", 3: "Тяжело весь день"}.get(n.get("bg"), ""), str(n.get("x") or "")] if x)
                 for i, n in enumerate(notes) if isinstance(n, dict)))
             parts.append(f'<article><div class="b" style="background:{b[1]};font-size:14px">фон</div><div><div class="m">'
                          f'{esc(f"{d}.{mo}.{y}")} · фон дня</div><dl><dt>Как прошёл день</dt><dd>{esc(txt)}</dd></dl></div></article>')
