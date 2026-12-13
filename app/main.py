@@ -585,6 +585,9 @@ def level_color(l) -> str:
     return f"hsl({round(140 - l * 13)} {55 + l * 2}% {44 if l > 6 else 40}%)"
 
 
+LOG_LBL = {"level": "Уровень", "sit": "Ситуация", "body": "Тело", "th": "Мысли", "help": "Что помогло", "note": "Комментарий"}
+
+
 async def share_page(request):
     s = db.open_share(request.match_info["token"][:64])
     headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
@@ -628,6 +631,15 @@ async def share_page(request):
                   ("Какие мысли были?", val(e, "thQ", "th")), ("Что помогло / Что я сделал?", val(e, "help", "helpT")),
                   ("Комментарий", val(e, "noteQ", "note")), ("Итог", e.get("summary") or "")]
         dl = "".join(f"<dt>{esc(k)}</dt><dd>{esc(str(v))}</dd>" for k, v in fields if v)
+        log = sorted((x for x in (e.get("log") or []) if isinstance(x, dict) and x.get("t") and x.get("k") in LOG_LBL),
+                     key=lambda x: x["t"])
+        if log:
+            lines = []
+            for x in log:
+                tm = datetime.fromtimestamp(x["t"] / 1000, TZ).strftime("%H:%M")
+                v = f"{x.get('v')} из 10" if x["k"] == "level" else str(x.get("v", ""))
+                lines.append(f"<span class=\"t\">{tm}</span> {esc(LOG_LBL[x['k']])}: {esc(v)}")
+            dl += "<dt>Дописано по ходу</dt><dd>" + "<br>".join(lines) + "</dd>"
         if any(isinstance(v, dict) for v in e.get("voice", [])):
             dl += "<dt>Голосовая</dt><dd>есть (в дневнике владельца)</dd>"
         parts.append(f'<article><div class="b" style="background:{level_color(l1 if l1 is not None else l0)}">{esc(badge)}</div>'
@@ -648,7 +660,7 @@ main{max-width:760px;margin:0 auto;padding:16px max(4vw,16px) 40px}
 article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;display:grid;grid-template-columns:56px 1fr;gap:12px;break-inside:avoid}
 .b{width:56px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800}
 .m{font-size:13px;color:var(--mut);font-weight:600;margin-bottom:6px}
-dl{margin:0;display:grid;gap:6px}dt{font-size:12px;font-weight:700;color:var(--g);text-transform:none}dd{margin:0;overflow-wrap:anywhere}
+dl{margin:0;display:grid;gap:6px}dd .t{color:var(--mut);font-weight:600;font-size:13px}dt{font-size:12px;font-weight:700;color:var(--g);text-transform:none}dd{margin:0;overflow-wrap:anywhere}
 .empty{color:var(--mut);text-align:center;padding:30px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
 @media print{header{background:none;color:#000}article{border-color:#999}}
 </style></head><body><header><div><h1>Дневник тревоги</h1><p>{SUB}</p></div></header>

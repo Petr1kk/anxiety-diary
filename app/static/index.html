@@ -387,6 +387,40 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   <button class="save" type="button" id="codeOk" style="width:100%;margin-top:6px">Я сохранил код</button>
 </div></div>
 <style>#codeM{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:25;display:none;align-items:center;justify-content:center;padding:14px}#codeM.on{display:flex}</style>
+<div id="evt" role="dialog" aria-modal="true" aria-labelledby="evH"><div class="fin-in">
+  <div class="evtop"><div><h2 id="evH">Событие</h2><p class="note" id="evSub"></p></div><span class="evlv" id="evLv"></span></div>
+  <ol class="tl" id="evTl"></ol>
+  <div class="evadd">
+    <b>Дописать</b>
+    <div class="evk" id="evK"></div>
+    <div id="evBox" hidden>
+      <div class="scale" id="evScale" hidden></div>
+      <div id="evTxtBox"><div class="chips" id="evChips"></div><textarea id="evTxt" rows="2" aria-label="Текст"></textarea></div>
+      <div class="row" style="margin-top:10px"><button class="save" type="button" id="evAdd">Добавить</button><button class="ghost" type="button" id="evCancel">Отмена</button></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:16px"><button class="save" type="button" id="evFin">Подвести итог</button><button class="ghost" type="button" id="evClose">Закрыть</button></div>
+  <button class="link" type="button" id="evEdit">Изменить начало события</button>
+</div></div>
+<style>
+#evt{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:12;display:none;align-items:flex-end;justify-content:center}#evt.on{display:flex}
+#evt .fin-in{max-height:92vh}
+.evtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.evtop h2{margin:0}
+.evlv{min-width:52px;height:44px;padding:0 8px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px;background:var(--gs)}
+.tl{list-style:none;margin:14px 0 0;padding:0 0 0 18px;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:0 0 14px 10px}
+.tl li::before{content:"";position:absolute;left:-25px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--card);border:2px solid var(--g)}
+.tl li.start::before{background:var(--g)}
+.tl .tm{font-size:13px;color:var(--mut);font-weight:600}
+.tl .tx{overflow-wrap:anywhere}.tl .tx b{font-weight:650}
+.tl .ia{display:flex;gap:6px;margin-top:4px}.tl .ia button{min-height:36px;padding:0 12px;font-size:13px}
+.evadd{margin-top:6px;padding:14px;border-radius:var(--r-lg,18px);background:var(--card);border:1px solid var(--line)}
+.evk{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.evk button{min-height:40px}
+#evTxt{width:100%;margin-top:8px}
+#evt .row .save,#evt .row .ghost{flex:1;min-height:48px}
+#evEdit{margin-top:8px}
+</style>
 <div id="confirm" role="dialog" aria-modal="true"><p style="margin:0 0 12px;font-weight:600">Удалить эту запись?</p><div class="row"><button class="ghost" id="cYes" type="button" style="background:#b3261e;color:#fff;border-color:#b3261e">Удалить</button><button class="ghost" id="cNo" type="button">Отмена</button></div></div>
 
 <script>
@@ -522,12 +556,13 @@ function render(){
   $("openList").innerHTML=op.map(e=>{const sit=sitOf(e);return `<article class="op" data-id="${esc(e.id)}"><div class="top"><span class="pill">идёт ${esc(fmtDur(Date.now()-e.ts))}</span>${e.level!=null?`<span class="mini" style="background:${col(e.level)}">${e.level}</span>`:""}<span class="note">с ${esc(fmt(e.ts))}</span></div>${sit?`<div class="t">${esc(sit)}</div>`:`<div class="t nosit">Без описания — что происходит? Можно дописать сейчас или при итоге.</div>`}${(()=>{const x=[bodyOf(e)&&"тело: "+bodyOf(e),thOf(e)&&"мысли: "+thOf(e)].filter(Boolean).join(" · ");return x?`<div class="note opx">${esc(x)}</div>`:""})()}<div class="act"><button class="ghost prim" data-a="fin" type="button">Подвести итог</button><button class="ghost" data-a="edit" type="button">Дописать</button></div></article>`}).join("");
   const v=sorted().filter(e=>!isDay(e)&&(calDay?dayKey(e.ts)===calDay:!e.open));renderCal();renderDays();
   $("list").innerHTML=v.length?v.map(e=>{const body=bodyOf(e),help=helpOf(e),sit=sitOf(e),th=thOf(e),nt=noteOf(e);
-    return `<article class="e" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(fmt(e.ts))}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${body?`<div><dt>Что чувствую в теле: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Мысли: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Что помогло / сделал: </dt><dd>${esc(help)}</dd></div>`:""}${nt?`<div><dt>Комментарий: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Итог: </dt><dd>${esc(e.summary)}</dd></div>`:""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосовая${esc(vdur(v))} — прислать в чат</button>`:"").join(" ")}<div class="act"><button class="ghost" data-a="edit" type="button">Изменить</button><button class="ghost" data-a="del" type="button">Удалить</button></div></div></article>`}).join(""):(calDay?`<div class="empty">В этот день записей нет.</div>`:`<div class="empty">Пока пусто. Нажми «Новая запись» на главной.</div>`);
+    return `<article class="e" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(fmt(e.ts))}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${body?`<div><dt>Что чувствую в теле: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Мысли: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Что помогло / сделал: </dt><dd>${esc(help)}</dd></div>`:""}${nt?`<div><dt>Комментарий: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Итог: </dt><dd>${esc(e.summary)}</dd></div>`:""}${window.__logHtml?window.__logHtml(e):""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосовая${esc(vdur(v))} — прислать в чат</button>`:"").join(" ")}<div class="act"><button class="ghost" data-a="edit" type="button">Изменить</button><button class="ghost" data-a="del" type="button">Удалить</button></div></div></article>`}).join(""):(calDay?`<div class="empty">В этот день записей нет.</div>`:`<div class="empty">Пока пусто. Нажми «Новая запись» на главной.</div>`);
   {const nr=entries.filter(e=>!isDay(e)).length;$("histSub").textContent=nr?nr+" "+plural(nr):"пока пусто"}
 }
 $("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[data-a]");if(!b)return;const id=b.closest("[data-id]").dataset.id;const e=entries.find(x=>x.id===id);if(!e)return;
   if(b.dataset.a==="fin"){openFinish(id);return}
   if(b.dataset.a==="voice"){api("POST",`/api/voice/${encodeURIComponent(id)}/${b.dataset.i}`).then(()=>{flash("Отправил голосовую в чат");try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}).catch(()=>flash("Не получилось отправить"));return}
+  if(b.dataset.a==="edit"&&e.open&&window.__openEvent&&!window.__fullEdit){window.__openEvent(id);return}
   if(b.dataset.a==="edit"){fillForm(e);editId=id;editTs=e.ts;showTime();$("saveB").textContent=e.open?"Сохранить и подвести итог":"Сохранить изменения";$("openB").textContent=e.open?"Сохранить, ещё идёт":"Вернуть в процесс";go("rec")}
   else{delId=id;$("confirm").classList.add("on");$("cNo").focus()}};
 $("cNo").onclick=()=>{$("confirm").classList.remove("on");delId=null};
@@ -544,7 +579,7 @@ function renderFin(){const e=finE();if(!e)return;
   $("fLvTxt").textContent=finLv==null?"":(e.level!=null?`было ${e.level} → `:"")+finLv;
   $("fHelp").innerHTML=quick.help.map(v=>`<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${finSel.includes(v)}">${esc(v)}</button>`).join("");
   const end=finEnd||Date.now();$("fEndL").textContent=(finEnd?fmt(finEnd):"сейчас")+" · длилось "+fmtDur(end-e.ts)}
-function openFinish(id){const e=entries.find(x=>x.id===id);if(!e)return;finId=id;finLv=e.levelEnd??null;finSel=ru(e.help).filter(x=>quick.help.includes(x));finEnd=e.endTs||null;
+function openFinish(id){const e=entries.find(x=>x.id===id);if(!e)return;finId=id;finLv=e.levelEnd??(window.__lastLevel?window.__lastLevel(e):null)??null;finSel=ru(e.help).filter(x=>quick.help.includes(x));finEnd=e.endTs||null;
   $("fSum").value=e.summary||"";$("fHelpT").value="";$("fSit").value=e.sit||"";$("fCtx").textContent=[ru(e.sitQ).join(", "),bodyOf(e)&&"Тело: "+bodyOf(e),thOf(e)&&"Мысли: "+thOf(e)].filter(Boolean).join(" · ");$("finSub").textContent=`Началось ${fmt(e.ts)}`+(e.level!=null?` · уровень в начале ${e.level}`:"");$("fEndBox").classList.remove("on");renderFin();$("fin").classList.add("on")}
 $("fScale").onclick=ev=>{const b=ev.target.closest(".lv");if(b){finLv=+b.dataset.l===finLv?null:+b.dataset.l;renderFin()}};
 $("fHelp").onclick=ev=>{const b=ev.target.closest(".chip");if(!b)return;const v=b.dataset.v;finSel=finSel.includes(v)?finSel.filter(x=>x!==v):[...finSel,v];b.setAttribute("aria-pressed",finSel.includes(v))};
@@ -563,7 +598,7 @@ setInterval(()=>{if(entries.some(e=>e.open))render()},30000);
 
 // report: text
 const rangeName=()=>days?`за ${days} дней`:"за всё время";
-function asText(){const v=period();if(!v.length)return"";const bs=bgStat(v);return `Дневник тревоги (${rangeName()})\n`+(bs?`Фон дней (${bs.n}): ${bs.txt}\n`:"")+`\n`+v.slice().reverse().map(e=>isDay(e)?`${dayDate(e)} — фон дня: ${bgText(e)}`:[`${fmt(e.ts)} — уровень тревоги ${lvStr(e)}/10`+(durStr(e)?` (${durStr(e)})`:""),sitOf(e)&&`Ситуация / Триггер: ${sitOf(e)}`,bodyOf(e)&&`Что я чувствую в теле: ${bodyOf(e)}`,thOf(e)&&`Какие мысли были: ${thOf(e)}`,helpOf(e)&&`Что помогло / Что я сделал: ${helpOf(e)}`,noteOf(e)&&`Комментарий: ${noteOf(e)}`,e.summary&&`Итог: ${e.summary}`,(e.voice||[]).length&&`(есть голосовая заметка)`].filter(Boolean).join("\n")).join("\n\n")}
+function asText(){const v=period();if(!v.length)return"";const bs=bgStat(v);return `Дневник тревоги (${rangeName()})\n`+(bs?`Фон дней (${bs.n}): ${bs.txt}\n`:"")+`\n`+v.slice().reverse().map(e=>isDay(e)?`${dayDate(e)} — фон дня: ${bgText(e)}`:[`${fmt(e.ts)} — уровень тревоги ${lvStr(e)}/10`+(durStr(e)?` (${durStr(e)})`:""),sitOf(e)&&`Ситуация / Триггер: ${sitOf(e)}`,bodyOf(e)&&`Что я чувствую в теле: ${bodyOf(e)}`,thOf(e)&&`Какие мысли были: ${thOf(e)}`,helpOf(e)&&`Что помогло / Что я сделал: ${helpOf(e)}`,noteOf(e)&&`Комментарий: ${noteOf(e)}`,e.summary&&`Итог: ${e.summary}`,...(window.__logLines?window.__logLines(e):[]),(e.voice||[]).length&&`(есть голосовая заметка)`].filter(Boolean).join("\n")).join("\n\n")}
 $("copyB").onclick=async()=>{const t=asText();if(!t){flash("Нет записей за этот период");return}try{await navigator.clipboard.writeText(t);flash("Скопировано — вставь в чат психологу")}catch(e){flash("Не получилось скопировать")}};
 function asCsv(){const q=s=>'"'+String(s??"").replace(/"/g,'""')+'"';const h=["Дата","Ситуация / Триггер","Что я чувствую в теле","Какие мысли были?","Уровень тревоги (0–10)","Что помогло / Что я сделал?","Комментарий","Уровень в конце","Длительность","Итог"];
   return "﻿"+[h,...period().slice().reverse().map(e=>isDay(e)?[dayDate(e),"","","","","","Фон дня: "+bgText(e),"","",""]:[fmtShort(e.ts),sitOf(e),bodyOf(e),thOf(e),e.level??"",helpOf(e),noteOf(e),e.levelEnd??"",e.open?"в процессе":e.endTs?fmtDur(e.endTs-e.ts):"",e.summary||""])].map(r=>r.map(q).join(";")).join("\r\n")}
@@ -576,7 +611,7 @@ async function reportBlob(){
   const c=document.createElement("canvas"),x=c.getContext("2d");
   const F=(w,s)=>`${w} ${s}px system-ui, -apple-system, Roboto, sans-serif`;
   const blocks=v.map(e=>{x.font=F(400,26);const rows=[];if(isDay(e)){rows.push({k:"Фон дня",lines:wrap(x,bgText(e),IW-10)});return{e,rows,h:Math.max(64+30+rows[0].lines.length*36+26,130)}}
-    [["Ситуация / Триггер",sitOf(e)],["Что я чувствую в теле",bodyOf(e)],["Какие мысли были?",thOf(e)],["Что помогло / Что я сделал?",helpOf(e)],["Комментарий",noteOf(e)],["Итог",e.summary],(e.voice||[]).length?["Голос","есть голосовая заметка (в приложении)"]:null].filter(r=>r&&r[1]).forEach(([k,val])=>rows.push({k,lines:wrap(x,val,IW-10)}));
+    [["Ситуация / Триггер",sitOf(e)],["Что я чувствую в теле",bodyOf(e)],["Какие мысли были?",thOf(e)],["Что помогло / Что я сделал?",helpOf(e)],["Комментарий",noteOf(e)],["Итог",e.summary],["Дописано",(window.__logLines?window.__logLines(e):[]).join("\n")],(e.voice||[]).length?["Голос","есть голосовая заметка (в приложении)"]:null].filter(r=>r&&r[1]).forEach(([k,val])=>rows.push({k,lines:wrap(x,val,IW-10)}));
     const h=64+rows.reduce((s,r)=>s+30+r.lines.length*36+8,0)+18;return{e,rows,h:Math.max(h,130)}});
   const lv=v.filter(e=>e.level!=null),avg=lv.length?(lv.reduce((s,e)=>s+e.level,0)/lv.length).toFixed(1):"—",mx=lv.length?Math.max(...lv.map(e=>e.level)):"—";
   const H=350+blocks.reduce((s,b)=>s+b.h+20,0)+60;
@@ -818,6 +853,7 @@ async function load(){const st=await api("GET","/api/state");if(st.locked){showL
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load().catch(()=>{})});
 })();
 render();
+window.__app={get entries(){return entries},get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
 }
 </script>
 <style>
@@ -885,7 +921,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
     document.body.classList.add("native-btns");
     if(!sb)document.body.classList.add("native-main-only");
     let screen="home";
-    const OVERLAYS=["#codeM","#fin","#momM","#confirm"];
+    const OVERLAYS=["#codeM","#fin","#momM","#confirm","#evt"];
     const openOverlay=()=>OVERLAYS.map(q=>document.querySelector(q)).find(el=>el&&el.classList.contains("on"));
     const locked=()=>{const l=document.getElementById("lock");return l&&l.classList.contains("on")};
     const breathing=()=>{const b=document.getElementById("breath");return b&&(b.classList.contains("on")||b.open)};
@@ -901,7 +937,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
     if(tg.BackButton)tg.BackButton.onClick(()=>{
       const ov=openOverlay();
       if(ov){if(ov.id==="codeM"){document.getElementById("codeOk").click()}
-        else{const close=ov.querySelector("#fNo,#mNo,#cNo");if(close)close.click();else ov.classList.remove("on")}
+        else{const close=ov.querySelector("#fNo,#mNo,#cNo,#evClose");if(close)close.click();else ov.classList.remove("on")}
         setTimeout(sync,0);return}
       if(typeof go==="function")go("home")});
     window.__onScreen=s=>{screen=s;sync()};
@@ -931,6 +967,61 @@ body.native-btns .card>.row{display:none}
 body.native-btns.native-main-only .card>.row{display:flex;position:static;box-shadow:none}
 body.native-btns.native-main-only #saveB{display:none}
 </style>
+<script>
+/* Событие «в процессе»: лента дописок со временем. Данные — поле entry.log = [{t, k, v}] */
+{
+  const A=()=>window.__app, $=id=>document.getElementById(id);
+  const LBL={level:"Уровень",sit:"Ситуация",body:"Тело",th:"Мысли",help:"Что помогло",note:"Комментарий"};
+  const KINDS=["level","sit","body","th","help","note"];
+  const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+  const logOf=e=>(Array.isArray(e.log)?e.log:[]).filter(x=>x&&x.t&&LBL[x.k]).sort((a,b)=>a.t-b.t);
+  const lastLevel=e=>{const l=logOf(e).filter(x=>x.k==="level");return l.length?l[l.length-1].v:e.level};
+  const valTxt=x=>x.k==="level"?`${x.v} из 10`:String(x.v);
+  window.__logLines=e=>logOf(e).map(x=>`${hm(x.t)} — ${LBL[x.k]}: ${valTxt(x)}`);
+  window.__logHtml=e=>{const l=logOf(e);if(!l.length)return"";const esc=A().esc;
+    return `<div><dt>Дописано: </dt><dd>${l.map(x=>`<br><span class="note">${hm(x.t)}</span> ${esc(LBL[x.k])}: ${esc(valTxt(x))}`).join("")}</dd></div>`};
+  let id=null,kind=null,editIdx=-1,sel=[];
+  const cur=()=>A().entries.find(x=>x.id===id);
+  function paint(){const e=cur();if(!e){close();return}const a=A(),esc=a.esc;
+    $("evSub").textContent=`Началось ${a.fmt(e.ts)} · идёт ${a.fmtDur(Date.now()-e.ts)}`;
+    const lv=lastLevel(e);$("evLv").textContent=lv??"–";$("evLv").style.background=lv!=null?a.col(lv):"";
+    const base=[["level",e.level!=null?`${e.level} из 10`:""],["sit",a.sitOf(e)],["body",a.bodyOf(e)],["th",a.thOf(e)],["help",a.helpOf(e)],["note",a.noteOf(e)]].filter(r=>r[1]);
+    const start=`<li class="start"><div class="tm">${esc(hm(e.ts))} · начало</div><div class="tx">${base.length?base.map(r=>`<b>${esc(LBL[r[0]])}:</b> ${esc(r[1])}`).join("<br>"):"<span class=note>пока пусто</span>"}</div></li>`;
+    const items=logOf(e).map(x=>{const i=e.log.indexOf(x);return `<li><div class="tm">${esc(hm(x.t))} · через ${esc(a.fmtDur(x.t-e.ts))}</div><div class="tx"><b>${esc(LBL[x.k])}:</b> ${esc(valTxt(x))}</div><div class="ia"><button class="ghost" type="button" data-ed="${i}">Изменить</button><button class="ghost" type="button" data-del="${i}">Удалить</button></div></li>`}).join("");
+    $("evTl").innerHTML=start+items;
+    $("evK").innerHTML=KINDS.map(k=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${kind===k}">${k==="level"?"Уровень сейчас":LBL[k]}</button>`).join("")}
+  function pick(k,val){kind=k;sel=[];$("evBox").hidden=false;const isL=k==="level";$("evScale").hidden=!isL;$("evTxtBox").hidden=isL;
+    if(isL){$("evScale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" aria-pressed="${val===i}" style="${val===i?"background:"+A().col(i)+";color:#fff":""}">${i}</button>`).join("");$("evAdd").hidden=true}
+    else{$("evAdd").hidden=false;const q=(A().quick[k]||[]);$("evChips").innerHTML=q.map(v=>`<button type="button" class="chip" data-v="${A().esc(v)}" aria-pressed="false">${A().esc(v)}</button>`).join("");
+      $("evTxt").value=val!=null?String(val):"";$("evTxt").placeholder=`${LBL[k]}: что изменилось`;setTimeout(()=>$("evTxt").focus(),50)}
+    $("evAdd").textContent=editIdx>=0?"Сохранить":"Добавить";paint()}
+  function resetAdd(){kind=null;editIdx=-1;sel=[];$("evBox").hidden=true;$("evTxt").value="";paint()}
+  async function store(mut){const e=cur();if(!e)return;const rec={...e};delete rec.id;delete rec.saved;rec.log=[...(Array.isArray(e.log)?e.log:[])];mut(rec);
+    try{await A().saveRec(id,rec);try{Telegram.WebApp.HapticFeedback.notificationOccurred("success")}catch(_){}}catch(err){A().flash("Не получилось сохранить")}
+    resetAdd()}
+  function add(v){if(v==null||v==="")return;const k=kind,i=editIdx;
+    store(rec=>{if(i>=0&&rec.log[i])rec.log[i]={...rec.log[i],v};else rec.log.push({t:Date.now(),k,v});if(k==="level"&&i<0)rec.nudged=0})}
+  function open(eid){id=eid;resetAdd();$("evt").classList.add("on")}
+  function close(){$("evt").classList.remove("on");id=null}
+  window.__openEvent=open;
+  $("evK").onclick=ev=>{const b=ev.target.closest("[data-k]");if(b){editIdx=-1;pick(b.dataset.k)}};
+  $("evChips").onclick=ev=>{const b=ev.target.closest("[data-v]");if(!b)return;const v=b.dataset.v;sel=sel.includes(v)?sel.filter(x=>x!==v):[...sel,v];b.setAttribute("aria-pressed",sel.includes(v))};
+  $("evScale").onclick=ev=>{const b=ev.target.closest("[data-l]");if(b)add(+b.dataset.l)};
+  $("evAdd").onclick=()=>add([...sel,$("evTxt").value.trim()].filter(Boolean).join(", "));
+  $("evCancel").onclick=resetAdd;
+  let delAsk=-1;
+  $("evTl").onclick=ev=>{const ed=ev.target.closest("[data-ed]"),dl=ev.target.closest("[data-del]");const e=cur();if(!e)return;
+    if(ed){const i=+ed.dataset.ed,x=e.log[i];if(!x)return;editIdx=i;pick(x.k,x.v);return}
+    if(dl){const i=+dl.dataset.del;if(delAsk!==i){delAsk=i;dl.textContent="Точно удалить?";setTimeout(()=>{if(delAsk===i){delAsk=-1;paint()}},4000);return}
+      delAsk=-1;store(rec=>{rec.log.splice(i,1)})}};
+  $("evFin").onclick=()=>{const i=id;close();A().openFinish(i)};
+  $("evClose").onclick=close;
+  $("evt").onclick=ev=>{if(ev.target.id==="evt")close()};
+  $("evEdit").onclick=()=>{const i=id;close();window.__fullEdit=true;try{const b=document.querySelector(`#openList [data-id="${CSS.escape(i)}"] [data-a=edit]`);b&&b.click()}finally{window.__fullEdit=false}};
+  window.__lastLevel=lastLevel;
+  setInterval(()=>{if(id)paint()},30000);
+}
+</script>
 <style id="design">
 /* ===== Дизайн-слой «Тихая тетрадь» — правила в DESIGN.md ===== */
 :root{
