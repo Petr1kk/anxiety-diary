@@ -1,0 +1,45 @@
+# Автообновление сервера: при каждом обновлении main GitHub заходит на сервер
+# и запускает /usr/local/bin/anxiety-deploy. Ключ из секрета DEPLOY_SSH_KEY
+# на сервере умеет запускать только этот скрипт — больше ничего.
+name: Обновить сервер
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Подключиться к серверу и обновить
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes "admin@$HOST" deploy
+          rm -f ~/.ssh/deploy
+
+      - name: Проверить, что сайт отвечает и версия новая
+        run: |
+          want="$(echo "$GITHUB_SHA" | cut -c1-7)"
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://62-83-120-27.sslip.io/health || true)
+            ver=$(curl -s https://62-83-120-27.sslip.io/help | grep -o '<code>[0-9a-f]*</code>' | head -1 || true)
+            echo "попытка $i: health $code, версия $ver"
+            if [ "$code" = "200" ] && echo "$ver" | grep -q "$want"; then echo "Сервер обновлён до $want"; exit 0; fi
+            sleep 6
+          done
+          echo "Сайт не ответил с новой версией $want"; exit 1
