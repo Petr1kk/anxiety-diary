@@ -654,6 +654,91 @@ def level_color(l) -> str:
 LOG_LBL = {"voice": "🎤 Расшифровка голосового", "level": "Уровень", "sit": "Ситуация", "body": "Тело", "th": "Мысли", "help": "Что помогло", "note": "Комментарий"}
 
 
+MONTHS_FULL = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь",
+               "Ноябрь", "Декабрь"]
+BG_SHORT = {1: "Нормально", 2: "Есть тревога", 3: "Тяжело весь день"}
+
+
+def day_key(e: dict) -> str:
+    if e.get("kind") == "day" and e.get("day"):
+        return str(e["day"])
+    return datetime.fromtimestamp(e.get("ts", 0) / 1000, TZ).strftime("%Y-%m-%d")
+
+
+def entry_cells(e: dict, esc) -> str:
+    """Строка таблицы как в листке психолога. Слова пользователя — в ячейках class="u" (их не переводим)."""
+    if e.get("kind") == "day":
+        b = DAY_BG.get(e.get("bg")) or ("Фон не отмечен", "#9aa79f")
+        notes = e.get("notes") if isinstance(e.get("notes"), list) else (
+            [{"t": e.get("ts"), "x": e["note"]}] if e.get("note") else [])
+        items = []
+        for n in notes:
+            if not isinstance(n, dict):
+                continue
+            tm = datetime.fromtimestamp((n.get("t") or e.get("ts", 0)) / 1000, TZ).strftime("%H:%M")
+            lab = BG_SHORT.get(n.get("bg"), "")
+            items.append(f'<span class="t">{tm}</span> {esc(lab)}' + (f': <span class="u">{esc(str(n.get("x")))}</span>' if n.get("x") else ""))
+        y, mo, d = (day_key(e).split("-") + ["", "", ""])[:3]
+        return (f'<tr class="dayrow"><td class="dt">{esc(f"{d}.{mo}")}</td><td colspan="6"><span class="bgdot" style="background:{b[1]}"></span>'
+                f'<b>Фон дня:</b> {esc(b[0])}' + ("<br>" + "<br>".join(items) if items else "") + "</td></tr>")
+    dt = datetime.fromtimestamp(e.get("ts", 0) / 1000, TZ)
+    when = f'{dt:%d.%m}<br><span class="t">{dt:%H:%M}</span>'
+    if e.get("open"):
+        when += '<br><span class="t">в процессе</span>'
+    elif e.get("endTs"):
+        when += f'<br><span class="t">длилось {fmt_dur(e["endTs"] - e["ts"])}</span>'
+    l0, l1 = e.get("level"), e.get("levelEnd")
+    lvl = (f"{'–' if l0 is None else l0}→{l1}" if l1 is not None else ("–" if l0 is None else str(l0)))
+    lc = level_color(l1 if l1 is not None else l0) if (l0 is not None or l1 is not None) else "transparent"
+    note = [esc(val(e, "noteQ", "note"))] if val(e, "noteQ", "note") else []
+    if e.get("summary"):
+        note.append(f'<b class="k">Итог:</b> {esc(e["summary"])}')
+    log = sorted((x for x in (e.get("log") or []) if isinstance(x, dict) and x.get("t") and x.get("k") in LOG_LBL),
+                 key=lambda x: x["t"])
+    for x in log:
+        tm = datetime.fromtimestamp(x["t"] / 1000, TZ).strftime("%H:%M")
+        v = f"{x.get('v')} из 10" if x["k"] == "level" else str(x.get("v", ""))
+        note.append(f'<span class="t">{tm}</span> <b class="k">{esc(LOG_LBL[x["k"]])}:</b> {esc(v)}')
+    if any(isinstance(v, dict) for v in e.get("voice", [])):
+        note.append('<span class="t">есть голосовая (в дневнике владельца)</span>')
+    cell = lambda v: f'<td class="u">{esc(v)}</td>'  # noqa: E731
+    return (f'<tr><td class="dt">{when}</td>{cell(val(e, "sitQ", "sit"))}{cell(body_val(e))}{cell(val(e, "thQ", "th"))}'
+            f'<td class="lv"><span style="background:{lc}">{esc(lvl)}</span></td>{cell(val(e, "help", "helpT"))}'
+            f'<td class="u">{"<br>".join(note)}</td></tr>')
+
+
+TABLE_HEAD = ('<table class="sheet"><thead><tr><th>Дата</th><th>Ситуация / Триггер</th><th>Что я чувствую в теле</th>'
+              '<th>Какие мысли были?</th><th>Уровень тревоги (0–10)</th><th>Что помогло / Что я сделал?</th>'
+              '<th>Комментарий</th></tr></thead><tbody>')
+
+
+def month_grid(y: int, m: int, by_day: dict) -> str:
+    """Месяц: дни с записями окрашены по максимальному уровню, полоска — фон дня."""
+    import calendar
+    cells = []
+    first_wd, ndays = calendar.monthrange(y, m)
+    cells += ['<span class="cd e"></span>'] * first_wd
+    for d in range(1, ndays + 1):
+        key = f"{y:04d}-{m:02d}-{d:02d}"
+        es = by_day.get(key, [])
+        if not es:
+            cells.append(f'<span class="cd">{d}</span>')
+            continue
+        lv = [x for e in es if e.get("kind") != "day" for x in [e.get("levelEnd") if e.get("levelEnd") is not None else e.get("level")]
+              if isinstance(x, int)]
+        mx = max(lv) if lv else None
+        bg = next((DAY_BG.get(e.get("bg")) for e in es if e.get("kind") == "day" and DAY_BG.get(e.get("bg"))), None)
+        n = sum(1 for e in es if e.get("kind") != "day")
+        style = f' style="background:{level_color(mx)};color:#fff"' if mx is not None else ""
+        bar = f'<i style="background:{bg[1]}"></i>' if bg else ""
+        sub = f"<small>{mx}</small>" if mx is not None else ""
+        cells.append(f'<button type="button" class="cd has" data-d="{key}"{style} aria-label="{d}: записей {n}">{d}{sub}{bar}</button>')
+    wd = "".join(f"<span class=\"wd\">{w}</span>" for w in ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"])
+    return (f'<div class="month" data-m="{y:04d}-{m:02d}"><div class="mh"><button type="button" class="nav" data-step="-1" aria-label="Прошлый месяц">‹</button>'
+            f'<b>{MONTHS_FULL[m - 1]} {y}</b><button type="button" class="nav" data-step="1" aria-label="Следующий месяц">›</button></div>'
+            f'<div class="grid">{wd}{"".join(cells)}</div></div>')
+
+
 async def share_page(request):
     s = db.open_share(request.match_info["token"][:64])
     headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
@@ -667,51 +752,32 @@ async def share_page(request):
             pass
     rows = [e for e in db.list_entries(s["uid"])
             if not s["days"] or e.get("ts", 0) >= (time.time() - s["days"] * 86400) * 1000]
+    rows.sort(key=lambda e: (day_key(e), 0 if e.get("kind") == "day" else 1, e.get("ts", 0)))
     esc = html.escape
     lv = [e["level"] for e in rows if isinstance(e.get("level"), int)]
     sub = (f"{'Последние ' + str(s['days']) + ' дней' if s['days'] else 'Все записи'} · записей: {sum(1 for e in rows if e.get('kind') != 'day')}"
            + (f" · средний уровень: {sum(lv) / len(lv):.1f}" if lv else "")
            + (lambda c: f" · фон дней: нормально {c[1]}, есть тревога {c[2]}, тяжело {c[3]}" if sum(c.values()) else "")(
                {k: sum(1 for e in rows if e.get("kind") == "day" and e.get("bg") == k) for k in (1, 2, 3)}))
-    parts = []
-    for e in rows:
-        if e.get("kind") == "day":
-            b = DAY_BG.get(e.get("bg")) or ("Фон не отмечен", "#9aa79f")
-            notes = e.get("notes") if isinstance(e.get("notes"), list) else (
-                [{"t": e.get("ts"), "x": e["note"]}] if e.get("note") else [])
-            y, mo, d = (str(e.get("day", "")).split("-") + ["", "", ""])[:3]
-            txt = b[0] + ("" if not notes else " — " + "; ".join(
-                (f"{i + 1}) " if len(notes) > 1 else "") + fmt_dt(n.get("t") or e.get("ts", 0))[-5:] + " " + ": ".join(
-                    x for x in [{1: "Нормально", 2: "Есть тревога", 3: "Тяжело весь день"}.get(n.get("bg"), ""), str(n.get("x") or "")] if x)
-                for i, n in enumerate(notes) if isinstance(n, dict)))
-            parts.append(f'<article><div class="b" style="background:{b[1]};font-size:14px">фон</div><div><div class="m">'
-                         f'{esc(f"{d}.{mo}.{y}")} · фон дня</div><dl><dt>Как прошёл день</dt><dd>{esc(txt)}</dd></dl></div></article>')
-            continue
-        l0, l1 = e.get("level"), e.get("levelEnd")
-        badge = f"{'–' if l0 is None else l0}→{l1}" if l1 is not None else ("–" if l0 is None else str(l0))
-        meta = fmt_dt(e.get("ts", 0))
-        if e.get("open"):
-            meta += " · в процессе"
-        elif e.get("endTs"):
-            meta += " · длилось " + fmt_dur(e["endTs"] - e["ts"])
-        fields = [("Ситуация / Триггер", val(e, "sitQ", "sit")), ("Что я чувствую в теле", body_val(e)),
-                  ("Какие мысли были?", val(e, "thQ", "th")), ("Что помогло / Что я сделал?", val(e, "help", "helpT")),
-                  ("Комментарий", val(e, "noteQ", "note")), ("Итог", e.get("summary") or "")]
-        dl = "".join(f"<dt>{esc(k)}</dt><dd>{esc(str(v))}</dd>" for k, v in fields if v)
-        log = sorted((x for x in (e.get("log") or []) if isinstance(x, dict) and x.get("t") and x.get("k") in LOG_LBL),
-                     key=lambda x: x["t"])
-        if log:
-            lines = []
-            for x in log:
-                tm = datetime.fromtimestamp(x["t"] / 1000, TZ).strftime("%H:%M")
-                v = f"{x.get('v')} из 10" if x["k"] == "level" else str(x.get("v", ""))
-                lines.append(f"<span class=\"t\">{tm}</span> {esc(LOG_LBL[x['k']])}: {esc(v)}")
-            dl += "<dt>Дописано по ходу</dt><dd>" + "<br>".join(lines) + "</dd>"
-        if any(isinstance(v, dict) for v in e.get("voice", [])):
-            dl += "<dt>Голосовая</dt><dd>есть (в дневнике владельца)</dd>"
-        parts.append(f'<article><div class="b" style="background:{level_color(l1 if l1 is not None else l0)}">{esc(badge)}</div>'
-                     f'<div><div class="m">{esc(meta)}</div><dl>{dl}</dl></div></article>')
-    body = "".join(parts) or '<p class="empty">За этот период записей нет.</p>'
+    if not rows:
+        body = '<p class="empty">За этот период записей нет.</p>'
+    else:
+        by_day: dict[str, list] = {}
+        for e in rows:
+            by_day.setdefault(day_key(e), []).append(e)
+        table = TABLE_HEAD + "".join(entry_cells(e, esc) for e in rows) + "</tbody></table>"
+        months = sorted({k[:7] for k in by_day} | {datetime.now(TZ).strftime("%Y-%m")})
+        cal = "".join(month_grid(int(k[:4]), int(k[5:]), by_day) for k in months)
+        days = "".join(f'<section class="dayv" data-d="{k}" hidden><h3>{k[8:]}.{k[5:7]}.{k[:4]}</h3><div class="tw">'
+                       + TABLE_HEAD + "".join(entry_cells(e, esc) for e in v) + "</tbody></table></div></section>"
+                       for k, v in by_day.items())
+        body = (f'<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">Таблица</button>'
+                f'<button type="button" role="tab" data-v="cal" aria-selected="false">Календарь</button>'
+                f'<button type="button" class="pr" onclick="window.print()">Распечатать / PDF</button></div>'
+                f'<div class="view" data-v="table"><div class="tw">{table}</div></div>'
+                f'<div class="view" data-v="cal" hidden><div class="cal">{cal}</div>'
+                f'<p class="hint" id="calHint">Нажми на день с записями, чтобы их увидеть.</p>{days}'
+                f'<p class="legend"><span class="lg"></span> 0 → 10 уровень · полоска снизу — фон дня</p></div>')
     page = SHARE_HTML.replace("{SUB}", esc(sub)).replace("{BODY}", body)
     if db.get_lang(s["uid"]) == "uk":
         page = uk_bot.tr_html(page).replace('<html lang="ru">', '<html lang="uk">')
@@ -721,19 +787,58 @@ async def share_page(request):
 SHARE_HTML = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Дневник тревоги — просмотр</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f7f3,#0c1510);--card:light-dark(#fff,#13201a);--ink:light-dark(#14201a,#e6efe8);--mut:light-dark(#5d6d63,#98aa9e);--g:light-dark(#0f4c25,#7fd09a);--line:light-dark(#cfdcd2,#33503f)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{background:var(--g);color:light-dark(#fff,#0c1510);padding:24px max(4vw,16px)}header div{max-width:760px;margin:0 auto}
-h1{margin:0;font-size:28px}header p{margin:4px 0 0;opacity:.85;font-size:14px}
-main{max-width:760px;margin:0 auto;padding:16px max(4vw,16px) 40px}
-article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;display:grid;grid-template-columns:56px 1fr;gap:12px;break-inside:avoid}
-.b{width:56px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800}
-.m{font-size:13px;color:var(--mut);font-weight:600;margin-bottom:6px}
-dl{margin:0;display:grid;gap:6px}dd .t{color:var(--mut);font-weight:600;font-size:13px}dt{font-size:12px;font-weight:700;color:var(--g);text-transform:none}dd{margin:0;overflow-wrap:anywhere}
+:root{color-scheme:light dark;--bg:light-dark(#EEF3EF,#0E1714);--card:light-dark(#fff,#15211C);--ink:light-dark(#13201A,#E6EEE9);--mut:light-dark(#5A6B62,#8FA399);--g:light-dark(#1E6A45,#9BD8B0);--gs:light-dark(#E2ECE5,#1D2B25);--line:light-dark(#D3DED7,#263731)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:22px max(4vw,14px) 6px}header div,main{max-width:1200px;margin:0 auto}
+h1{margin:0;font-size:26px;letter-spacing:-.01em}header p{margin:4px 0 0;color:var(--mut);font-size:14px}
+main{padding:10px max(4vw,14px) 40px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;align-items:center}
+.tabs [role=tab]{min-height:42px;padding:0 18px;border-radius:12px;border:0;background:var(--gs);color:var(--mut);font:600 15px system-ui;cursor:pointer}
+.tabs [aria-selected=true]{background:var(--g);color:light-dark(#fff,#0E1714)}
+.pr{margin-left:auto;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+table.sheet{border-collapse:collapse;width:100%;min-width:900px;font-size:14px}
+.sheet th{background:var(--gs);text-align:left;font-weight:700;padding:10px;border-bottom:1px solid var(--line);vertical-align:bottom;font-size:13px}
+.sheet td{padding:10px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.sheet td+td,.sheet th+th{border-left:1px solid var(--line)}
+.sheet td.dt{white-space:nowrap;font-weight:700;width:86px}.sheet .t{color:var(--mut);font-weight:600;font-size:12px}
+.sheet td.lv{width:96px;text-align:center}.sheet td.lv span{display:inline-block;min-width:52px;padding:6px 8px;border-radius:10px;color:#fff;font-weight:800}
+.sheet tr.dayrow td{background:light-dark(#F6F9F7,#121D19)}.bgdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.k{font-weight:650}
+.cal{display:grid;gap:14px}.month{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;max-width:520px}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.mh b{font-size:18px}
+.nav{width:44px;height:40px;border-radius:10px;border:0;background:var(--gs);color:var(--ink);font-size:20px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.wd{text-align:center;color:var(--mut);font-size:12px}
+.cd{position:relative;aspect-ratio:1/1;border-radius:10px;display:grid;place-items:center;align-content:center;font:600 15px system-ui;color:var(--mut);background:transparent;border:1px solid var(--line)}
+.cd.e{border:0}.cd.has{cursor:pointer;color:var(--ink);background:var(--gs)}.cd small{font-size:11px;opacity:.9;line-height:1}
+.cd i{position:absolute;left:22%;right:22%;bottom:5px;height:4px;border-radius:2px}
+.cd.sel{outline:3px solid var(--g);outline-offset:1px}
+.dayv{margin-top:14px}.dayv h3{margin:0 0 8px}.hint,.legend{color:var(--mut);font-size:13px}
+.lg{display:inline-block;width:90px;height:8px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,hsl(140 55% 40%),hsl(75 65% 40%),hsl(38 85% 46%),hsl(8 70% 46%))}
 .empty{color:var(--mut);text-align:center;padding:30px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
-@media print{header{background:none;color:#000}article{border-color:#999}}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+@media print{@page{size:A4 landscape;margin:10mm}:root{color-scheme:light}body{background:#fff;color:#000;font-size:11px}
+ .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table]{display:block!important}.tw{border:0;overflow:visible}
+ table.sheet{min-width:0}.sheet th{background:#eee}.sheet td,.sheet th{border:1px solid #999!important;padding:5px}tr{break-inside:avoid}
+ .sheet td.lv span{color:#000;border:1px solid #999;background:none!important}}
 </style></head><body><header><div><h1>Дневник тревоги</h1><p>{SUB}</p></div></header>
-<main>{BODY}<p class="note">Только просмотр. Доступ открыл владелец дневника и может закрыть его в любой момент.</p></main></body></html>"""
+<main>{BODY}<p class="note">Только просмотр. Доступ открыл владелец дневника и может закрыть его в любой момент.</p></main>
+<script>
+(function(){
+  var tabs=document.querySelectorAll('[role=tab]'),views=document.querySelectorAll('.view');
+  tabs.forEach(function(t){t.onclick=function(){tabs.forEach(function(x){x.setAttribute('aria-selected',x===t)});
+    views.forEach(function(v){v.hidden=v.dataset.v!==t.dataset.v})}});
+  var months=[].slice.call(document.querySelectorAll('.month')),cur=months.length-1;
+  function showM(i){cur=Math.max(0,Math.min(months.length-1,i));months.forEach(function(m,j){m.hidden=j!==cur})}
+  if(months.length)showM(cur);
+  document.addEventListener('click',function(ev){var n=ev.target.closest('.nav');if(n){showM(cur+(+n.dataset.step));return}
+    var d=ev.target.closest('.cd.has');if(!d)return;
+    document.querySelectorAll('.cd.sel').forEach(function(x){x.classList.remove('sel')});d.classList.add('sel');
+    document.querySelectorAll('.dayv').forEach(function(s){s.hidden=s.dataset.d!==d.dataset.d});
+    var h=document.getElementById('calHint');if(h)h.hidden=true;
+    var s=document.querySelector('.dayv[data-d="'+d.dataset.d+'"]');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})});
+})();
+</script></body></html>"""
 
 
 async def api_transcribe(request):
