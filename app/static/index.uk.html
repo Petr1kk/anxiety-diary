@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Щоденник тривоги</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>(function(){var P=document.documentElement.lang==="uk"?"uk":"ru",L=null;try{L=localStorage.getItem("lang")}catch(e){}
+if(L&&L!==P){location.replace((L==="uk"?"/uk":"/")+location.search+location.hash)}})()</script>
+<script>try{const t=window.Telegram&&Telegram.WebApp;if(t&&t.colorScheme)document.documentElement.dataset.theme=t.colorScheme}catch(e){}</script>
+<style>
+/* VOICE: calm, private, quick — a pocket notebook, not a clinic form
+   IDEA: the therapist's printed diary page turned into a one-thumb notebook
+   PICTURE: the entry form itself, with a big 0–10 scale as its centrepiece
+   COLOUR+TYPE: forest green from the original sheet, white paper, warm amber accent; system fonts (no third-party requests)
+   LAYOUT: one calm column, form first, then report buttons, level strip and history */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f3,#0c1510);--card:light-dark(#fff,#13201a);--ink:light-dark(#14201a,#e6efe8);--mut:light-dark(#5d6d63,#98aa9e);--g:light-dark(#0f4c25,#7fd09a);--gi:light-dark(#fff,#0c1510);--gs:light-dark(#e3efe6,#1b3024);--line:light-dark(#cfdcd2,#33503f);--acc:#e59a2b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(4vw,14px) 60px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.card{margin-top:-44px}
+.f{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 8px 24px -18px rgba(0,40,15,.5)}
+.f:first-child{border-top:4px solid var(--g)}
+.f>label,.f>.lab{padding-bottom:10px;margin-bottom:12px!important;border-bottom:1px solid var(--line)}
+.f .time{margin-bottom:0}
+.card>.row{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;position:sticky;bottom:10px;box-shadow:0 10px 30px -12px rgba(0,0,0,.35)}
+#msg{text-align:center}
+.save.alt{flex:0 1 auto;background:transparent;color:var(--g);border:2px solid var(--g);padding:0 16px;font-size:15px}
+#openBox{margin-top:-44px}#openBox:not([hidden])+.card{margin-top:18px}
+#openBox h3{margin:0 0 8px;font-size:15px;font-weight:800;color:var(--gi);letter-spacing:.01em}
+.op{background:var(--card);border:2px solid var(--acc);border-radius:18px;padding:14px;margin-bottom:10px;box-shadow:0 10px 26px -16px rgba(0,0,0,.5)}
+.op .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{background:var(--acc);color:#1d1304;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:700;white-space:nowrap}
+.op .t{font-weight:600;margin:8px 0 0;overflow-wrap:anywhere}
+.op .act{display:flex;gap:8px;margin-top:12px}.op .act button{flex:1;min-height:44px}
+.op .mini{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800}
+#fin{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10;align-items:flex-end;justify-content:center}
+#fin.on{display:flex}
+.fin-in{background:var(--bg);width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px max(4vw,14px) 22px}
+.fin-in h2{margin:0 0 2px}.fin-in .f{margin-bottom:10px}
+.fin-in textarea{margin-top:4px}
+#fEndBox{display:none;width:100%}#fEndBox.on{display:block}
+.badge.rng{font-size:15px;letter-spacing:-.02em}
+.e .dur{color:var(--acc);font-weight:700}
+.f>label,.lab{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;margin-bottom:8px;gap:8px}
+.lab small,.f>label small{font-weight:500;color:var(--mut);font-size:13px}
+textarea,input[type=datetime-local]{width:100%;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 12px;font-size:16px;resize:vertical}
+textarea{min-height:52px}textarea:focus,input:focus{border-color:var(--g);outline:none}
+.tw{position:relative}.has-mic .tw textarea{padding-right:52px}
+.mic{position:absolute;right:6px;top:6px;width:40px;height:40px;border-radius:10px;border:0;background:var(--gs);color:var(--g);display:none;place-items:center}
+.mic svg{width:20px;height:20px}.mic.on{background:var(--acc);color:#fff}
+.has-mic .mic{display:grid}
+.time{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:16px}
+.time b{color:var(--ink)}
+.link{background:none;border:0;color:var(--g);font-weight:600;text-decoration:underline;padding:8px 0;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+#dtBox{display:none;width:100%}#dtBox.on{display:flex;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px}
+.chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px}
+.chip[aria-pressed=true]{background:var(--g);border-color:var(--g);color:var(--gi);font-weight:600}
+.scale{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.lv{height:52px;border-radius:10px;border:0;font-weight:700;font-size:17px;background:var(--gs);color:var(--ink)}
+.lv[aria-pressed=true]{color:#fff;transform:scale(1.08);box-shadow:0 6px 14px -6px rgba(0,0,0,.5)}
+.sc-l{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.save{flex:1;min-height:54px;border:0;border-radius:14px;background:var(--g);color:var(--gi);font-weight:700;font-size:17px}
+.ghost{min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:transparent;padding:0 14px;font-weight:600;font-size:14px}
+.voice{display:flex;align-items:center;gap:10px;justify-content:center;width:100%;min-height:52px;border:1.5px dashed var(--g);border-radius:14px;background:var(--gs);color:var(--g);font-weight:700;font-size:15px}
+.voice svg{width:22px;height:22px}
+.vlist{display:grid;gap:8px;margin-top:8px}
+.vitem{display:flex;gap:8px;align-items:center}.vitem audio{flex:1;height:40px}
+.vitem button{min-height:40px}
+.chip.add{border-style:dashed;color:var(--g);font-weight:600}
+.qrow{display:flex;gap:6px;margin-bottom:6px}.qrow input{flex:1;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;font-size:16px;min-height:42px}
+.qrow button{min-width:44px;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-weight:700}
+.qbar{display:flex;gap:8px;margin:4px 0 10px;flex-wrap:wrap}.qbar button{min-height:40px}
+.lab .link{padding:4px 2px;font-size:13px;min-height:44px}
+#msg{font-size:14px;color:var(--g);min-height:20px;margin-top:8px;font-weight:600}
+@media(max-width:420px){.lv{height:46px;font-size:16px}}
+</style>
+<style>
+h2{font-size:20px;margin:34px 0 12px;font-weight:800}
+.rep{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.rep p{margin:0 0 12px;font-size:14px;color:var(--mut)}
+.seg{display:flex;gap:6px;margin-bottom:12px}
+.seg button{flex:1;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--g);color:var(--gi);border-color:var(--g)}
+.rep .row button{flex:1 1 150px}
+.prim{background:var(--g)!important;color:var(--gi);border-color:var(--g)!important}
+.strip{display:flex;align-items:flex-end;gap:3px;height:70px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.strip i{flex:1;border-radius:4px 4px 2px 2px;min-height:3px}
+.sum{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:10px 0 16px}
+.sum b{color:var(--ink);font-size:18px}
+.e{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;display:grid;grid-template-columns:48px 1fr;gap:12px}
+.badge{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:20px}
+.badge.no{background:var(--gs);color:var(--mut)}
+.e .when{font-size:13px;color:var(--mut);font-weight:600}
+.e .t{font-weight:600;margin:2px 0 6px;overflow-wrap:anywhere}
+.e dl{margin:0;font-size:14px;display:grid;gap:4px}
+.e dt{font-weight:700;display:inline;color:var(--g)}.e dd{display:inline;margin:0;overflow-wrap:anywhere}
+.e audio{width:100%;height:40px;margin-top:6px}
+.e .act{display:flex;gap:8px;margin-top:10px}.e .act button{min-height:40px;font-size:13px}
+.empty{color:var(--mut);text-align:center;padding:30px 10px;border:1.5px dashed var(--line);border-radius:14px}
+.note{font-size:13px;color:var(--mut)}
+#confirm{position:fixed;inset:auto 12px 12px;max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 20px 50px -10px rgba(0,0,0,.5);display:none;z-index:9}
+#confirm.on{display:block}
+</style>
+<style>
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+header{background:var(--g);color:var(--gi);padding:16px max(4vw,14px) 18px}
+header .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
+header .in>div{flex:1}
+.back{width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.16);color:inherit;display:grid;place-items:center}
+.back svg{width:20px;height:20px}
+.back[hidden]{display:none}
+#hDate{font-size:13px;opacity:.85}
+h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;letter-spacing:-.01em}
+#st{font-size:12px;opacity:.8;margin-top:2px}
+.scr[hidden]{display:none}
+.scr{padding-top:14px}
+.card{margin-top:0}#openBox{margin-top:0}#openBox:not([hidden])+.card{margin-top:0}
+.card>.row{bottom:calc(74px + env(safe-area-inset-bottom))}
+/* главная */
+.big{width:100%;border:0;border-top:4px solid var(--g);border-radius:20px;background:var(--card);box-shadow:0 10px 24px -18px rgba(0,40,15,.6);padding:16px;display:flex;align-items:center;gap:14px;text-align:left}
+.big .ic{width:52px;height:52px;border-radius:16px;background:var(--g);color:var(--gi);display:grid;place-items:center;flex:none}
+.big b{font-size:18px;font-weight:800;display:block}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.tile{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:14px;min-height:104px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;gap:10px}
+.tile b{display:block;font-size:16px}
+.tile small,.big small{font-size:12.5px;color:var(--mut)}
+.tile svg,.big svg{width:24px;height:24px}
+.tile .tic{color:var(--g)}
+.tile.acc{background:var(--acc);border-color:var(--acc);color:#241503}.tile.acc small{color:#241503}
+.tile.wide{grid-column:1/-1;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin-top:12px}
+.stat .strip{border:0;padding:0;height:60px;background:none}
+.stat .sum{margin:8px 0 0;gap:14px;font-size:13px}.stat .sum b{font-size:16px}
+#openBox{margin-bottom:12px}
+#openBox h3{margin:0 0 8px;font-size:15px;font-weight:800;color:var(--ink)}
+/* разделы записи */
+.sec{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:8px;overflow:hidden}
+.sec>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:60px;cursor:pointer}
+.sec>summary::-webkit-details-marker{display:none}
+.sec .si{width:34px;height:34px;border-radius:10px;background:var(--gs);color:var(--g);display:grid;place-items:center;flex:none}
+.sec .si svg{width:18px;height:18px}
+.sec .st{flex:1;display:flex;flex-direction:column}
+.sec .st b{font-size:15px}
+.sec .st span{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sec.done .st span{color:var(--ink)}
+.sec .chev{color:var(--mut);transition:transform .2s}
+.sec[open] .chev{transform:rotate(90deg)}
+.sec.done .si{background:var(--g);color:var(--gi)}
+.sec .body{padding:0 14px 14px}
+/* нижнее меню */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav.tabs button{border:0;background:none;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--mut)}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
+#msg{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9;max-width:520px;margin:0 auto;text-align:center;pointer-events:none}
+#msg:not(:empty){background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
+/* карта тела */
+.bmap{display:flex;justify-content:center;gap:18px;margin:4px 0 0}
+.bmap figure{margin:0;text-align:center}
+.bmap svg{width:118px;height:auto;display:block}
+.bmap figcaption{font-size:12px;color:var(--mut)}
+.bmap [data-z]{fill:var(--gs);stroke:var(--line);stroke-width:1.5;cursor:pointer;transition:fill .15s}
+.bmap .nz{fill:var(--gs);stroke:var(--line);stroke-width:1.5;opacity:.6}
+.bmap [data-z].on{fill:var(--acc);stroke:#b8741a}
+/* календарь */
+.cal{padding:12px}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.calh b{font-size:17px}
+.calh .ghost{min-width:44px;min-height:40px;font-size:20px;padding:0}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#calW{font-size:11px;color:var(--mut);text-align:center;margin-bottom:4px}
+.cd{aspect-ratio:1;border-radius:10px;border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--ink);padding:0;line-height:1.05}
+.cd small{font-size:10px;font-weight:600;opacity:.9}
+.cd.has{color:#fff;border-color:transparent}
+.cd.nolv{border-style:dashed;border-color:var(--g)}
+.cd.today{outline:2px solid var(--ink);outline-offset:1px}
+.cd.sel{outline:3px solid var(--acc);outline-offset:1px}
+.cd.out{visibility:hidden}
+.cd:disabled{opacity:.45}
+.calf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--mut);flex-wrap:wrap}
+.lgd{display:flex;align-items:center;gap:4px}.lgd i{font-style:normal}
+.lgd b{width:80px;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(140 55% 40%),hsl(75 65% 40%),hsl(10 75% 44%))}
+.dayh{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 8px}
+.dayh b{font-size:16px}
+.dayh[hidden]{display:none}
+.op .nosit{color:var(--mut);font-weight:500;font-size:14.5px}.op .opx{margin-top:4px;font-size:13.5px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#fCtx:empty{display:none}#fCtx{margin:2px 0 6px}
+/* фон дня */
+.dwc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.dwc[hidden]{display:none}
+.dwh b{font-size:16px;display:block}.dwh small{font-size:12.5px;color:var(--mut)}
+.bgb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.bgb button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:64px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-weight:600;font-size:13.5px;line-height:1.15;padding:8px 6px;text-align:center}
+.bgb button i{width:14px;height:14px;border-radius:50%;flex:none}
+.bgb button[aria-pressed=true]{border:2px solid var(--g);background:var(--gs);font-weight:800}
+.dnl{display:grid;gap:6px;margin-top:12px}.dnl:empty{display:none}
+.dn{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:9px 11px;font-size:14.5px;line-height:1.35}
+.dn b{flex:none;min-width:22px;height:22px;border-radius:11px;background:var(--gs);color:var(--g);font-size:12.5px;display:grid;place-items:center}
+.dn small{flex:none;color:var(--mut);font-size:12.5px;padding-top:2px}.dn span{flex:1;overflow-wrap:anywhere}.dn.ed{border:2px solid var(--g)}
+.bgr{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.bgr button{min-height:46px}.bgr .save{font-size:15.5px}.bgr .save:disabled{opacity:.45}.bgr .ghost{flex:none;padding:0 14px}
+.bgn{width:100%;margin-top:10px;min-height:64px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:inherit;background:var(--bg);color:var(--ink)}
+.bgx{margin-top:6px;font-size:13px}
+.cd{position:relative}
+.cd .bgm{position:absolute;left:22%;right:22%;bottom:3px;height:4px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+/* помощь */
+.breath{display:grid;place-items:center;height:230px}
+.bc{width:110px;height:110px;border-radius:50%;background:var(--gs);border:3px solid var(--g);display:grid;place-items:center;font-weight:800;color:var(--g);text-align:center;transition:transform 4s ease-in-out;font-size:15px}
+.gstep{font-size:22px;font-weight:800;margin:6px 0}
+</style>
+<header><div class="in"><button class="back" id="backB" type="button" aria-label="Назад" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><div><div id="hDate"></div><h1 id="hTitle">Щоденник тривоги</h1><div id="st">Завантаження…</div></div></div></header>
+
+<!-- ГЛАВНАЯ -->
+<div class="wrap scr" data-s="home">
+  <section id="openBox" hidden><h3>В процесі</h3><div id="openList"></div></section>
+  <button class="big" type="button" data-go="rec"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span><b>Новий запис</b><small>Ситуація, тіло, думки, що допомогло</small></span></button>
+  <div class="tiles">
+    <button class="tile acc" type="button" id="momB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Позначити момент</b><small>час і рівень одним дотиком</small></span></button>
+    <button class="tile" type="button" data-go="hist"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span><b>Історія</b><small id="histSub">мої записи</small></span></button>
+    <button class="tile" type="button" data-go="help"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span><b>Дихання</b><small>і заземлення 5-4-3-2-1</small></span></button>
+    <button class="tile" type="button" data-go="psy"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 16h5"/></svg><span><b>Психологу</b><small>звіт і посилання</small></span></button>
+    <button class="tile wide" type="button" data-go="set"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>Налаштування</b><small>PIN, нагадування, зберігання</small></span></button>
+  </div>
+  <section class="dwc" id="dayC" style="margin:12px 0 0"></section>
+  <div class="stat"><div class="strip" id="strip" aria-label="Рівень тривоги в останніх записах"></div><div class="sum" id="sum"></div></div>
+</div>
+
+<!-- ЗАПИСЬ -->
+<div class="wrap scr" data-s="rec" hidden>
+<form class="card" id="form" autocomplete="off">
+  <div class="f"><div class="lab">Рівень тривоги (0–10) <small id="lvTxt"></small></div><div class="scale" id="scale"></div>
+    <div class="time" style="margin:12px 0 0"><span>Час:</span><b id="tLabel"></b><button type="button" class="link" id="tBtn">змінити</button>
+    <div id="dtBox"><input type="datetime-local" id="dt" aria-label="Дата і час"><button type="button" class="ghost" id="tNow">Зараз</button></div></div></div>
+  <details class="sec" data-k="sit"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></span><span class="st"><b>Ситуація / Тригер</b><span class="pv"></span></span><span class="chev">›</span></summary>
+    <div class="body"><div class="lab"><small>Обери або напиши</small><button type="button" class="link qe" data-k="sit" hidden>змінити</button></div><div class="qa" data-k="sit"></div><div class="tw"><textarea id="sit" rows="2" aria-label="Ситуація / Тригер"></textarea><button type="button" class="mic" data-for="sit" aria-label="Надиктувати"></button></div></div></details>
+  <details class="sec" data-k="body"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11h8M12 15l-3 6M12 15l3 6"/></svg></span><span class="st"><b>Що відчуваю в тілі</b><span class="pv"></span></span><span class="chev">›</span></summary>
+    <div class="body"><div class="bmap" id="bmap"><figure><svg viewBox="0 0 120 252" role="group" aria-label="Спереду"><ellipse data-z="head" cx="60" cy="22" rx="14" ry="17"/>
+<rect data-z="throat" x="52" y="39" width="16" height="13" rx="5"/>
+<rect data-z="shoulders" x="26" y="52" width="20" height="16" rx="8"/><rect data-z="shoulders" x="74" y="52" width="20" height="16" rx="8"/>
+<rect data-z="chest" x="40" y="54" width="40" height="38" rx="9"/>
+<rect data-z="stomach" x="41" y="94" width="38" height="34" rx="9"/>
+<rect class="nz" x="41" y="130" width="38" height="18" rx="7"/>
+<rect data-z="arms" x="22" y="70" width="14" height="62" rx="7"/><rect data-z="arms" x="84" y="70" width="14" height="62" rx="7"/>
+<ellipse data-z="hands" cx="29" cy="143" rx="8" ry="10"/><ellipse data-z="hands" cx="91" cy="143" rx="8" ry="10"/>
+<rect data-z="legs" x="42" y="150" width="16" height="96" rx="8"/><rect data-z="legs" x="62" y="150" width="16" height="96" rx="8"/></svg><figcaption>Спереду</figcaption></figure><figure><svg viewBox="0 0 120 252" role="group" aria-label="Ззаду"><ellipse data-z="head" cx="60" cy="22" rx="14" ry="17"/>
+<rect data-z="neck" x="52" y="39" width="16" height="13" rx="5"/>
+<rect data-z="shoulders" x="26" y="52" width="20" height="16" rx="8"/><rect data-z="shoulders" x="74" y="52" width="20" height="16" rx="8"/>
+<rect data-z="upperback" x="40" y="54" width="40" height="38" rx="9"/>
+<rect data-z="lowerback" x="41" y="94" width="38" height="34" rx="9"/>
+<rect class="nz" x="41" y="130" width="38" height="18" rx="7"/>
+<rect data-z="arms" x="22" y="70" width="14" height="62" rx="7"/><rect data-z="arms" x="84" y="70" width="14" height="62" rx="7"/>
+<ellipse data-z="hands" cx="29" cy="143" rx="8" ry="10"/><ellipse data-z="hands" cx="91" cy="143" rx="8" ry="10"/>
+<rect data-z="legs" x="42" y="150" width="16" height="96" rx="8"/><rect data-z="legs" x="62" y="150" width="16" height="96" rx="8"/></svg><figcaption>Ззаду</figcaption></figure></div><p class="note" id="bmTxt" style="margin:4px 0 10px;text-align:center">Натисни, де відчуваєш</p><div class="lab"><small>Як саме — обери або напиши</small><button type="button" class="link qe" data-k="body" hidden>змінити</button></div><div class="qa" data-k="body"></div><div class="tw"><textarea id="bodyT" rows="2" aria-label="Що я відчуваю в тілі"></textarea><button type="button" class="mic" data-for="bodyT" aria-label="Надиктувати"></button></div></div></details>
+  <details class="sec" data-k="th"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16v10H9l-5 4z"/></svg></span><span class="st"><b>Які думки були</b><span class="pv"></span></span><span class="chev">›</span></summary>
+    <div class="body"><div class="lab"><small>Обери або напиши</small><button type="button" class="link qe" data-k="th" hidden>змінити</button></div><div class="qa" data-k="th"></div><div class="tw"><textarea id="th" rows="2" aria-label="Які думки були?"></textarea><button type="button" class="mic" data-for="th" aria-label="Надиктувати"></button></div></div></details>
+  <details class="sec" data-k="help"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20s-8-4.5-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 10-8 10z"/></svg></span><span class="st"><b>Що допомогло / що зробив</b><span class="pv"></span></span><span class="chev">›</span></summary>
+    <div class="body"><div class="lab"><small>Обери або напиши</small><button type="button" class="link qe" data-k="help" hidden>змінити</button></div><div class="qa" data-k="help"></div><div class="tw"><textarea id="helpT" rows="2" aria-label="Що допомогло / Що я зробив?"></textarea><button type="button" class="mic" data-for="helpT" aria-label="Надиктувати"></button></div></div></details>
+  <details class="sec" data-k="note"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 19h14M7 15l9-9 3 3-9 9H7z"/></svg></span><span class="st"><b>Коментар і голосове</b><span class="pv"></span></span><span class="chev">›</span></summary>
+    <div class="body"><div class="lab"><small>Вільний текст</small><button type="button" class="link qe" data-k="note" hidden>змінити</button></div><div class="qa" data-k="note"></div><div class="tw"><textarea id="note" rows="3" aria-label="Коментар"></textarea><button type="button" class="mic" data-for="note" aria-label="Надиктувати"></button></div><button type="button" class="ghost dict" data-dict="note">🎤 Надиктувати голосом</button><div id="vBlock" style="margin-top:8px"><p class="note" style="margin:0">Голосове просто надішли боту в чат — воно прикріпиться до запису «в процесі».</p><div class="vlist" id="vList"></div></div></div></details>
+  <div class="row"><button class="save" type="submit" id="saveB" data-m="close">Зберегти й закрити</button><button class="save alt" type="submit" id="openB" data-m="open">Ще в процесі</button></div>
+  <div style="text-align:center"><button class="link" type="button" id="clearB">очистити форму</button></div>
+</form>
+</div>
+
+<!-- ИСТОРИЯ -->
+<div class="wrap scr" data-s="hist" hidden>
+  <div class="cal card" id="cal"><div class="calh"><button type="button" class="ghost" id="calPrev" aria-label="Минулий місяць">‹</button><b id="calT"></b><button type="button" class="ghost" id="calNext" aria-label="Наступний місяць">›</button></div>
+    <div class="calg" id="calW"></div><div class="calg" id="calG"></div>
+    <div class="calf"><span id="calSum"></span><span class="lgd"><i>0</i><b></b><i>10</i></span></div></div>
+  <div class="dayh" id="dayH" hidden><b id="dayT"></b><button type="button" class="link" id="dayAll">усі записи</button></div>
+  <section class="dwc" id="dayBG" hidden></section>
+  <div id="list"></div>
+</div>
+
+<!-- ПОМОЩЬ -->
+<div class="wrap scr" data-s="help" hidden>
+  <div class="rep">
+    <b>Дихання</b>
+    <div class="seg" id="brSeg" style="margin-top:10px"><button type="button" data-v="4,4,4,4" aria-pressed="true">Квадрат 4-4-4-4</button><button type="button" data-v="4,7,8,0" aria-pressed="false">4-7-8</button><button type="button" data-v="4,0,6,0" aria-pressed="false">Спокійне 4-6</button></div>
+    <div class="breath"><div class="bc" id="bc">Натисни<br>«Почати»</div></div>
+    <div class="row"><button class="save" type="button" id="brB">Почати</button></div>
+    <p class="note" style="margin:10px 0 0">Дихай у ритмі кола: росте — вдих, стоїть — затримка, стискається — видих. 2–3 хвилини зазвичай достатньо.</p>
+  </div>
+  <div class="rep" style="margin-top:12px">
+    <b>Заземлення 5-4-3-2-1</b>
+    <p class="note" style="margin:4px 0 0">Повертає увагу в «тут і зараз». Не поспішай, називай подумки або вголос.</p>
+    <div class="gstep" id="gStep">5 речей, які бачиш</div>
+    <div class="row"><button class="ghost prim" type="button" id="gNext" style="flex:1">Далі</button><button class="ghost" type="button" id="gReset">Спочатку</button></div>
+  </div>
+  <p style="text-align:center;margin:18px 0 4px"><a href="/help?lang=uk" id="helpL" class="link" style="font-size:15px">Як усе влаштовано і політика конфіденційності</a></p>
+</div>
+
+<!-- ПСИХОЛОГУ -->
+<div class="wrap scr" data-s="psy" hidden>
+  <div class="rep">
+    <b>Звіт</b>
+    <p style="margin-top:4px">Бот надішле звіт тобі в чат — звідти пересилаєш психологу.</p>
+    <div class="seg" id="seg"><button type="button" data-d="7" aria-pressed="true">7 днів</button><button type="button" data-d="14" aria-pressed="false">14 днів</button><button type="button" data-d="0" aria-pressed="false">Усе</button></div>
+    <div class="row"><button class="ghost prim" id="imgB" type="button">Картинкою в чат</button><button class="ghost" id="copyB" type="button">Скопіювати текстом</button><button class="ghost" id="csvB" type="button">Таблиця в чат</button></div>
+  </div>
+  <div class="rep" id="shareBox" style="margin-top:12px">
+    <b>Посилання «лише перегляд»</b>
+    <p style="margin-top:4px">Відкривається у звичайному браузері, без Telegram. Закрити доступ можна будь-коли.</p>
+    <div class="lab" style="font-size:14px;font-weight:700;margin-bottom:6px">Які записи показувати</div>
+    <div class="seg" id="shDays"><button type="button" data-v="14" aria-pressed="false">14 днів</button><button type="button" data-v="30" aria-pressed="true">30 днів</button><button type="button" data-v="0" aria-pressed="false">Усі</button></div>
+    <div class="lab" style="font-size:14px;font-weight:700;margin-bottom:6px">Скільки діє посилання</div>
+    <div class="seg" id="shExp"><button type="button" data-v="7" aria-pressed="false">7 днів</button><button type="button" data-v="30" aria-pressed="true">30 днів</button><button type="button" data-v="0" aria-pressed="false">Поки не закрию</button></div>
+    <button class="ghost prim" id="shNew" type="button" style="width:100%">Створити посилання</button>
+    <div id="shList" style="margin-top:12px;display:grid;gap:10px"></div>
+  </div>
+</div>
+
+<!-- НАСТРОЙКИ -->
+<div class="wrap scr" data-s="set" hidden>
+  <!--NT--><div class="rep langc"><b>Язык · Мова</b><div class="seg" id="langSeg" style="margin-top:10px"><button type="button" data-lang="ru" aria-pressed="false">Русский</button><button type="button" data-lang="uk" aria-pressed="false">Українська</button></div></div><!--/NT-->
+  <div class="rep"><div class="row" style="justify-content:space-between"><span><b>Нагадування</b><br><span class="note">увечері, якщо за день не було записів, і якщо запис довго «в процесі»</span></span><button class="ghost" id="remB" type="button" aria-pressed="true">Увімк</button></div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><span><b>PIN-код</b><br><span class="note" id="pinTxt">не встановлено</span></span><span class="row" style="gap:8px" id="pinBtns"></span></div>
+  <div id="trustRow" hidden style="margin-top:14px"><b>Довірена людина</b><br><span class="note" id="trustTxt"></span><div class="row" style="gap:8px;margin-top:8px" id="trustBtns"></div></div>
+  <div style="margin-top:16px"><b>Зберігати записи</b><br><span class="note">Старіші видаляються автоматично раз на день</span>
+    <div class="seg" id="retSeg" style="margin-top:8px"><button type="button" data-v="0" aria-pressed="true">Завжди</button><button type="button" data-v="365" aria-pressed="false">Рік</button><button type="button" data-v="90" aria-pressed="false">90 днів</button><button type="button" data-v="30" aria-pressed="false">30 днів</button></div></div>
+  <div style="margin-top:14px"><label class="ghost" for="impF" style="display:inline-flex;align-items:center">Імпорт зі старої версії (.json)</label><input type="file" id="impF" accept=".json,application/json" hidden></div></div>
+  <div class="rep" style="margin-top:12px"><b>Видалити всі мої дані</b><br><span class="note">Записи, швидкі відповіді, посилання, PIN і довірена людина. Відновити буде неможливо.</span><br><button class="ghost" type="button" id="wipeB" style="margin-top:10px;color:#b3261e;border-color:#b3261e">Видалити все</button></div>
+  <p class="note" id="priv" style="text-align:center">Записи бачиш лише ти. Зберігаються на твоєму сервері.</p>
+</div>
+
+<div id="msg" role="status"></div>
+<div id="momM" role="dialog" aria-modal="true" aria-labelledby="momH"><div class="fin-in">
+  <h2 id="momH">Позначити момент</h2>
+  <textarea id="mTxt" rows="2" maxlength="500" placeholder="Що відбувається? Кілька слів — необов’язково" style="width:100%;margin:0 0 10px"></textarea>
+  <p class="note" style="margin:0 0 8px">Наскільки тривожно зараз? Натисни цифру — і запис збережеться «в процесі», решту допишеш потім.</p>
+  <div class="scale" id="mScale"></div>
+  <div class="row" style="margin-top:14px"><button class="ghost" id="mNo" type="button" style="flex:1">Скасувати</button></div>
+</div></div>
+<style>#momM{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10;align-items:flex-end;justify-content:center}#momM.on{display:flex}</style>
+
+<nav class="tabs" aria-label="Розділи"><div class="in">
+  <button type="button" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Головна</button>
+  <button type="button" data-go="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Запис</button>
+  <button type="button" data-go="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Історія</button>
+  <button type="button" data-go="help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Допомога</button>
+</div></nav>
+<div id="fin" role="dialog" aria-modal="true" aria-labelledby="finH"><div class="fin-in">
+  <h2 id="finH">Підбити підсумок</h2><p class="note" id="finSub" style="margin:0 0 12px"></p>
+  <div class="f"><label for="fSit">Що відбувалося</label><div class="note" id="fCtx"></div><textarea id="fSit" rows="2" placeholder="З чого почалося: де був, що сталося, про що думав"></textarea></div>
+  <div class="f"><div class="lab">Рівень наприкінці (0–10) <small id="fLvTxt"></small></div><div class="scale" id="fScale"></div></div>
+  <div class="f"><div class="lab">Що допомогло / Що я зробив?</div><div class="chips" id="fHelp"></div><textarea id="fHelpT" rows="1" placeholder="Інше…" aria-label="Інше"></textarea></div>
+  <div class="f"><label for="fSum">Підсумок</label><textarea id="fSum" rows="2" placeholder="Чим закінчилося, що зрозумів"></textarea></div>
+  <div class="f"><div class="lab">Закінчилося</div><div class="time"><b id="fEndL"></b><button class="link" type="button" id="fEndB">змінити</button><div id="fEndBox"><input type="datetime-local" id="fEnd" aria-label="Час завершення"></div></div></div>
+  <div class="row"><button class="save" id="fOk" type="button">Закрити запис</button><button class="ghost" id="fNo" type="button">Скасувати</button></div>
+</div></div>
+<div id="lock" role="dialog" aria-modal="true" aria-labelledby="lockH"><div class="lk">
+  <h2 id="lockH">Введи PIN-код</h2>
+  <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+  <p class="note" id="lockMsg" role="status">&nbsp;</p>
+  <div class="pad" id="pad"></div>
+  <button class="link" type="button" id="forgotB">Забув PIN</button>
+  <div id="recBox" hidden style="margin-top:10px"><input id="recIn" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Код відновлення" style="width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:18px;text-align:center;letter-spacing:.08em"><button class="save" type="button" id="recB" style="width:100%;margin-top:10px">Скинути PIN кодом</button><p class="note" id="lockHint">Немає коду? Попроси його в довіреної людини — голосом або особисто.</p></div>
+  <button class="link" type="button" id="lockCancel" hidden>Скасувати</button>
+</div></div>
+<style>
+#lock{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;align-items:center;justify-content:center;padding:20px}
+#lock.on{display:flex}.lk{width:100%;max-width:340px;text-align:center}
+.lk h2{margin:0 0 18px}.dots{display:flex;gap:16px;justify-content:center;margin-bottom:8px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--g)}.dots i.f{background:var(--g)}
+.dots.err{animation:shake .3s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.pad button{height:64px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-size:24px;font-weight:700}
+.pad button:disabled{opacity:.4}
+.shi{border:1px solid var(--line);border-radius:14px;padding:12px}
+.shi b{display:block}.shi .row{margin-top:10px;gap:8px}.shi .row button{flex:1 1 90px;min-height:40px;font-size:13px}
+</style>
+<div id="codeM" role="dialog" aria-modal="true" aria-labelledby="codeH"><div class="fin-in" style="border-radius:22px">
+  <h2 id="codeH">Збережи код відновлення</h2>
+  <p>Якщо забудеш PIN, скинути його можна лише цим кодом. Він показується <b>один раз</b>.</p>
+  <div id="codeV" style="font:800 26px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.06em;text-align:center;background:var(--card);border:2px dashed var(--g);border-radius:14px;padding:16px;margin:12px 0;user-select:all"></div>
+  <button class="ghost" type="button" id="codeCopy" style="width:100%">Скопіювати</button>
+  <p class="note" style="margin-top:12px">Де зберігати: менеджер паролів, папірець удома, нотатка на іншому пристрої. <b>Не</b> у цьому телефоні й не в цьому чаті.</p>
+  <p class="note">Можна додати довірену людину — у неї буде копія коду (не записів). Це в налаштуваннях.</p>
+  <button class="save" type="button" id="codeOk" style="width:100%;margin-top:6px">Я зберіг код</button>
+</div></div>
+<style>#codeM{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:25;display:none;align-items:center;justify-content:center;padding:14px}#codeM.on{display:flex}</style>
+<div id="evt" role="dialog" aria-modal="true" aria-labelledby="evH"><div class="fin-in">
+  <div class="evtop"><div><h2 id="evH">Подія</h2><p class="note" id="evSub"></p></div><span class="evlv" id="evLv"></span></div>
+  <ol class="tl" id="evTl"></ol>
+  <div class="evadd">
+    <b>Дописати</b>
+    <div class="evk" id="evK"></div>
+    <div id="evBox" hidden>
+      <div class="scale" id="evScale" hidden></div>
+      <div id="evTxtBox"><div class="chips" id="evChips"></div><textarea id="evTxt" rows="2" aria-label="Текст"></textarea></div>
+      <div class="row" style="margin-top:10px"><button class="save" type="button" id="evAdd">Додати</button><button class="ghost" type="button" id="evCancel">Скасувати</button></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:16px"><button class="save" type="button" id="evFin">Підбити підсумок</button><button class="ghost" type="button" id="evClose">Закрити</button></div>
+  <button class="link" type="button" id="evEdit">Змінити початок події</button>
+</div></div>
+<style>
+#evt{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:12;display:none;align-items:flex-end;justify-content:center}#evt.on{display:flex}
+#evt .fin-in{max-height:92vh}
+.evtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.evtop h2{margin:0}
+.evlv{min-width:52px;height:44px;padding:0 8px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px;background:var(--gs)}
+.tl{list-style:none;margin:14px 0 0;padding:0 0 0 18px;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:0 0 14px 10px}
+.tl li::before{content:"";position:absolute;left:-25px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--card);border:2px solid var(--g)}
+.tl li.start::before{background:var(--g)}
+.tl .tm{font-size:13px;color:var(--mut);font-weight:600}
+.tl .tx{overflow-wrap:anywhere}.tl .tx b{font-weight:650}
+.tl .ia{display:flex;gap:6px;margin-top:4px}.tl .ia button{min-height:36px;padding:0 12px;font-size:13px}
+.evadd{margin-top:6px;padding:14px;border-radius:var(--r-lg,18px);background:var(--card);border:1px solid var(--line)}
+.evk{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.evk button{min-height:40px}
+#evTxt{width:100%;margin-top:8px}
+#evt .row .save,#evt .row .ghost{flex:1;min-height:48px}
+#evEdit{margin-top:8px}
+</style>
+<div id="recM" role="dialog" aria-modal="true" aria-labelledby="recH"><div class="fin-in" style="text-align:center">
+  <h2 id="recH">Говори</h2>
+  <p class="note" id="recSt">Натисни на кнопку й говори. Звук не зберігається — лише текст.</p>
+  <button type="button" id="recBtn" aria-label="Почати запис"><span></span></button>
+  <div id="recT">0:00</div>
+  <div class="row" style="margin-top:14px"><button class="save" type="button" id="recDone" disabled>Готово — розшифрувати</button><button class="ghost" type="button" id="recNo">Скасувати</button></div>
+</div></div>
+<style>
+#recM{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:14;display:none;align-items:flex-end;justify-content:center}#recM.on{display:flex}
+#recBtn{width:96px;height:96px;border-radius:50%;border:0;background:var(--g);margin:10px auto 6px;display:grid;place-items:center;cursor:pointer}
+#recBtn span{width:30px;height:30px;border-radius:50%;background:var(--gi)}
+#recBtn.on{background:#d9473a;animation:recp 1.4s ease-in-out infinite}#recBtn.on span{border-radius:6px;background:#fff}
+@keyframes recp{50%{box-shadow:0 0 0 14px rgba(217,71,58,.18)}}
+#recT{font:700 22px/1.2 system-ui;font-variant-numeric:tabular-nums}
+#recM .row .save,#recM .row .ghost{flex:1;min-height:48px}
+.dict{margin-top:8px;width:100%;min-height:44px}
+</style>
+<script>
+/* Запись голоса в приложении → расшифровка на сервере → текст с пометкой. Звук не хранится. */
+{
+  const $=id=>document.getElementById(id),tg=window.Telegram&&Telegram.WebApp;
+  let rec=null,chunks=[],stream=null,t0=0,tick=0,cb=null,busy=false;
+  const MAX=300;
+  const fmtT=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  const flash=t=>{const a=window.__app;if(a&&a.flash)a.flash(t)};
+  function stopStream(){try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;clearInterval(tick)}
+  function close(){if(rec&&rec.state==="recording"){rec.onstop=null;rec.stop()}stopStream();rec=null;busy=false;$("recM").classList.remove("on")}
+  function open(onText){cb=onText;chunks=[];$("recT").textContent="0:00";$("recSt").textContent="Натисни на кнопку й говори. Звук не зберігається — лише текст.";
+    $("recDone").disabled=true;$("recBtn").classList.remove("on");$("recBtn").disabled=false;$("recM").classList.add("on")}
+  async function start(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){noMic();return}
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){noMic();return}
+    const types=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"];
+    const type=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+    rec=new MediaRecorder(stream,type?{mimeType:type}:undefined);chunks=[];
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onstop=send;rec.start(1000);t0=Date.now();
+    $("recBtn").classList.add("on");$("recDone").disabled=false;$("recSt").textContent="Іде запис… Натисни ще раз або «Готово», коли закінчиш.";
+    try{tg.HapticFeedback.impactOccurred("medium")}catch(e){}
+    tick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$("recT").textContent=fmtT(s);if(s>=MAX)finish()},500)}
+  function noMic(){close();flash("Мікрофон тут недоступний. Надішли голосове боту в чат — воно розшифрується й додасться в запис саме.")}
+  function finish(){if(rec&&rec.state==="recording"){busy=true;rec.stop();stopStream()}}
+  async function send(){
+    const blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
+    $("recBtn").classList.remove("on");$("recBtn").disabled=true;$("recDone").disabled=true;$("recSt").textContent="Розшифровую… зазвичай кілька секунд.";
+    try{const a=window.__app,fd=new FormData();fd.append("file",blob,"voice."+((blob.type.match(/mp4/)?"m4a":blob.type.match(/ogg/)?"ogg":"webm")));
+      const r=await a.api("POST","/api/transcribe",fd,true);
+      if(!r.text){$("recSt").textContent="Не вдалося розібрати мову. Спробуй ще раз трохи голосніше.";$("recBtn").disabled=false;busy=false;return}
+      const f=cb;close();f&&f(r.text)}
+    catch(e){$("recSt").textContent=e.status===503?"Розшифровку на сервері вимкнено.":"Не вдалося розшифрувати. Перевір інтернет і спробуй ще раз.";$("recBtn").disabled=false;busy=false}}
+  $("recBtn").onclick=()=>{if(rec&&rec.state==="recording")finish();else if(!busy)start()};
+  $("recDone").onclick=finish;
+  $("recNo").onclick=close;
+  window.__dictate=open;
+  // «Надиктовать» в форме: текст с пометкой — в комментарий
+  document.addEventListener("click",ev=>{const b=ev.target.closest("[data-dict]");if(!b)return;const ta=document.getElementById(b.dataset.dict);
+    open(t=>{const line="🎤 Розшифровка голосового: "+t;ta.value=ta.value.trim()?ta.value.trim()+"\n"+line:line;ta.dispatchEvent(new Event("input",{bubbles:true}));flash("Розшифровку додано в коментар")})});
+}
+</script>
+<!--NT--><div id="langM" role="dialog" aria-modal="true" aria-labelledby="langH"><div class="lgin">
+  <div class="lgic" aria-hidden="true">🌿</div>
+  <h2 id="langH">Moments</h2>
+  <p class="note">Выбери язык · Обери мову</p>
+  <button type="button" class="save lgb" data-lang="ru"><span>Русский</span></button>
+  <button type="button" class="save lgb" data-lang="uk"><span>Українська</span></button>
+  <p class="note lgf">Сменить можно в настройках · Змінити можна в налаштуваннях</p>
+</div></div><!--/NT-->
+<style>
+#langM{position:fixed;inset:0;background:var(--bg);z-index:30;display:none;align-items:center;justify-content:center;padding:24px}#langM.on{display:flex}
+.lgin{width:100%;max-width:360px;text-align:center}.lgin h2{margin:6px 0 4px;font-size:28px}
+.lgic{font-size:44px}.lgb{display:block;width:100%;min-height:56px;margin-top:12px;font-size:18px}
+.lgb.alt{background:var(--gs);color:var(--ink)}.lgf{margin-top:18px}
+.langc{margin-bottom:12px}
+</style>
+<script>
+{
+  const tg=window.Telegram&&Telegram.WebApp,P=document.documentElement.lang==="uk"?"uk":"ru",M=document.getElementById("langM");
+  const hdr=()=>({"X-Telegram-Init-Data":(tg&&tg.initData)||"","Content-Type":"application/json"});
+  const go=l=>{try{localStorage.setItem("lang",l)}catch(e){}if(l!==P)location.replace((l==="uk"?"/uk":"/")+location.search+location.hash);else M.classList.remove("on")};
+  async function choose(l){try{if(tg&&tg.initData)await fetch("/api/lang",{method:"PUT",headers:hdr(),body:JSON.stringify({lang:l})})}catch(e){}go(l)}
+  function mark(){document.querySelectorAll("#langSeg [data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===P))}
+  mark();
+  document.addEventListener("click",ev=>{const b=ev.target.closest("[data-lang]");if(b&&b.dataset.lang!==undefined)choose(b.dataset.lang)});
+  (async()=>{let L=null;try{L=localStorage.getItem("lang")}catch(e){}if(L)return;
+    let srv=null;try{if(tg&&tg.initData){const r=await fetch("/api/lang",{headers:hdr()});if(r.ok)srv=(await r.json()).lang}}catch(e){}
+    if(srv){go(srv);return}
+    // первое открытие: предлагаем язык Telegram первым
+    const tl=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code)||"";
+    const first=tl.startsWith("uk")?"uk":"ru";
+    const bs=[...M.querySelectorAll(".lgb")];bs.forEach(b=>b.classList.toggle("alt",b.dataset.lang!==first));
+    if(first==="uk")bs[0].before(bs[1]);
+    M.classList.add("on")})();
+}
+</script>
+<div id="confirm" role="dialog" aria-modal="true"><p style="margin:0 0 12px;font-weight:600">Видалити цей запис?</p><div class="row"><button class="ghost" id="cYes" type="button" style="background:#b3261e;color:#fff;border-color:#b3261e">Видалити</button><button class="ghost" id="cNo" type="button">Скасувати</button></div></div>
+
+<script>
+{
+
+const HELP=["Дихання","Поговорив з кимось","Відволікся","Музика","Вийшов покурити","Записав думки","Нічого"];
+const UA={"Серцебиття":"Серцебиття","Напруга в м'язах":"Напруга в м’язах","Стиснення в грудях":"Стискає груди","Важко дихати":"Важко дихати","Ком у горлі":"Клубок у горлі","Тремтіння":"Тремтіння","Пітливість":"Пітливість","Живіт / нудота":"Живіт / нудота","Запаморочення":"Запаморочення","Жар / холод":"Жар / холод","Втома":"Втома","Дихання":"Дихання","Прогулянка":"Прогулянка","Вода / чай":"Вода / чай","Поговорив з кимось":"Поговорив з кимось","Відволікся":"Відволікся","Музика":"Музика","Спорт":"Спорт","Душ":"Душ","Записав думки":"Записав думки","Нічого":"Нічого"};
+const ru=a=>(a||[]).map(x=>UA[x]||x);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const col=l=>l==null?"#9aa79f":`hsl(${Math.round(140-l*13)} ${55+l*2}% ${l>6?44:40}%)`;
+const pad=n=>String(n).padStart(2,"0");
+const toLocal=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const fmt=ms=>{const d=new Date(ms);return d.toLocaleDateString("uk-UA",{day:"numeric",month:"short",weekday:"short"})+", "+pad(d.getHours())+":"+pad(d.getMinutes())};
+const fmtShort=ms=>{const d=new Date(ms);return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const QK={sit:["sitQ","sit"],body:["body","bodyT"],th:["thQ","th"],help:["help","helpT"],note:["noteQ","note"]};
+const TA={sit:"sit",body:"bodyT",th:"th",help:"helpT",note:"note"};
+const valOf=(e,k)=>[...ru(e[QK[k][0]]),e[QK[k][1]]].filter(Boolean).join(", ");
+const fmtDur=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m<1?"менше хвилини":m<60?m+" хв":Math.floor(m/60)+" год"+(m%60?" "+m%60+" хв":"")};
+const lvStr=e=>e.levelEnd!=null?`${e.level??"–"} → ${e.levelEnd}`:`${e.level??"–"}`;
+const durStr=e=>e.open?"в процесі":e.endTs?"тривало "+fmtDur(e.endTs-e.ts):"";
+const BG={1:{s:"Нормально",t:"Нормально",c:"hsl(140 55% 40%)"},2:{s:"Є тривога",t:"Є фонова тривога",c:"hsl(38 85% 46%)"},3:{s:"Важко весь день",t:"Важко, тривога весь день",c:"hsl(8 70% 46%)"}};
+const isDay=e=>e&&e.kind==="day";
+const bgStat=list=>{const c={1:0,2:0,3:0};list.filter(isDay).forEach(e=>{if(c[e.bg]!=null)c[e.bg]++});const n=c[1]+c[2]+c[3];return n?{c,n,txt:`нормально ${c[1]} · є тривога ${c[2]} · важко ${c[3]}`}:null};
+const dayDate=e=>{const [y,m,d]=String(e.day||"").split("-");return d?`${d}.${m}.${y}`:fmtShort(e.ts)};
+const hm=t=>new Date(t).toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"});
+const notesOf=m=>!m?[]:Array.isArray(m.notes)?m.notes:(m.note?[{t:m.ts,x:m.note}]:[]);
+const noteLabel=x=>[x.bg&&BG[x.bg]?BG[x.bg].s:"",x.x||""].filter(Boolean).join(": ");
+const bgText=e=>{const n=notesOf(e);return(BG[e.bg]?BG[e.bg].t:"фон не позначено")+(n.length?" — "+n.map((x,i)=>(n.length>1?`${i+1}) `:"")+hm(x.t)+" "+noteLabel(x)).join("; "):"")};
+const ZN={head:"голова",throat:"горло",neck:"шия / потилиця",shoulders:"плечі",chest:"груди",upperback:"верх спини",stomach:"живіт",lowerback:"поперек",arms:"руки",hands:"кисті",legs:"ноги"};
+const zonesOf=e=>(Array.isArray(e.bodyMap)?e.bodyMap:[]).filter(z=>ZN[z]).map(z=>ZN[z]).join(", ");
+const bodyOf=e=>[zonesOf(e),valOf(e,"body")].filter(Boolean).join(" — "),helpOf=e=>valOf(e,"help"),sitOf=e=>valOf(e,"sit"),thOf=e=>valOf(e,"th"),noteOf=e=>valOf(e,"note");
+
+
+const TG=window.Telegram&&Telegram.WebApp,INIT=(TG&&TG.initData)||"";let online=false;
+let pinTok="";try{pinTok=sessionStorage.getItem("pinTok")||""}catch(e){}
+async function api(method,path,body,form){const r=await fetch(path,{method,headers:{"X-Telegram-Init-Data":INIT,"X-Pin-Token":pinTok,...(form||body===undefined?{}:{"Content-Type":"application/json"})},body:form?body:body===undefined?undefined:JSON.stringify(body)});if(r.status===423){showLock("unlock");throw new Error("locked")}if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;try{e.body=await r.json()}catch(_){}throw e}return r.json()}
+let bmap=new Set(),calM=null,calDay=null;
+let level=null,editId=null,editTs=null,customTs=null,entries=[],coll=null,days=7,delId=null,voices=[],assets=null;
+
+let quick={sit:[],body:[],th:[],help:[...HELP],note:[]},sel={sit:[],body:[],th:[],help:[],note:[]},editK=null,addK=null,qDocSeen=false;
+function renderQA(k){const el=document.querySelector(`.qa[data-k=${k}]`),q=quick[k]||[];
+  document.querySelector(`.qe[data-k=${k}]`).hidden=!q.length||editK===k;
+  if(editK===k){el.innerHTML=q.map((v,i)=>`<div class="qrow"><input data-i="${i}" value="${esc(v)}" aria-label="Відповідь"><button type="button" data-del="${i}" aria-label="Видалити">✕</button></div>`).join("")+`<div class="qbar"><button type="button" class="ghost prim" data-done>Готово</button></div>`;return}
+  el.innerHTML=`<div class="chips">${q.map(v=>`<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${sel[k].includes(v)}">${esc(v)}</button>`).join("")}${addK===k?"":`<button type="button" class="chip add" data-add>+ Своя відповідь</button>`}</div>`+(addK===k?`<div class="qrow"><input id="qNew" placeholder="Наприклад: шумно на кухні" aria-label="Нова швидка відповідь"><button type="button" data-addok aria-label="Додати">✓</button><button type="button" data-addno aria-label="Скасувати">✕</button></div>`:"")}
+const renderAllQA=()=>Object.keys(QK).forEach(renderQA);
+function saveQuick(){try{localStorage.setItem("ad_quick",JSON.stringify(quick))}catch(e){}if(online)api("PUT","/api/quick",quick).catch(()=>flash("Не вдалося зберегти відповіді"))}
+try{const q=JSON.parse(localStorage.getItem("ad_quick")||"null");if(q)quick={...quick,...q}}catch(e){}
+document.getElementById("form").addEventListener("click",ev=>{
+  const qe=ev.target.closest(".qe");if(qe){editK=qe.dataset.k;addK=null;renderAllQA();return}
+  const box=ev.target.closest(".qa");if(!box)return;const k=box.dataset.k;
+  const c=ev.target.closest(".chip[data-v]");if(c){const v=c.dataset.v;sel[k]=sel[k].includes(v)?sel[k].filter(x=>x!==v):[...sel[k],v];c.setAttribute("aria-pressed",sel[k].includes(v));draft();return}
+  if(ev.target.closest("[data-add]")){addK=k;editK=null;renderAllQA();const i=$("qNew");i&&i.focus();return}
+  if(ev.target.closest("[data-addno]")){addK=null;renderQA(k);return}
+  if(ev.target.closest("[data-addok]")){addNew(k);return}
+  const d=ev.target.closest("[data-del]");if(d){d.closest(".qrow").remove();return}
+  if(ev.target.closest("[data-done]")){const vals=[...box.querySelectorAll("input[data-i]")];const old=quick[k];const nq=[];
+    vals.forEach(inp=>{const v=inp.value.trim(),o=old[+inp.dataset.i];if(!v||nq.includes(v))return;nq.push(v);if(o!==v&&sel[k].includes(o))sel[k]=sel[k].map(x=>x===o?v:x)});
+    sel[k]=sel[k].filter(x=>nq.includes(x));quick[k]=nq;editK=null;saveQuick();renderQA(k);draft()}
+});
+function addNew(k){const i=$("qNew");const v=i?i.value.trim():"";addK=null;if(v&&!quick[k].includes(v)){quick[k]=[...quick[k],v];sel[k]=[...sel[k],v];saveQuick()}renderQA(k);draft()}
+document.getElementById("form").addEventListener("keydown",ev=>{if(ev.target.id==="qNew"&&ev.key==="Enter"){ev.preventDefault();addNew(ev.target.closest(".qa").dataset.k)}});
+renderAllQA();
+
+
+
+
+$("scale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" aria-pressed="false">${i}</button>`).join("");
+function setLevel(l){level=l;$("scale").querySelectorAll(".lv").forEach(b=>{const on=+b.dataset.l===l;b.setAttribute("aria-pressed",on);b.style.background=on?col(l):""});$("lvTxt").textContent=l==null?"":l+" з 10"}
+$("scale").onclick=e=>{const b=e.target.closest(".lv");if(b){setLevel(+b.dataset.l===level?null:+b.dataset.l);draft()}};
+
+// time: stamped automatically on save unless changed
+function showTime(){const ts=editId?editTs:customTs;$("tLabel").textContent=ts?fmt(ts):"зараз (ставиться автоматично)"}
+$("tBtn").onclick=()=>{$("dtBox").classList.toggle("on");$("dt").value=toLocal((editId?editTs:customTs)||Date.now())};
+$("dt").oninput=()=>{const t=new Date($("dt").value).getTime();if(isNaN(t))return;if(editId)editTs=t;else customTs=t;showTime()};
+$("tNow").onclick=()=>{if(editId)editTs=Date.now();else customTs=null;$("dtBox").classList.remove("on");showTime()};
+
+const vdur=v=>v&&v.dur?` ${Math.floor(v.dur/60)}:${pad(v.dur%60)}`:"";
+function renderVoices(){$("vList").innerHTML=voices.map((v,i)=>`<div class="vitem"><span style="flex:1">🎤 Голосове${esc(vdur(v))}</span><button type="button" class="ghost" data-vi="${i}">Прибрати</button></div>`).join("")}
+$("vList").onclick=e=>{const b=e.target.closest("[data-vi]");if(b){voices.splice(+b.dataset.vi,1);renderVoices();draft()}};
+
+function resetForm(){["sit","bodyT","th","helpT","note"].forEach(i=>$(i).value="");sel={sit:[],body:[],th:[],help:[],note:[]};addK=null;editK=null;renderAllQA();setLevel(null);editId=null;editTs=null;customTs=null;voices=[];renderVoices();bmap=new Set();renderBM();$("dtBox").classList.remove("on");showTime();$("saveB").textContent="Зберегти й закрити";$("openB").textContent="Ще в процесі";try{localStorage.removeItem("ad_draft")}catch(e){}updPv();if(cur==="rec")$("hTitle").textContent=TITLES.rec}
+$("clearB").onclick=resetForm;
+
+function readForm(){const o={level,voice:[...voices],bodyMap:[...bmap],sel:JSON.parse(JSON.stringify(sel))};for(const k in QK){o[QK[k][0]]=[...sel[k]];o[QK[k][1]]=$(TA[k]).value.trim()}return o}
+function fillForm(e,raw){for(const k in QK){const arr=ru(e[QK[k][0]]);if(raw&&e.sel){sel[k]=[...(e.sel[k]||[])];$(TA[k]).value=e[QK[k][1]]||"";continue}sel[k]=arr.filter(x=>quick[k].includes(x));$(TA[k]).value=[...arr.filter(x=>!quick[k].includes(x)),e[QK[k][1]]].filter(Boolean).join(", ")}setLevel(e.level??null);voices=[...(e.voice||[])];renderVoices();bmap=new Set((e.bodyMap||[]).filter(z=>ZN[z]));renderBM();addK=null;editK=null;renderAllQA();updPv()}
+function draft(){if(editId)return;try{localStorage.setItem("ad_draft",JSON.stringify(readForm()))}catch(e){}}
+// черновик сохраняем не на каждую букву, а через паузу; превью обновляем только у своего раздела
+let draftT=0,pvT=0;
+function draftSoon(){clearTimeout(draftT);draftT=setTimeout(draft,600)}
+$("form").addEventListener("input",e=>{if(e.target.id==="dt")return;draftSoon();
+  const sec=e.target.closest(".sec[data-k]");cancelAnimationFrame(pvT);pvT=requestAnimationFrame(()=>updPv(sec))});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&draftT){clearTimeout(draftT);draft()}});
+$("form").addEventListener("click",()=>setTimeout(updPv));
+try{const d=JSON.parse(localStorage.getItem("ad_draft")||"null");if(d)fillForm(d,true)}catch(e){}
+showTime();
+
+function flash(t){$("msg").textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>$("msg").textContent="",4000)}
+const local={all(){try{return JSON.parse(localStorage.getItem("ad_entries")||"[]")}catch(e){return[]}},save(a){try{localStorage.setItem("ad_entries",JSON.stringify(a))}catch(e){}}};
+
+async function saveRec(id,rec){
+  if(online){await api("PUT","/api/entries/"+encodeURIComponent(id),rec);const i=entries.findIndex(x=>x.id===id);const r={...rec,id};if(i>=0)entries[i]=r;else entries.push(r);render()}
+  else{const a=local.all();const i=a.findIndex(x=>x.id===id);const r={...rec,id};if(i>=0)a[i]=r;else a.push(r);local.save(a);entries=a;render()}}
+$("form").onsubmit=async ev=>{
+  ev.preventDefault();
+  const mode=(ev.submitter&&ev.submitter.dataset.m)||"close";
+  const f=readForm();
+  if(f.level==null&&!f.voice.length&&!f.bodyMap.length&&Object.keys(QK).every(k=>!f[QK[k][0]].length&&!f[QK[k][1]])){flash("Запис порожній — заповни хоч щось");return}
+  delete f.sel;
+  const base=editId?entries.find(x=>x.id===editId):null;const keep={...(base||{})};delete keep.id;delete keep.saved;
+  const finishAfter=mode==="close"&&base&&base.open;
+  const e={...keep,...f,ts:editId?editTs:(customTs||Date.now()),open:mode==="open"||finishAfter};
+  if(mode==="open"){delete e.endTs;delete e.levelEnd}
+  const id=editId||("e"+e.ts.toString(36)+Math.random().toString(36).slice(2,6));
+  $("saveB").disabled=$("openB").disabled=true;
+  try{
+    await saveRec(id,e);
+    flash(mode==="open"?"Збережено · висить угорі, поки не підіб’єш підсумок":(editId?"Зміни збережено ✓":"Записано ✓ ")+(editId?"":fmt(e.ts)));resetForm();go("home");
+    if(finishAfter)setTimeout(()=>openFinish(id),50);
+  }catch(err){flash(err&&err.code==="quota_exceeded"?"Сховище заповнене — видали старі записи":"Не вдалося зберегти, спробуй ще раз")}
+  $("saveB").disabled=$("openB").disabled=false;
+};
+
+const sorted=()=>[...entries].sort((a,b)=>b.ts-a.ts);
+const period=()=>sorted().filter(e=>!days||e.ts>Date.now()-days*864e5);
+function render(){
+  const lv=[...entries].sort((a,b)=>a.ts-b.ts).filter(e=>e.level!=null).slice(-30);
+  $("strip").innerHTML=lv.length?lv.map(e=>`<i style="height:${Math.max(4,e.level*10)}%;background:${col(e.level)}" title="${esc(fmtShort(e.ts))}: ${e.level}"></i>`).join(""):`<span class="note" style="margin:auto">Тут з’явиться графік рівня тривоги</span>`;
+  const wk=entries.filter(e=>!isDay(e)&&e.ts>Date.now()-7*864e5),wl=wk.filter(e=>e.level!=null);
+  const avg=wl.length?(wl.reduce((s,e)=>s+e.level,0)/wl.length).toFixed(1):"—",mx=wl.length?Math.max(...wl.map(e=>e.level)):"—";
+  {const bs=bgStat(entries.filter(e=>e.ts>Date.now()-7*864e5));$("sum").innerHTML=`<span>За 7 днів: <b>${wk.length}</b> ${plural(wk.length)}</span><span>Середній рівень: <b>${avg}</b></span><span>Максимум: <b>${mx}</b></span>`+(bs?`<span style="flex-basis:100%">Фон днів: ${[1,2,3].map(v=>`<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${BG[v].c};margin:0 3px 0 6px"></i><b>${bs.c[v]}</b>`).join("")} <span class="note">(${bs.n} ${bs.n%10===1&&bs.n%100!==11?"день":bs.n%10>=2&&bs.n%10<=4&&(bs.n%100<12||bs.n%100>14)?"дня":"днів"} позначено)</span></span>`:"")}
+  const op=sorted().filter(e=>e.open);
+  $("openBox").hidden=!op.length;
+  $("openList").innerHTML=op.map(e=>{const sit=sitOf(e);return `<article class="op" data-id="${esc(e.id)}"><div class="top"><span class="pill">триває ${esc(fmtDur(Date.now()-e.ts))}</span>${e.level!=null?`<span class="mini" style="background:${col(e.level)}">${e.level}</span>`:""}<span class="note">з ${esc(fmt(e.ts))}</span></div>${sit?`<div class="t">${esc(sit)}</div>`:`<div class="t nosit">Без опису — що відбувається? Можна дописати зараз або під час підсумку.</div>`}${(()=>{const x=[bodyOf(e)&&"тіло: "+bodyOf(e),thOf(e)&&"думки: "+thOf(e)].filter(Boolean).join(" · ");return x?`<div class="note opx">${esc(x)}</div>`:""})()}<div class="act"><button class="ghost prim" data-a="fin" type="button">Підбити підсумок</button><button class="ghost" data-a="edit" type="button">Дописати</button></div></article>`}).join("");
+  const v=sorted().filter(e=>!isDay(e)&&(calDay?dayKey(e.ts)===calDay:!e.open));renderCal();renderDays();
+  $("list").innerHTML=v.length?v.map(e=>{const body=bodyOf(e),help=helpOf(e),sit=sitOf(e),th=thOf(e),nt=noteOf(e);
+    return `<article class="e" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(fmt(e.ts))}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${body?`<div><dt>Що відчуваю в тілі: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Думки: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Що допомогло / зробив: </dt><dd>${esc(help)}</dd></div>`:""}${nt?`<div><dt>Коментар: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Підсумок: </dt><dd>${esc(e.summary)}</dd></div>`:""}${window.__logHtml?window.__logHtml(e):""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосове${esc(vdur(v))} — надіслати в чат</button>`:"").join(" ")}<div class="act"><button class="ghost" data-a="edit" type="button">Змінити</button><button class="ghost" data-a="del" type="button">Видалити</button></div></div></article>`}).join(""):(calDay?`<div class="empty">Цього дня записів немає.</div>`:`<div class="empty">Поки порожньо. Натисни «Новий запис» на головній.</div>`);
+  {const nr=entries.filter(e=>!isDay(e)).length;$("histSub").textContent=nr?nr+" "+plural(nr):"поки порожньо"}
+}
+$("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[data-a]");if(!b)return;const id=b.closest("[data-id]").dataset.id;const e=entries.find(x=>x.id===id);if(!e)return;
+  if(b.dataset.a==="fin"){openFinish(id);return}
+  if(b.dataset.a==="voice"){api("POST",`/api/voice/${encodeURIComponent(id)}/${b.dataset.i}`).then(()=>{flash("Надіслав голосове в чат");try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}).catch(()=>flash("Не вдалося надіслати"));return}
+  if(b.dataset.a==="edit"&&e.open&&window.__openEvent&&!window.__fullEdit){window.__openEvent(id);return}
+  if(b.dataset.a==="edit"){fillForm(e);editId=id;editTs=e.ts;showTime();$("saveB").textContent=e.open?"Зберегти й підбити підсумок":"Зберегти зміни";$("openB").textContent=e.open?"Зберегти, ще триває":"Повернути в процес";go("rec")}
+  else{delId=id;$("confirm").classList.add("on");$("cNo").focus()}};
+$("cNo").onclick=()=>{$("confirm").classList.remove("on");delId=null};
+$("cYes").onclick=async()=>{const id=delId;$("confirm").classList.remove("on");delId=null;if(!id)return;
+  try{if(online){await api("DELETE","/api/entries/"+encodeURIComponent(id));entries=entries.filter(x=>x.id!==id);render()}else{entries=local.all().filter(x=>x.id!==id);local.save(entries);render()}flash("Видалено")}catch(e){flash("Не вдалося видалити")}};
+$("seg").onclick=e=>{const b=e.target.closest("button");if(!b)return;days=+b.dataset.d;$("seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
+
+// finish sheet
+let finId=null,finLv=null,finSel=[],finEnd=null;
+const finE=()=>entries.find(x=>x.id===finId);
+$("fScale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" aria-pressed="false">${i}</button>`).join("");
+function renderFin(){const e=finE();if(!e)return;
+  $("fScale").querySelectorAll(".lv").forEach(b=>{const on=+b.dataset.l===finLv;b.setAttribute("aria-pressed",on);b.style.background=on?col(finLv):""});
+  $("fLvTxt").textContent=finLv==null?"":(e.level!=null?`було ${e.level} → `:"")+finLv;
+  $("fHelp").innerHTML=quick.help.map(v=>`<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${finSel.includes(v)}">${esc(v)}</button>`).join("");
+  const end=finEnd||Date.now();$("fEndL").textContent=(finEnd?fmt(finEnd):"зараз")+" · тривало "+fmtDur(end-e.ts)}
+function openFinish(id){const e=entries.find(x=>x.id===id);if(!e)return;finId=id;finLv=e.levelEnd??(window.__lastLevel?window.__lastLevel(e):null)??null;finSel=ru(e.help).filter(x=>quick.help.includes(x));finEnd=e.endTs||null;
+  $("fSum").value=e.summary||"";$("fHelpT").value="";$("fSit").value=e.sit||"";$("fCtx").textContent=[ru(e.sitQ).join(", "),bodyOf(e)&&"Тіло: "+bodyOf(e),thOf(e)&&"Думки: "+thOf(e)].filter(Boolean).join(" · ");$("finSub").textContent=`Почалося ${fmt(e.ts)}`+(e.level!=null?` · рівень на початку ${e.level}`:"");$("fEndBox").classList.remove("on");renderFin();$("fin").classList.add("on")}
+$("fScale").onclick=ev=>{const b=ev.target.closest(".lv");if(b){finLv=+b.dataset.l===finLv?null:+b.dataset.l;renderFin()}};
+$("fHelp").onclick=ev=>{const b=ev.target.closest(".chip");if(!b)return;const v=b.dataset.v;finSel=finSel.includes(v)?finSel.filter(x=>x!==v):[...finSel,v];b.setAttribute("aria-pressed",finSel.includes(v))};
+$("fEndB").onclick=()=>{$("fEndBox").classList.toggle("on");$("fEnd").value=toLocal(finEnd||Date.now())};
+$("fEnd").oninput=()=>{const t=new Date($("fEnd").value).getTime();if(!isNaN(t)){finEnd=t;renderFin()}};
+$("fNo").onclick=()=>{$("fin").classList.remove("on");finId=null};
+$("fin").onclick=ev=>{if(ev.target.id==="fin")$("fNo").onclick()};
+$("fOk").onclick=async()=>{const e=finE();if(!e)return;const rec={...e};delete rec.id;delete rec.saved;
+  let end=finEnd||Date.now();if(end<e.ts)end=e.ts;
+  rec.open=false;rec.endTs=end;rec.levelEnd=finLv;rec.summary=$("fSum").value.trim();rec.sit=$("fSit").value.trim();
+  rec.help=[...new Set([...ru(e.help),...finSel])];rec.helpT=[e.helpT,$("fHelpT").value.trim()].filter(Boolean).join(", ");
+  $("fOk").disabled=true;
+  try{await saveRec(finId,rec);$("fin").classList.remove("on");flash(`Запис закрито ✓ · тривало ${fmtDur(end-e.ts)}`);finId=null}catch(err){flash("Не вдалося зберегти підсумок")}
+  $("fOk").disabled=false};
+setInterval(()=>{if(entries.some(e=>e.open))render()},30000);
+
+// report: text
+const rangeName=()=>days?`за ${days} днів`:"за весь час";
+function asText(){const v=period();if(!v.length)return"";const bs=bgStat(v);return `Щоденник тривоги (${rangeName()})\n`+(bs?`Фон днів (${bs.n}): ${bs.txt}\n`:"")+`\n`+v.slice().reverse().map(e=>isDay(e)?`${dayDate(e)} — фон дня: ${bgText(e)}`:[`${fmt(e.ts)} — рівень тривоги ${lvStr(e)}/10`+(durStr(e)?` (${durStr(e)})`:""),sitOf(e)&&`Ситуація / Тригер: ${sitOf(e)}`,bodyOf(e)&&`Що я відчуваю в тілі: ${bodyOf(e)}`,thOf(e)&&`Які думки були: ${thOf(e)}`,helpOf(e)&&`Що допомогло / Що я зробив: ${helpOf(e)}`,noteOf(e)&&`Коментар: ${noteOf(e)}`,e.summary&&`Підсумок: ${e.summary}`,...(window.__logLines?window.__logLines(e):[]),(e.voice||[]).length&&`(є голосова нотатка)`].filter(Boolean).join("\n")).join("\n\n")}
+$("copyB").onclick=async()=>{const t=asText();if(!t){flash("Немає записів за цей період");return}try{await navigator.clipboard.writeText(t);flash("Скопійовано — встав у чат психологу")}catch(e){flash("Не вдалося скопіювати")}};
+function asCsv(){const q=s=>'"'+String(s??"").replace(/"/g,'""')+'"';const h=["Дата","Ситуація / Тригер","Що я відчуваю в тілі","Які думки були?","Рівень тривоги (0–10)","Що допомогло / Що я зробив?","Коментар","Рівень наприкінці","Тривалість","Підсумок"];
+  return "﻿"+[h,...period().slice().reverse().map(e=>isDay(e)?[dayDate(e),"","","","","","Фон дня: "+bgText(e),"","",""]:[fmtShort(e.ts),sitOf(e),bodyOf(e),thOf(e),e.level??"",helpOf(e),noteOf(e),e.levelEnd??"",e.open?"в процесі":e.endTs?fmtDur(e.endTs-e.ts):"",e.summary||""])].map(r=>r.map(q).join(";")).join("\r\n")}
+
+// report: image
+function wrap(ctx,text,w){const out=[];for(const para of String(text).split("\n")){let line="";for(const word of para.split(" ")){const t=line?line+" "+word:word;if(ctx.measureText(t).width>w&&line){out.push(line);line=word}else line=t}out.push(line)}return out}
+async function reportBlob(){
+  try{await document.fonts.ready}catch(e){}
+  const v=period().slice().reverse(),W=1080,P=56,IW=W-P*2-96;
+  const c=document.createElement("canvas"),x=c.getContext("2d");
+  const F=(w,s)=>`${w} ${s}px system-ui, -apple-system, Roboto, sans-serif`;
+  const blocks=v.map(e=>{x.font=F(400,26);const rows=[];if(isDay(e)){rows.push({k:"Фон дня",lines:wrap(x,bgText(e),IW-10)});return{e,rows,h:Math.max(64+30+rows[0].lines.length*36+26,130)}}
+    [["Ситуація / Тригер",sitOf(e)],["Що я відчуваю в тілі",bodyOf(e)],["Які думки були?",thOf(e)],["Що допомогло / Що я зробив?",helpOf(e)],["Коментар",noteOf(e)],["Підсумок",e.summary],["Дописано",(window.__logLines?window.__logLines(e):[]).join("\n")],(e.voice||[]).length?["Голос","є голосова нотатка (у застосунку)"]:null].filter(r=>r&&r[1]).forEach(([k,val])=>rows.push({k,lines:wrap(x,val,IW-10)}));
+    const h=64+rows.reduce((s,r)=>s+30+r.lines.length*36+8,0)+18;return{e,rows,h:Math.max(h,130)}});
+  const lv=v.filter(e=>e.level!=null),avg=lv.length?(lv.reduce((s,e)=>s+e.level,0)/lv.length).toFixed(1):"—",mx=lv.length?Math.max(...lv.map(e=>e.level)):"—";
+  const H=350+blocks.reduce((s,b)=>s+b.h+20,0)+60;
+  c.width=W;c.height=H;
+  x.fillStyle="#f4f7f3";x.fillRect(0,0,W,H);
+  x.fillStyle="#0f4c25";x.fillRect(0,0,W,200);
+  x.fillStyle="#fff";x.font=F(800,52);x.fillText("Щоденник тривоги",P,96);
+  x.font=F(500,26);x.globalAlpha=.85;x.fillText(`${rangeName()} · ${v.filter(e=>!isDay(e)).length} ${plural(v.filter(e=>!isDay(e)).length)}`+(v.length?` · ${fmtShort(v[0].ts).slice(0,5)}–${fmtShort(v[v.length-1].ts).slice(0,5)}`:""),P,146);x.globalAlpha=1;
+  x.fillStyle="#14201a";x.font=F(500,26);x.fillText(`Середній рівень: `,P,260);let mw=x.measureText("Середній рівень: ").width;x.font=F(800,30);x.fillText(String(avg),P+mw,260);
+  {const bs=bgStat(v);if(bs){x.fillStyle="#14201a";x.font=F(500,24);x.fillText("Фон днів: "+bs.txt,P,296)}}x.fillStyle="#14201a";x.font=F(500,26);x.fillText("Максимум: ",P+360,260);mw=x.measureText("Максимум: ").width;x.font=F(800,30);x.fillText(String(mx),P+360+mw,260);
+  let y=bgStat(v)?330:310;
+  for(const b of blocks){const e=b.e;
+    x.fillStyle="#fff";x.strokeStyle="#d6e2d9";x.lineWidth=2;x.beginPath();x.roundRect(P,y,W-P*2,b.h,20);x.fill();x.stroke();
+    x.fillStyle=isDay(e)?(BG[e.bg]||{c:"#9aa79f"}).c:col(e.levelEnd??e.level);x.beginPath();x.roundRect(P+20,y+22,68,68,16);x.fill();
+    x.fillStyle="#fff";x.font=F(800,34);x.textAlign="center";if(isDay(e)){x.font=F(800,22);x.fillText("фон",P+54,y+63)}else if(e.levelEnd!=null){x.font=F(800,24);x.fillText(`${e.level??"–"}→${e.levelEnd}`,P+54,y+64)}else x.fillText(e.level??"–",P+54,y+68);x.textAlign="left";
+    x.fillStyle="#5d6d63";x.font=F(600,24);x.fillText((isDay(e)?dayDate(e)+" · фон дня":fmt(e.ts))+(durStr(e)?" · "+durStr(e):""),P+110,y+50);
+    let yy=y+64+28;
+    for(const r of b.rows){x.fillStyle="#0f4c25";x.font=F(700,22);x.fillText(r.k.toUpperCase(),P+110,yy);yy+=34;x.fillStyle="#14201a";x.font=F(400,26);for(const l of r.lines){x.fillText(l,P+110,yy);yy+=36}yy+=8}
+    y+=b.h+20}
+  if(!v.length){x.fillStyle="#5d6d63";x.font=F(500,28);x.fillText("Немає записів за цей період",P,y+30)}
+  return new Promise(r=>c.toBlob(r,"image/png"));
+}
+
+// dictation
+let dict=null,dictTarget=null,dictBase="";
+const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+document.querySelectorAll(".mic").forEach(b=>b.innerHTML=MIC);
+document.addEventListener("click",ev=>{const b=ev.target.closest(".mic");if(!b||!dict)return;
+  if(dictTarget===b.dataset.for){dict.stop().catch(()=>{});return}
+  if(dictTarget)dict.stop().catch(()=>{});
+  const p=dict.start();dictTarget=b.dataset.for;dictBase=$(dictTarget).value;b.classList.add("on");
+  p.catch(err=>{b.classList.remove("on");dictTarget=null;if(err&&err.code==="not_granted")document.body.classList.remove("has-mic")})});
+
+// отправка отчётов через бота
+function sendFile(blob,name,caption){const fd=new FormData();fd.append("file",blob,name);return api("POST","/api/send/report?caption="+encodeURIComponent(caption),fd,true)}
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+$("imgB").onclick=async()=>{if(!period().length){flash("Немає записів за цей період");return}if(!online){flash("Відкрий щоденник через бота");return}$("imgB").disabled=true;
+  try{const b=await reportBlob();await sendFile(b,`dnevnik-trevogi-${stamp()}.png`,`Щоденник тривоги ${rangeName()}`);flash("Звіт у чаті з ботом ✓")}catch(e){flash("Не вдалося надіслати")}$("imgB").disabled=false};
+$("csvB").onclick=async()=>{if(!period().length){flash("Немає записів за цей період");return}if(!online){flash("Відкрий щоденник через бота");return}
+  try{await sendFile(new Blob([asCsv()],{type:"text/csv"}),`dnevnik-trevogi-${stamp()}.csv`,`Таблиця ${rangeName()}`);flash("Таблиця в чаті з ботом ✓")}catch(e){flash("Не вдалося надіслати")}};
+// настройки
+function setRem(on){$("remB").setAttribute("aria-pressed",on);$("remB").textContent=on?"Увімк":"Вимк";$("remB").classList.toggle("prim",on)}
+$("remB").onclick=async()=>{const on=$("remB").getAttribute("aria-pressed")!=="true";setRem(on);try{await api("PUT","/api/settings",{reminders:on})}catch(e){setRem(!on);flash("Не вдалося зберегти")}};
+$("impF").onchange=async()=>{const f=$("impF").files[0];$("impF").value="";if(!f)return;
+  try{const data=JSON.parse(await f.text());const r=await api("POST","/api/import",data);await load();flash(`Перенесено записів: ${r.imported}`)}catch(e){flash("Не вдалося імпортувати файл")}};
+// PIN
+let lockMode="unlock",pinBuf="",pinFirst="";
+$("pad").innerHTML=["1","2","3","4","5","6","7","8","9","","0","⌫"].map(k=>k?`<button type="button" data-k="${k}" aria-label="${k==="⌫"?"Стерти":k}">${k}</button>`:"<span></span>").join("");
+function dots(err){$("dots").querySelectorAll("i").forEach((d,i)=>d.classList.toggle("f",i<pinBuf.length));if(err){$("dots").classList.remove("err");void $("dots").offsetWidth;$("dots").classList.add("err")}}
+function showLock(mode){lockMode=mode;pinBuf="";pinFirst="";dots();$("lock").classList.add("on");
+  $("lockH").textContent=mode==="unlock"?"Введи PIN-код":"Придумай PIN-код";$("lockMsg").innerHTML="&nbsp;";
+  $("forgotB").hidden=mode!=="unlock";$("recBox").hidden=true;$("lockCancel").hidden=mode==="unlock"}
+$("forgotB").onclick=()=>{$("recBox").hidden=false;$("forgotB").hidden=true;$("recIn").focus()};
+$("recB").onclick=async()=>{const code=$("recIn").value.trim();if(code.length<12){$("lockMsg").textContent="Код — 12 символів";return}$("recB").disabled=true;
+  try{await api("POST","/api/pin/recover",{code});pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}$("recIn").value="";hideLock();await load();flash("PIN скинуто. Встанови новий у налаштуваннях.")}
+  catch(e){$("lockMsg").textContent=e.body&&e.body.wait?`Забагато спроб. Зачекай ${Math.ceil(e.body.wait/60)} хв`:"Код не підійшов"}$("recB").disabled=false};
+function hideLock(){$("lock").classList.remove("on")}
+let padWait=0;
+function waitMsg(sec){padWait=Date.now()+sec*1000;$("pad").querySelectorAll("button").forEach(b=>b.disabled=true);
+  const tick=()=>{const left=Math.ceil((padWait-Date.now())/1000);if(left<=0){$("pad").querySelectorAll("button").forEach(b=>b.disabled=false);$("lockMsg").innerHTML="&nbsp;";return}
+  $("lockMsg").textContent=`Забагато спроб. Зачекай ${left>=60?Math.ceil(left/60)+" хв":left+" с"}`;setTimeout(tick,1000)};tick()}
+$("pad").onclick=async ev=>{const b=ev.target.closest("button");if(!b||b.disabled)return;const k=b.dataset.k;
+  if(k==="⌫"){pinBuf=pinBuf.slice(0,-1);dots();return}
+  if(pinBuf.length>=4)return;pinBuf+=k;dots();if(pinBuf.length<4)return;
+  const pin=pinBuf;
+  if(lockMode==="unlock"){
+    try{const r=await api("POST","/api/pin/unlock",{pin});pinTok=r.token;try{sessionStorage.setItem("pinTok",pinTok)}catch(e){}hideLock();await load()}
+    catch(e){pinBuf="";dots(true);try{TG.HapticFeedback.notificationOccurred("error")}catch(_){}
+      if(e.body&&e.body.wait)waitMsg(e.body.wait);else $("lockMsg").textContent="Невірний PIN"}
+  }else if(lockMode==="set1"){pinFirst=pin;pinBuf="";dots();lockMode="set2";$("lockH").textContent="Повтори PIN-код"}
+  else if(lockMode==="set2"){
+    if(pin!==pinFirst){pinBuf="";pinFirst="";dots(true);lockMode="set1";$("lockH").textContent="Придумай PIN-код";$("lockMsg").textContent="Не збіглося, спробуй ще раз";return}
+    try{const r=await api("PUT","/api/pin",{pin});pinTok=r.token;try{sessionStorage.setItem("pinTok",pinTok)}catch(e){}pinOn=true;hideLock();renderSec();showCode(r.code)}
+    catch(e){hideLock();flash("Не вдалося зберегти PIN")}}
+};
+$("lockCancel").onclick=hideLock;
+function showCode(code){$("codeV").textContent=code||"";$("codeM").classList.add("on")}
+$("codeCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("codeV").textContent);$("codeCopy").textContent="Скопійовано — встав у надійне місце"}catch(e){$("codeCopy").textContent="Не вдалося — перепиши вручну"}};
+$("codeOk").onclick=()=>{$("codeM").classList.remove("on");$("codeV").textContent="";$("codeCopy").textContent="Скопіювати";load().catch(()=>{});flash("PIN-код встановлено ✓")};
+// доверенный человек, срок хранения, помощь
+let trusted=null,invitePending=false,retain=0;
+function renderTrust(){$("trustRow").hidden=!pinOn;if(!pinOn)return;
+  $("trustTxt").textContent=trusted?`${trusted} зберігає копію коду відновлення. Записи їй недоступні.`:invitePending?"Запрошення надіслано, чекаємо, поки людина погодиться.":"Зберігає копію коду відновлення (не записи). Якщо забудеш PIN і загубиш код — подзвониш їй.";
+  $("trustBtns").innerHTML=trusted?`<button class="ghost" type="button" data-t="del">Прибрати</button>`:`<button class="ghost prim" type="button" data-t="inv">${invitePending?"Нове запрошення":"Запросити"}</button>`}
+$("trustBtns").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
+  if(b.dataset.t==="del"){try{await api("DELETE","/api/trust");trusted=null;renderTrust();flash("Довірену людину прибрано, їй надійшло сповіщення")}catch(e){flash("Не вдалося")}return}
+  try{const r=await api("POST","/api/trust/invite");invitePending=true;renderTrust();
+    const text="Прошу стати моєю довіреною людиною для особистого щоденника: ти зберігатимеш код відновлення. Відкрий посилання й натисни Start:";
+    const share=`https://t.me/share/url?url=${encodeURIComponent(r.link)}&text=${encodeURIComponent(text)}`;
+    if(TG&&TG.openTelegramLink)TG.openTelegramLink(share);else{try{await navigator.clipboard.writeText(r.link)}catch(e){}flash("Посилання-запрошення скопійовано")}}
+  catch(e){flash("Не вдалося створити запрошення")}};
+$("retSeg").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;const v=+b.dataset.v;if(v===retain)return;
+  if(v&&!confirm2(b,v))return;
+  try{await api("PUT","/api/settings",{retain:v});retain=v;renderRet();flash(v?`Записи, старші за ${v===365?"року":v+" днів"} видалятимуться`:"Записи зберігаються завжди")}catch(e){flash("Не вдалося зберегти")}};
+let retAsk=null;function confirm2(b,v){if(retAsk===v){retAsk=null;return true}retAsk=v;b.textContent="Точно?";setTimeout(()=>{retAsk=null;renderRet()},4000);return false}
+function renderRet(){const L={0:"Завжди",365:"Рік",90:"90 днів",30:"30 днів"};$("retSeg").querySelectorAll("button").forEach(x=>{x.setAttribute("aria-pressed",+x.dataset.v===retain);x.textContent=L[x.dataset.v]})}
+let wipeStep=0;
+$("wipeB").onclick=async()=>{if(!online)return;
+  if(wipeStep===0){wipeStep=1;$("wipeB").textContent="Точно видалити все? Натисни ще раз";setTimeout(()=>{if(wipeStep===1){wipeStep=0;$("wipeB").textContent="Видалити все"}},5000);return}
+  wipeStep=0;$("wipeB").disabled=true;
+  try{await api("DELETE","/api/me");try{localStorage.removeItem("ad_draft");localStorage.removeItem("ad_quick")}catch(e){}pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}
+    quick={sit:[],body:[],th:[],help:[...HELP],note:[]};resetForm();await load();flash("Усі дані видалено")}
+  catch(e){flash("Не вдалося видалити")}$("wipeB").disabled=false;$("wipeB").textContent="Видалити все"};
+$("helpL").onclick=ev=>{if(TG&&TG.openLink){ev.preventDefault();TG.openLink(location.origin+"/help?lang=uk")}};
+function renderSec(){
+  $("pinTxt").textContent=pinOn?"увімкнено — щоденник відкривається лише за PIN":"не встановлено";
+  $("pinBtns").innerHTML=pinOn?`<button class="ghost" type="button" data-p="set">Змінити</button><button class="ghost" type="button" data-p="off">Прибрати</button>`:`<button class="ghost prim" type="button" data-p="set">Встановити</button>`;
+  const per=d=>d?`останні ${d} днів`:"усі записи";
+  const exp=x=>x.expires?`до ${new Date(x.expires*1000).toLocaleDateString("uk-UA",{day:"numeric",month:"short"})}`:"безстроково";
+  const seen=x=>x.views?`відкривали ${x.views} раз, востаннє — ${fmt(x.last_view*1000)}`:"ще не відкривали";
+  $("shList").innerHTML=shares.map(x=>`<div class="shi" data-id="${esc(x.id)}"><b>Психолог · ${esc(per(x.days))}</b><span class="note">${esc(exp(x))} · ${esc(seen(x))}</span><div class="row"><button class="ghost" type="button" data-s="copy">Скопіювати</button><button class="ghost" type="button" data-s="send">У чат</button><button class="ghost" type="button" data-s="del">Закрити доступ</button></div></div>`).join("")}
+$("pinBtns").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
+  if(b.dataset.p==="set"){showLock("set1");return}
+  try{await api("DELETE","/api/pin");pinOn=false;trusted=null;invitePending=false;renderTrust();pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}renderSec();flash("PIN-код прибрано")}catch(e){flash("Не вдалося")}};
+const segVal=id=>+$(id).querySelector('[aria-pressed=true]').dataset.v;
+["shDays","shExp"].forEach(id=>$(id).onclick=ev=>{const b=ev.target.closest("button");if(!b)return;$(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+$("shNew").onclick=async()=>{if(!online){flash("Відкрий щоденник через бота");return}$("shNew").disabled=true;
+  try{const r=await api("POST","/api/shares",{days:segVal("shDays"),expires_days:segVal("shExp")});await load();
+    try{await navigator.clipboard.writeText(r.url);flash("Посилання створено й скопійовано ✓")}catch(e){flash("Посилання створено ✓")}}
+  catch(e){flash(e.status===400?"Забагато посилань — закрий непотрібні":"Не вдалося створити посилання")}$("shNew").disabled=false};
+let delShare=null;
+$("shList").onclick=async ev=>{const b=ev.target.closest("button[data-s]");if(!b)return;const id=b.closest(".shi").dataset.id;const x=shares.find(s=>s.id===id);if(!x)return;
+  if(b.dataset.s==="copy"){try{await navigator.clipboard.writeText(x.url);flash("Посилання скопійовано")}catch(e){flash("Не вдалося скопіювати")}}
+  else if(b.dataset.s==="send"){try{await api("POST",`/api/shares/${id}/send`);flash("Посилання в чаті з ботом — перешли психологу")}catch(e){flash("Не вдалося надіслати")}}
+  else if(delShare!==id){delShare=id;b.textContent="Точно закрити?";setTimeout(()=>{if(delShare===id){delShare=null;renderSec()}},4000)}
+  else{delShare=null;try{await api("DELETE",`/api/shares/${id}`);shares=shares.filter(s=>s.id!==id);renderSec();flash("Доступ закрито")}catch(e){flash("Не вдалося")}}};
+
+// экраны
+const plural=n=>{const a=n%10,b=n%100;return a===1&&b!==11?"запис":a>=2&&a<=4&&(b<12||b>14)?"записи":"записів"};
+const TITLES={home:"Щоденник тривоги",rec:"Новий запис",hist:"Історія",help:"Допомога",psy:"Психологу",set:"Налаштування"};
+let cur="home";
+function go(s){if(!TITLES[s])s="home";cur=s;document.querySelectorAll(".scr").forEach(x=>x.hidden=x.dataset.s!==s);
+  $("hTitle").textContent=s==="rec"&&editId?"Змінити запис":TITLES[s];$("backB").hidden=s==="home";
+  document.querySelectorAll("nav.tabs [data-go]").forEach(b=>{if(b.dataset.go===s)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  if(s!=="help")stopBreath();window.scrollTo(0,0);try{window.__onScreen&&window.__onScreen(s)}catch(e){}}
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-go]");if(b)go(b.dataset.go)});
+$("backB").onclick=()=>go("home");
+
+$("hDate").textContent=new Date().toLocaleDateString("uk-UA",{weekday:"short",day:"numeric",month:"long"});
+function updPv(only){(only?[only]:document.querySelectorAll(".sec[data-k]")).forEach(d=>{const k=d.dataset.k;const t=[k==="body"?[...bmap].map(z=>ZN[z]).join(", "):"",...sel[k],$(TA[k]).value.trim()].filter(Boolean).join(", ")+(k==="note"&&voices.length?" · голосових: "+voices.length:"");
+  d.querySelector(".pv").textContent=t||"Натисни, щоб додати";d.classList.toggle("done",!!t)})}
+// отметить момент
+$("mScale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" style="background:${col(i)};color:#fff">${i}</button>`).join("");
+$("momB").onclick=()=>{$("mTxt").value="";$("momM").classList.add("on")};
+$("mNo").onclick=()=>$("momM").classList.remove("on");
+$("momM").onclick=ev=>{if(ev.target.id==="momM")$("momM").classList.remove("on")};
+$("mScale").onclick=async ev=>{const b=ev.target.closest(".lv");if(!b)return;const l=+b.dataset.l,ts=Date.now();
+  const rec={level:l,voice:[],sitQ:[],sit:$("mTxt").value.trim(),body:[],bodyT:"",thQ:[],th:"",help:[],helpT:"",noteQ:[],note:"",ts,open:true};
+  const id="e"+ts.toString(36)+Math.random().toString(36).slice(2,6);$("momM").classList.remove("on");
+  try{await saveRec(id,rec);flash(`Позначено: рівень ${l}. Підсумок підіб’єш потім`);try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}catch(e){flash("Не вдалося зберегти")}};
+// дыхание
+let brT=null,brOn=false;
+function stopBreath(){brOn=false;clearTimeout(brT);const c=$("bc");if(!c)return;c.style.transition="transform .6s";c.style.transform="scale(1)";c.innerHTML="Натисни<br>«Почати»";$("brB").textContent="Почати"}
+function breath(){const p=$("brSeg").querySelector("[aria-pressed=true]").dataset.v.split(",").map(Number);
+  const ph=[["Вдих",p[0],1.7],["Затримка",p[1],0],["Видих",p[2],1],["Затримка",p[3],0]];let i=0;
+  const step=()=>{if(!brOn)return;while(!ph[i][1])i=(i+1)%4;const [n,sec,sc]=ph[i],c=$("bc");
+    if(sc){c.style.transition=`transform ${sec}s ease-in-out`;c.style.transform=`scale(${sc})`}
+    let left=sec;c.textContent=`${n} ${left}`;
+    const tick=()=>{if(!brOn)return;left--;if(left>0){c.textContent=`${n} ${left}`;brT=setTimeout(tick,1000)}else{i=(i+1)%4;step()}};brT=setTimeout(tick,1000)};
+  step()}
+$("brB").onclick=()=>{if(brOn){stopBreath();return}brOn=true;$("brB").textContent="Стоп";breath()};
+$("brSeg").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;$("brSeg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));stopBreath()};
+// заземление
+const GS=["5 речей, які бачиш","4 речі, яких можеш торкнутися","3 звуки, які чуєш","2 запахи, які відчуваєш","1 смак — або одна річ, за яку себе похвалиш","Готово. Зроби повільний видих."];let gi=0;
+const gr=()=>{$("gStep").textContent=GS[gi];$("gNext").hidden=gi>=GS.length-1};
+$("gNext").onclick=()=>{gi=Math.min(gi+1,GS.length-1);gr()};$("gReset").onclick=()=>{gi=0;gr()};gr();
+// карта тела
+function renderBM(){document.querySelectorAll("#bmap [data-z]").forEach(x=>x.classList.toggle("on",bmap.has(x.dataset.z)));
+  const t=[...bmap].map(z=>ZN[z]).join(", ");$("bmTxt").textContent=t?"Де: "+t:"Натисни, де відчуваєш"}
+$("bmap").onclick=ev=>{const z=ev.target.closest("[data-z]");if(!z)return;const k=z.dataset.z;if(bmap.has(k))bmap.delete(k);else bmap.add(k);
+  renderBM();draft();updPv();try{TG.HapticFeedback.selectionChanged()}catch(e){}};
+// календарь
+const pad2=n=>String(n).padStart(2,"0");
+const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate())};
+$("calW").innerHTML=["Пн","Вт","Ср","Чт","Пт","Сб","Нд"].map(d=>`<span>${d}</span>`).join("");
+function renderCal(){const now=new Date();if(!calM)calM=new Date(now.getFullYear(),now.getMonth(),1);
+  const y=calM.getFullYear(),m=calM.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
+  const by={};entries.forEach(e=>{if(isDay(e))return;const k=dayKey(e.ts);(by[k]=by[k]||[]).push(e)});
+  {const t=calM.toLocaleDateString("uk-UA",{month:"long",year:"numeric"}).replace(/\s*р\.?$/,"");$("calT").textContent=t[0].toUpperCase()+t.slice(1)}
+  const today=dayKey(now);let h="";for(let i=0;i<first;i++)h+=`<span class="cd out"></span>`;
+  const ml=[];let mc=0;
+  for(let d=1;d<=n;d++){const k=y+"-"+pad2(m+1)+"-"+pad2(d),es=by[k]||[];const lv=es.flatMap(e=>[e.level,e.levelEnd]).filter(x=>x!=null);
+    const mx=lv.length?Math.max(...lv):null;mc+=es.length;lv.forEach(x=>ml.push(x));
+    const fut=k>today;
+    h+=`<button type="button" class="cd${mx!=null?" has":es.length?" nolv":""}${k===today?" today":""}${k===calDay?" sel":""}" data-d="${k}"${fut?" disabled":""} style="${mx!=null?"background:"+col(mx):""}" aria-label="${d}${mx!=null?", максимум "+mx:""}${es.length?", записів "+es.length:""}">${d}${mx!=null?`<small>${mx}</small>`:""}${(()=>{const dm=dayMark(k);return dm&&BG[dm.bg]?`<span class="bgm" style="background:${BG[dm.bg].c}"></span>`:""})()}</button>`}
+  $("calG").innerHTML=h;
+  {const bs=bgStat(entries.filter(e=>isDay(e)&&e.day.startsWith(y+"-"+pad2(m+1))));$("calSum").textContent=(mc?`Записів: ${mc}${ml.length?` · середній ${(ml.reduce((a,b)=>a+b,0)/ml.length).toFixed(1)} · макс ${Math.max(...ml)}`:""}`:"Цього місяця записів немає")+(bs?` · фон: ${bs.txt}`:"")}
+  $("calNext").disabled=y>now.getFullYear()||(y===now.getFullYear()&&m>=now.getMonth());
+  $("dayH").hidden=!calDay;if(calDay){const [yy,mm,dd]=calDay.split("-").map(Number);$("dayT").textContent=new Date(yy,mm-1,dd).toLocaleDateString("uk-UA",{weekday:"long",day:"numeric",month:"long"})}}
+$("calG").onclick=ev=>{const b=ev.target.closest(".cd[data-d]");if(!b||b.disabled)return;calDay=calDay===b.dataset.d?null:b.dataset.d;render()};
+$("calPrev").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal()};
+$("calNext").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal()};
+$("dayAll").onclick=()=>{calDay=null;render()};
+// фон дня
+const dayMark=k=>entries.find(e=>isDay(e)&&e.day===k);
+const dwDraft={};let dwEdit=null,dwForce=false;
+function dwHTML(k,title,sub){const m=dayMark(k),n=notesOf(m),ed=dwEdit&&dwEdit.k===k?dwEdit.i:null,dr=dwDraft[k]??"";
+  return `<div class="dw" data-day="${k}"><div class="dwh"><b>${title}</b>${sub?`<small>${sub}</small>`:""}</div>
+  <div class="bgb">${[1,2,3].map(v=>`<button type="button" data-bg="${v}" aria-pressed="${!!(m&&m.bg===v)}"><i style="background:${BG[v].c}"></i>${BG[v].s}</button>`).join("")}</div>
+  <div class="dnl">${n.map((x,i)=>`<button type="button" class="dn${ed===i?" ed":""}" data-ni="${i}" aria-label="Змінити запис ${i+1}"><b${x.bg&&BG[x.bg]?` style="background:${BG[x.bg].c};color:#fff"`:""}>${i+1}</b><small>${hm(x.t)}</small><span>${esc(noteLabel(x))}</span></button>`).join("")}</div>
+  <textarea class="bgn" maxlength="500" rows="2" placeholder="${ed!=null?"Виправ опис позначки "+(ed+1):"Опис — необов’язково. Позначка ставиться дотиком до варіанта"}">${esc(dr)}</textarea>
+  <div class="bgr"><button type="button" class="save bgs" ${dr.trim()||ed!=null?"":"hidden"} ${dr.trim()?"":"disabled"}>${ed!=null?"Зберегти зміни":"Додати опис"}</button>${ed!=null?`<button type="button" class="ghost bgc">Скасувати</button><button type="button" class="ghost bgd">Видалити</button>`:""}</div>
+  ${m?`<button type="button" class="link bgx">прибрати позначку дня</button>`:""}</div>`}
+function paintDW(box,k,title,sub){const a=document.activeElement,foc=a&&box.contains(a)&&a.classList.contains("bgn");
+  if(foc&&!dwForce)return;box.innerHTML=dwHTML(k,title,sub);
+  if(foc){const t=box.querySelector(".bgn");t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
+function renderDays(){const t=dayKey(Date.now());
+  paintDW($("dayC"),t,"Як минає день?","Не про ситуацію — про загальний фон: затяжна тривога теж рахується");
+  $("dayBG").hidden=!calDay||calDay>t;if(calDay&&calDay<=t)paintDW($("dayBG"),calDay,"Фон цього дня","");dwForce=false}
+async function putDay(k,patch,msg){const m=dayMark(k);const [y,mo,d]=k.split("-").map(Number);
+  const ts=m?m.ts:(k===dayKey(Date.now())?Date.now():new Date(y,mo-1,d,12).getTime());
+  const rec={kind:"day",day:k,bg:m?m.bg??null:null,notes:notesOf(m),ts,...patch};
+  dwForce=true;try{await saveRec("day-"+k,rec);flash(msg);try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}return true}catch(e){dwForce=true;renderDays();flash("Не вдалося зберегти — текст лишився в полі");return false}}
+async function delDay(k){const id="day-"+k;dwForce=true;
+  try{if(online){await api("DELETE","/api/entries/"+encodeURIComponent(id));entries=entries.filter(x=>x.id!==id)}else{entries=local.all().filter(x=>x.id!==id);local.save(entries)}dwEdit=null;delete dwDraft[k];render();flash("Позначку дня прибрано")}catch(e){flash("Не вдалося")}}
+document.addEventListener("click",async ev=>{const w=ev.target.closest(".dw");if(!w)return;const k=w.dataset.day,n=notesOf(dayMark(k));
+  const b=ev.target.closest("[data-bg]");if(b){const v=+b.dataset.bg,now=Date.now(),last=n[n.length-1];
+    const nn=last&&last.bg&&!last.x&&now-last.t<120000?[...n.slice(0,-1),{...last,bg:v}]:[...n,{t:now,bg:v,x:""}];
+    putDay(k,{bg:v,notes:nn},`Позначено о ${hm(now)}: ${BG[v].s.toLowerCase()}`);return}
+  const ni=ev.target.closest("[data-ni]");if(ni){const i=+ni.dataset.ni;dwEdit={k,i};dwDraft[k]=n[i].x;const box=w.parentNode;dwForce=true;renderDays();const t=box.querySelector(".bgn");t.focus();t.setSelectionRange(t.value.length,t.value.length);return}
+  if(ev.target.closest(".bgc")){dwEdit=null;dwDraft[k]="";dwForce=true;renderDays();return}
+  if(ev.target.closest(".bgd")){const i=dwEdit.i;if(!confirm("Видалити запис "+(i+1)+"?"))return;const nn=n.filter((_,j)=>j!==i);dwEdit=null;dwDraft[k]="";putDay(k,{notes:nn},"Запис видалено");return}
+  if(ev.target.closest(".bgs")){const x=(dwDraft[k]||"").trim();if(!x)return;let nn,msg;
+    if(dwEdit&&dwEdit.k===k){nn=n.map((o,j)=>j===dwEdit.i?{...o,x}:o);msg=`Запис ${dwEdit.i+1} виправлено ✓`}else{const last=n[n.length-1],cur=dayMark(k);
+      if(last&&last.bg&&!last.x&&Date.now()-last.t<15*60000){nn=[...n.slice(0,-1),{...last,x}];msg="Опис додано ✓"}
+      else{nn=[...n,{t:Date.now(),bg:cur&&cur.bg||null,x}];msg=`Позначка ${nn.length} збережено ✓`}}
+    const keep=dwEdit;dwEdit=null;dwDraft[k]="";if(!await putDay(k,{notes:nn},msg)){dwEdit=keep;dwDraft[k]=x;dwForce=true;renderDays()}return}
+  if(ev.target.closest(".bgx")){if(confirm("Прибрати позначку дня разом із записами?"))delDay(k)}});
+document.addEventListener("input",ev=>{if(!ev.target.classList.contains("bgn"))return;const w=ev.target.closest(".dw");dwDraft[w.dataset.day]=ev.target.value;const s=w.querySelector(".bgs");if(s){const v=!!ev.target.value.trim();s.disabled=!v;s.hidden=!v&&!w.querySelector(".bgc")}});
+renderBM();
+updPv();go("home");
+
+// загрузка
+let pinOn=false,shares=[];
+async function load(){const st=await api("GET","/api/state");if(st.locked){showLock("unlock");return}entries=st.entries||[];pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;renderSec();renderTrust();renderRet();
+  if(st.quick){quick={sit:[],body:[],th:[],help:[...HELP],note:[],...st.quick};try{localStorage.setItem("ad_quick",JSON.stringify(quick))}catch(e){}if(!editK&&!addK)renderAllQA()}
+  setRem(!!st.reminders);render();$("st").textContent=entries.length+" записів · синхронізовано"}
+(async()=>{
+  if(TG){try{TG.ready();TG.expand()}catch(e){}}
+  if(!INIT){entries=local.all();render();$("st").textContent="Відкрий через бота, щоб зберігалося на сервер";$("priv").textContent="Зараз записи зберігаються лише в цьому браузері.";return}
+  online=true;
+  try{await load()}catch(e){$("st").textContent="Не вдається підключитися до сервера"}
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)load().catch(()=>{})});
+})();
+render();
+window.__app={get entries(){return entries},get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
+}
+</script>
+<style>
+/* клавиатура открыта: убираем всё, что перекрывает поле ввода */
+body.kb-open nav.tabs{display:none}
+body.kb-open .card>.row{position:static;box-shadow:none}
+body.kb-open{padding-bottom:16px}
+body.kb-open #msg{bottom:8px}
+body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
+@media (orientation:landscape) and (max-height:520px){
+  body.kb-open header{display:none}
+  body.kb-open .sec>summary{min-height:44px;padding:6px 12px}
+  body.kb-open .sec .si{display:none}
+  body.kb-open .sec .body{padding:0 12px 8px}
+}
+</style>
+<script>
+{
+  const isField=el=>el&&(el.tagName==="TEXTAREA"||(el.tagName==="INPUT"&&!/^(button|checkbox|radio|range|file|submit|color)$/.test(el.type)));
+  let blurT=0;
+  // ставим поле по центру видимой части экрана (над клавиатурой)
+  function center(){const el=document.activeElement;if(!isField(el))return;
+    try{el.scrollIntoView({block:"center",behavior:"auto"})}catch(e){el.scrollIntoView()}}
+  const setVvh=()=>document.documentElement.style.setProperty("--vvh",(window.visualViewport?visualViewport.height:innerHeight)+"px");
+  setVvh();
+  function centerSoon(){setVvh();center();setTimeout(()=>{setVvh();center()},120);setTimeout(center,350)}
+  document.addEventListener("focusin",e=>{if(!isField(e.target))return;clearTimeout(blurT);document.body.classList.add("kb-open");centerSoon()});
+  document.addEventListener("focusout",e=>{if(!isField(e.target))return;
+    // небольшая пауза: при переходе между полями клавиатура не закрывается
+    blurT=setTimeout(()=>{if(!isField(document.activeElement))document.body.classList.remove("kb-open")},150)});
+  // клавиатура открылась/закрылась или повернули экран — вернуть поле в центр
+  let rT=0;const onResize=()=>{clearTimeout(rT);rT=setTimeout(centerSoon,60)};
+  window.addEventListener("resize",onResize);
+  window.addEventListener("orientationchange",onResize);
+  if(window.visualViewport)visualViewport.addEventListener("resize",onResize);
+  try{const tg=window.Telegram&&Telegram.WebApp;if(tg&&tg.onEvent)tg.onEvent("viewportChanged",onResize)}catch(e){}
+  // клавиатуру закрыли кнопкой «назад» на Android — поле остаётся в фокусе; снимаем режим, когда экран снова полный
+  const vh=()=>window.visualViewport?visualViewport.height:window.innerHeight;
+  const ori=()=>window.innerWidth>window.innerHeight?"l":"p";
+  const full={p:0,l:0};let kbShown=false,rotating=0;
+  full[ori()]=vh();
+  let lastO=ori();
+  const turned=()=>{kbShown=false;clearTimeout(rotating);rotating=setTimeout(()=>{rotating=0;watch();centerSoon()},700)};
+  window.addEventListener("orientationchange",turned);
+  const watch=()=>{const o=ori(),h=vh();
+    if(o!==lastO){lastO=o;turned()}
+    if(rotating)return;
+    if(!full[o]){full[o]=h;return}  // первый замер в этой ориентации — не знаем, открыта ли клавиатура
+    if(h>full[o])full[o]=h;
+    if(!isField(document.activeElement)){kbShown=false;return}
+    if(h<full[o]-150)kbShown=true;
+    else if(kbShown&&h>=full[o]-80){kbShown=false;document.activeElement.blur()}};
+  window.addEventListener("resize",watch);
+  if(window.visualViewport)visualViewport.addEventListener("resize",watch);
+}
+</script>
+<script>
+/* Нативные кнопки Telegram: «Сохранить» и «Ещё в процессе» внизу, «Назад» в шапке; цвета шапки под тему */
+{
+  const tg=window.Telegram&&Telegram.WebApp;
+  const ok=tg&&tg.initData&&tg.MainButton&&(!tg.isVersionAtLeast||tg.isVersionAtLeast("6.1"));
+  if(ok){
+    const mb=tg.MainButton,sb=(!tg.isVersionAtLeast||tg.isVersionAtLeast("7.10"))&&tg.SecondaryButton?tg.SecondaryButton:null;
+    const form=document.getElementById("form"),saveB=document.getElementById("saveB"),openB=document.getElementById("openB");
+    document.body.classList.add("native-btns");
+    if(!sb)document.body.classList.add("native-main-only");
+    let screen="home";
+    const OVERLAYS=["#recM","#codeM","#fin","#momM","#confirm","#evt"];
+    const openOverlay=()=>OVERLAYS.map(q=>document.querySelector(q)).find(el=>el&&el.classList.contains("on"));
+    const locked=()=>{const l=document.getElementById("lock");return l&&l.classList.contains("on")};
+    const breathing=()=>{const b=document.getElementById("breath");return b&&(b.classList.contains("on")||b.open)};
+    function sync(){
+      const show=screen==="rec"&&!openOverlay()&&!locked();
+      if(show){mb.setText(saveB.textContent.trim());mb.show();if(sb){sb.setText(openB.textContent.trim());sb.show()}}
+      else{mb.hide();if(sb)sb.hide()}
+      if(tg.BackButton){if(locked()||(screen==="home"&&!openOverlay()))tg.BackButton.hide();else tg.BackButton.show()}
+    }
+    const submit=b=>{if(form.requestSubmit)form.requestSubmit(b);else b.click()};
+    mb.onClick(()=>{try{tg.HapticFeedback.impactOccurred("light")}catch(e){}submit(saveB)});
+    if(sb)sb.onClick(()=>submit(openB));
+    if(tg.BackButton)tg.BackButton.onClick(()=>{
+      const ov=openOverlay();
+      if(ov){if(ov.id==="codeM"){document.getElementById("codeOk").click()}
+        else{const close=ov.querySelector("#recNo,#fNo,#mNo,#cNo,#evClose");if(close)close.click();else ov.classList.remove("on")}
+        setTimeout(sync,0);return}
+      if(typeof go==="function")go("home")});
+    window.__onScreen=s=>{screen=s;sync()};
+    // подписи кнопок меняются (правка записи) и окна открываются/закрываются — обновляем кнопки
+    const mo=new MutationObserver(()=>sync());
+    [saveB,openB].forEach(el=>mo.observe(el,{childList:true,characterData:true,subtree:true}));
+    OVERLAYS.concat(["#lock"]).forEach(q=>{const el=document.querySelector(q);if(el)mo.observe(el,{attributes:true,attributeFilter:["class"]})});
+    // текущий экран при старте
+    const vis=document.querySelector(".scr:not([hidden])");screen=vis?vis.dataset.s:"home";sync();
+  }
+  // шапка и фон Telegram в цвет приложения
+  if(tg){
+    const hex=c=>{const m=c.match(/\d+/g);return m?"#"+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,"0")).join(""):null};
+    const probe=document.createElement("div");probe.style.cssText="position:absolute;width:0;height:0;background:var(--bg);color:var(--card)";document.body.appendChild(probe);
+    const paint=()=>{const cs=getComputedStyle(probe),bg=hex(cs.backgroundColor),card=hex(cs.color);
+      try{if(bg&&tg.setBackgroundColor)tg.setBackgroundColor(bg)}catch(e){}
+      try{if(bg&&tg.setHeaderColor)tg.setHeaderColor(bg)}catch(e){}
+      try{if(card&&tg.setBottomBarColor)tg.setBottomBarColor(card)}catch(e){}};
+    paint();new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","style","class"]});
+    try{tg.onEvent&&tg.onEvent("themeChanged",paint)}catch(e){}
+  }
+}
+</script>
+<style>
+/* в Telegram кнопки сохранения — нативные, свою панель прячем */
+body.native-btns .card>.row{display:none}
+body.native-btns.native-main-only .card>.row{display:flex;position:static;box-shadow:none}
+body.native-btns.native-main-only #saveB{display:none}
+</style>
+<script>
+/* Событие «в процессе»: лента дописок со временем. Данные — поле entry.log = [{t, k, v}] */
+{
+  const A=()=>window.__app, $=id=>document.getElementById(id);
+  const LBL={voice:"🎤 Розшифровка голосового",level:"Рівень",sit:"Ситуація",body:"Тіло",th:"Думки",help:"Що допомогло",note:"Коментар"};
+  const KINDS=["voice","level","sit","body","th","help","note"];
+  const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+  const logOf=e=>(Array.isArray(e.log)?e.log:[]).filter(x=>x&&x.t&&LBL[x.k]).sort((a,b)=>a.t-b.t);
+  const lastLevel=e=>{const l=logOf(e).filter(x=>x.k==="level");return l.length?l[l.length-1].v:e.level};
+  const valTxt=x=>x.k==="level"?`${x.v} з 10`:String(x.v);
+  window.__logLines=e=>logOf(e).map(x=>`${hm(x.t)} — ${LBL[x.k]}: ${valTxt(x)}`);
+  window.__logHtml=e=>{const l=logOf(e);if(!l.length)return"";const esc=A().esc;
+    return `<div><dt>Дописано: </dt><dd>${l.map(x=>`<br><span class="note">${hm(x.t)}</span> ${esc(LBL[x.k])}: ${esc(valTxt(x))}`).join("")}</dd></div>`};
+  let id=null,kind=null,editIdx=-1,sel=[];
+  const cur=()=>A().entries.find(x=>x.id===id);
+  function paint(){const e=cur();if(!e){close();return}const a=A(),esc=a.esc;
+    $("evSub").textContent=`Почалося ${a.fmt(e.ts)} · триває ${a.fmtDur(Date.now()-e.ts)}`;
+    const lv=lastLevel(e);$("evLv").textContent=lv??"–";$("evLv").style.background=lv!=null?a.col(lv):"";
+    const base=[["level",e.level!=null?`${e.level} з 10`:""],["sit",a.sitOf(e)],["body",a.bodyOf(e)],["th",a.thOf(e)],["help",a.helpOf(e)],["note",a.noteOf(e)]].filter(r=>r[1]);
+    const start=`<li class="start"><div class="tm">${esc(hm(e.ts))} · початок</div><div class="tx">${base.length?base.map(r=>`<b>${esc(LBL[r[0]])}:</b> ${esc(r[1])}`).join("<br>"):"<span class=note>поки порожньо</span>"}</div></li>`;
+    const items=logOf(e).map(x=>{const i=e.log.indexOf(x);return `<li><div class="tm">${esc(hm(x.t))} · через ${esc(a.fmtDur(x.t-e.ts))}</div><div class="tx"><b>${esc(LBL[x.k])}:</b> ${esc(valTxt(x))}</div><div class="ia"><button class="ghost" type="button" data-ed="${i}">Змінити</button><button class="ghost" type="button" data-del="${i}">Видалити</button></div></li>`}).join("");
+    $("evTl").innerHTML=start+items;
+    $("evK").innerHTML=KINDS.map(k=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${kind===k}">${k==="level"?"Рівень зараз":k==="voice"?"🎤 Голосом":LBL[k]}</button>`).join("")}
+  function pick(k,val){kind=k;sel=[];$("evBox").hidden=false;const isL=k==="level";$("evScale").hidden=!isL;$("evTxtBox").hidden=isL;
+    if(isL){$("evScale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" aria-pressed="${val===i}" style="${val===i?"background:"+A().col(i)+";color:#fff":""}">${i}</button>`).join("");$("evAdd").hidden=true}
+    else{$("evAdd").hidden=false;const q=(A().quick[k]||[]);$("evChips").innerHTML=q.map(v=>`<button type="button" class="chip" data-v="${A().esc(v)}" aria-pressed="false">${A().esc(v)}</button>`).join("");
+      $("evTxt").value=val!=null?String(val):"";$("evTxt").placeholder=`${LBL[k]}: що змінилося`;setTimeout(()=>$("evTxt").focus(),50)}
+    $("evAdd").textContent=editIdx>=0?"Зберегти":"Додати";paint()}
+  function resetAdd(){kind=null;editIdx=-1;sel=[];$("evBox").hidden=true;$("evTxt").value="";paint()}
+  async function store(mut){const e=cur();if(!e)return;const rec={...e};delete rec.id;delete rec.saved;rec.log=[...(Array.isArray(e.log)?e.log:[])];mut(rec);
+    try{await A().saveRec(id,rec);try{Telegram.WebApp.HapticFeedback.notificationOccurred("success")}catch(_){}}catch(err){A().flash("Не вдалося зберегти")}
+    resetAdd()}
+  function add(v){if(v==null||v==="")return;const k=kind,i=editIdx;
+    store(rec=>{if(i>=0&&rec.log[i])rec.log[i]={...rec.log[i],v};else rec.log.push({t:Date.now(),k,v});if(k==="level"&&i<0)rec.nudged=0})}
+  function open(eid){id=eid;resetAdd();$("evt").classList.add("on")}
+  function close(){$("evt").classList.remove("on");id=null}
+  window.__openEvent=open;
+  $("evK").onclick=ev=>{const b=ev.target.closest("[data-k]");if(!b)return;editIdx=-1;
+    if(b.dataset.k==="voice"){window.__dictate&&window.__dictate(t=>{pick("voice",t)});return}
+    pick(b.dataset.k)};
+  $("evChips").onclick=ev=>{const b=ev.target.closest("[data-v]");if(!b)return;const v=b.dataset.v;sel=sel.includes(v)?sel.filter(x=>x!==v):[...sel,v];b.setAttribute("aria-pressed",sel.includes(v))};
+  $("evScale").onclick=ev=>{const b=ev.target.closest("[data-l]");if(b)add(+b.dataset.l)};
+  $("evAdd").onclick=()=>add([...sel,$("evTxt").value.trim()].filter(Boolean).join(", "));
+  $("evCancel").onclick=resetAdd;
+  let delAsk=-1;
+  $("evTl").onclick=ev=>{const ed=ev.target.closest("[data-ed]"),dl=ev.target.closest("[data-del]");const e=cur();if(!e)return;
+    if(ed){const i=+ed.dataset.ed,x=e.log[i];if(!x)return;editIdx=i;pick(x.k,x.v);return}
+    if(dl){const i=+dl.dataset.del;if(delAsk!==i){delAsk=i;dl.textContent="Точно видалити?";setTimeout(()=>{if(delAsk===i){delAsk=-1;paint()}},4000);return}
+      delAsk=-1;store(rec=>{rec.log.splice(i,1)})}};
+  $("evFin").onclick=()=>{const i=id;close();A().openFinish(i)};
+  $("evClose").onclick=close;
+  $("evt").onclick=ev=>{if(ev.target.id==="evt")close()};
+  $("evEdit").onclick=()=>{const i=id;close();window.__fullEdit=true;try{const b=document.querySelector(`#openList [data-id="${CSS.escape(i)}"] [data-a=edit]`);b&&b.click()}finally{window.__fullEdit=false}};
+  window.__lastLevel=lastLevel;
+  setInterval(()=>{if(id)paint()},30000);
+}
+</script>
+<style id="design">
+/* ===== Дизайн-слой «Тихая тетрадь» — правила в DESIGN.md ===== */
+:root{
+  --bg:light-dark(#EEF3EF,#0E1714);--card:light-dark(#FFFFFF,#15211C);--gs:light-dark(#E2ECE5,#1D2B25);
+  --line:light-dark(#D3DED7,#263731);--ink:light-dark(#13201A,#E6EEE9);--mut:light-dark(#5A6B62,#8FA399);
+  --g:light-dark(#1E6A45,#9BD8B0);--gi:light-dark(#FFFFFF,#0E1714);--acc:#F0A93B;--acc-ink:#2A1A00;
+  --r-lg:20px;--r-md:14px;--r-sm:12px;
+  --lift:light-dark(0 1px 2px rgba(19,32,26,.06),none);
+}
+body{font-size:15.5px;letter-spacing:.005em;-webkit-font-smoothing:antialiased}
+/* шапка — продолжение фона, без цветной полосы */
+header{background:var(--bg);color:var(--ink);padding:14px max(4vw,14px) 10px}
+header h1,#hTitle{font-size:24px;font-weight:750;letter-spacing:-.015em;line-height:1.15}
+header p,header small,#st{color:var(--mut)!important;opacity:1!important}
+header .back{background:var(--gs);color:var(--ink);border:0;border-radius:var(--r-sm)}
+.card{margin-top:0}
+/* поверхности: одна толщина рамки, без декоративных теней и полосок */
+.f,.sec,.tile,.e,.rep,.op,.big,.shi{border:1px solid var(--line);box-shadow:var(--lift)}
+.f,.sec,.rep,.tile,.big{border-radius:var(--r-lg)}
+.e,.op,.shi{border-radius:var(--r-md)}
+.f:first-child,.big{border-top-width:1px;border-top-color:var(--line)}
+.card>.row{border-radius:var(--r-lg);box-shadow:0 -6px 20px -14px rgba(0,0,0,.35)}
+/* главная */
+.big{padding:16px 16px;gap:14px}
+.big .ic{border-radius:var(--r-md)}
+.tile{min-height:112px;padding:14px 14px 12px}
+.tile b{font-size:16px;font-weight:700;letter-spacing:-.005em}
+.tile.acc{background:var(--acc);border-color:transparent;color:var(--acc-ink)}
+.tile.acc small,.tile.acc svg{color:var(--acc-ink)!important;opacity:.85}
+/* кнопки: основная залитая, вторичная — мягкая заливка */
+.save{border-radius:var(--r-md);font-weight:700;letter-spacing:.005em}
+.save.alt{background:var(--gs);color:var(--g);border:0}
+.ghost{background:var(--gs);border:0;border-radius:var(--r-sm);font-weight:600}
+.ghost.prim,.prim{background:var(--g)!important;color:var(--gi)!important}
+/* переключатели — сегменты */
+.seg{background:var(--gs);padding:4px;border-radius:var(--r-sm);gap:4px}
+.seg button{border:0;background:transparent;border-radius:9px;color:var(--mut);min-height:40px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);border:0;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+/* чипы */
+.chip{background:var(--gs);border:1.5px solid transparent;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--g);color:var(--gi);border-color:var(--g)}
+.chip.add{background:transparent;border:1.5px dashed var(--line);color:var(--g)}
+/* поля ввода */
+textarea,input[type=text],input[type=datetime-local],input:not([type]){background:var(--bg);border:1.5px solid var(--line);border-radius:var(--r-sm)}
+textarea:focus,input:focus{border-color:var(--g);outline:none;box-shadow:0 0 0 3px light-dark(rgba(30,106,69,.12),rgba(155,216,176,.14))}
+/* шкала уровня: невыбранные тихие, выбранный — цвет уровня */
+.lv{background:var(--gs);color:var(--ink);border-radius:var(--r-sm)}
+/* разделы записи */
+.sec .si{border-radius:10px}
+.sec.done .si{background:var(--g);color:var(--gi)}
+/* нижнее меню: активный пункт — мягкая «таблетка» под иконкой */
+nav.tabs{background:var(--card);border-top:1px solid var(--line)}
+nav.tabs button svg{padding:3px 14px;box-sizing:content-box;border-radius:999px;transition:background .15s}
+nav.tabs button[aria-current=page]{color:var(--g)}
+nav.tabs button[aria-current=page] svg{background:var(--gs)}
+/* заголовки внутри экранов */
+.scr h2,.wrap h2{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.note,small{color:var(--mut)}
+</style>
+</body>
+</html>

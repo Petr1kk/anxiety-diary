@@ -160,18 +160,20 @@ def run(quick: bool) -> int:
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            for dev, w, h in devices:
-                for theme in themes:
-                    tag = f"{dev}-{theme}"
+            runs = [(d, t, "ru") for d in devices for t in themes] + [(devices[0], themes[0], "uk")]
+            for (dev, w, h), theme, lang in runs:
+                if True:
+                    tag = f"{dev}-{theme}" + ("-uk" if lang == "uk" else "")
                     ctx = browser.new_context(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True,
                                               device_scale_factor=2, color_scheme=theme)
                     ctx.route("https://telegram.org/**", lambda r: r.fulfill(body="", content_type="text/javascript"))
                     ctx.add_init_script(tg_stub(init, theme))
+                    ctx.add_init_script(f"try{{localStorage.setItem('lang','{lang}')}}catch(e){{}}")
                     pg = ctx.new_page()
                     errs: list[str] = []
                     pg.on("pageerror", lambda e: errs.append(str(e)))
                     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
-                    pg.goto(url)
+                    pg.goto(url + ("uk" if lang == "uk" else ""))
                     pg.wait_for_timeout(900)
                     # закрыть знакомство, если показано
                     pg.evaluate("document.querySelectorAll('#onb.on,#onb[open]').forEach(x=>x.classList.remove('on'))")
@@ -186,6 +188,14 @@ def run(quick: bool) -> int:
                             pg.wait_for_timeout(150)
                         for p in pg.evaluate(JS_LAYOUT, MIN_TAP):
                             problems.append(f"[{tag} · {s}] {p}")
+                        if lang == "uk":
+                            ru = pg.evaluate("""() => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                              while (w.nextNode()) { const n = w.currentNode, el = n.parentElement;
+                                if (!el || !el.offsetParent || el.closest('textarea,#langM,.langc')) continue;
+                                if (/[ыэъёЫЭЪЁ]/.test(n.textContent)) out.push(n.textContent.trim().slice(0, 60)); }
+                              return [...new Set(out)]; }""")
+                            for t in ru:
+                                problems.append(f"[{tag} · {s}] не переведено: «{t}»")
                         mb = pg.evaluate("Telegram.WebApp.MainButton.isVisible")
                         if mb != (s == "rec"):
                             problems.append(f"[{tag} · {s}] кнопка Telegram «Сохранить» {'видна' if mb else 'не видна'}, а должна {'быть видна' if s == 'rec' else 'быть скрыта'}")

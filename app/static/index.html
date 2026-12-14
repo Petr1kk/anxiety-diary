@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Дневник тревоги</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>(function(){var P=document.documentElement.lang==="uk"?"uk":"ru",L=null;try{L=localStorage.getItem("lang")}catch(e){}
+if(L&&L!==P){location.replace((L==="uk"?"/uk":"/")+location.search+location.hash)}})()</script>
 <script>try{const t=window.Telegram&&Telegram.WebApp;if(t&&t.colorScheme)document.documentElement.dataset.theme=t.colorScheme}catch(e){}</script>
 <style>
 /* VOICE: calm, private, quick — a pocket notebook, not a clinic form
@@ -321,6 +323,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 
 <!-- НАСТРОЙКИ -->
 <div class="wrap scr" data-s="set" hidden>
+  <!--NT--><div class="rep langc"><b>Язык · Мова</b><div class="seg" id="langSeg" style="margin-top:10px"><button type="button" data-lang="ru" aria-pressed="false">Русский</button><button type="button" data-lang="uk" aria-pressed="false">Українська</button></div></div><!--/NT-->
   <div class="rep"><div class="row" style="justify-content:space-between"><span><b>Напоминания</b><br><span class="note">вечером, если за день не было записей, и если запись долго «в процессе»</span></span><button class="ghost" id="remB" type="button" aria-pressed="true">Вкл</button></div>
   <div class="row" style="justify-content:space-between;margin-top:14px"><span><b>PIN-код</b><br><span class="note" id="pinTxt">не установлен</span></span><span class="row" style="gap:8px" id="pinBtns"></span></div>
   <div id="trustRow" hidden style="margin-top:14px"><b>Доверенный человек</b><br><span class="note" id="trustTxt"></span><div class="row" style="gap:8px;margin-top:8px" id="trustBtns"></div></div>
@@ -478,6 +481,41 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   // «Надиктовать» в форме: текст с пометкой — в комментарий
   document.addEventListener("click",ev=>{const b=ev.target.closest("[data-dict]");if(!b)return;const ta=document.getElementById(b.dataset.dict);
     open(t=>{const line="🎤 Расшифровка голосового: "+t;ta.value=ta.value.trim()?ta.value.trim()+"\n"+line:line;ta.dispatchEvent(new Event("input",{bubbles:true}));flash("Расшифровка добавлена в комментарий")})});
+}
+</script>
+<!--NT--><div id="langM" role="dialog" aria-modal="true" aria-labelledby="langH"><div class="lgin">
+  <div class="lgic" aria-hidden="true">🌿</div>
+  <h2 id="langH">Moments</h2>
+  <p class="note">Выбери язык · Обери мову</p>
+  <button type="button" class="save lgb" data-lang="ru"><span>Русский</span></button>
+  <button type="button" class="save lgb" data-lang="uk"><span>Українська</span></button>
+  <p class="note lgf">Сменить можно в настройках · Змінити можна в налаштуваннях</p>
+</div></div><!--/NT-->
+<style>
+#langM{position:fixed;inset:0;background:var(--bg);z-index:30;display:none;align-items:center;justify-content:center;padding:24px}#langM.on{display:flex}
+.lgin{width:100%;max-width:360px;text-align:center}.lgin h2{margin:6px 0 4px;font-size:28px}
+.lgic{font-size:44px}.lgb{display:block;width:100%;min-height:56px;margin-top:12px;font-size:18px}
+.lgb.alt{background:var(--gs);color:var(--ink)}.lgf{margin-top:18px}
+.langc{margin-bottom:12px}
+</style>
+<script>
+{
+  const tg=window.Telegram&&Telegram.WebApp,P=document.documentElement.lang==="uk"?"uk":"ru",M=document.getElementById("langM");
+  const hdr=()=>({"X-Telegram-Init-Data":(tg&&tg.initData)||"","Content-Type":"application/json"});
+  const go=l=>{try{localStorage.setItem("lang",l)}catch(e){}if(l!==P)location.replace((l==="uk"?"/uk":"/")+location.search+location.hash);else M.classList.remove("on")};
+  async function choose(l){try{if(tg&&tg.initData)await fetch("/api/lang",{method:"PUT",headers:hdr(),body:JSON.stringify({lang:l})})}catch(e){}go(l)}
+  function mark(){document.querySelectorAll("#langSeg [data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===P))}
+  mark();
+  document.addEventListener("click",ev=>{const b=ev.target.closest("[data-lang]");if(b&&b.dataset.lang!==undefined)choose(b.dataset.lang)});
+  (async()=>{let L=null;try{L=localStorage.getItem("lang")}catch(e){}if(L)return;
+    let srv=null;try{if(tg&&tg.initData){const r=await fetch("/api/lang",{headers:hdr()});if(r.ok)srv=(await r.json()).lang}}catch(e){}
+    if(srv){go(srv);return}
+    // первое открытие: предлагаем язык Telegram первым
+    const tl=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code)||"";
+    const first=tl.startsWith("uk")?"uk":"ru";
+    const bs=[...M.querySelectorAll(".lgb")];bs.forEach(b=>b.classList.toggle("alt",b.dataset.lang!==first));
+    if(first==="uk")bs[0].before(bs[1]);
+    M.classList.add("on")})();
 }
 </script>
 <div id="confirm" role="dialog" aria-modal="true"><p style="margin:0 0 12px;font-weight:600">Удалить эту запись?</p><div class="row"><button class="ghost" id="cYes" type="button" style="background:#b3261e;color:#fff;border-color:#b3261e">Удалить</button><button class="ghost" id="cNo" type="button">Отмена</button></div></div>

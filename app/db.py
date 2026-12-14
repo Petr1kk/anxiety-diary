@@ -84,7 +84,7 @@ class DB:
         self.conn.executescript(SCHEMA)
         for col in ("pin TEXT", "pin_fails INTEGER NOT NULL DEFAULT 0", "pin_until INTEGER NOT NULL DEFAULT 0",
                     "rec TEXT", "rec_enc TEXT", "retain INTEGER NOT NULL DEFAULT 0",
-                    "trust_chat TEXT", "trust_name TEXT", "invite TEXT", "invite_exp INTEGER"):
+                    "trust_chat TEXT", "trust_name TEXT", "invite TEXT", "invite_exp INTEGER", "lang TEXT"):
             try:
                 self.conn.execute(f"ALTER TABLE users ADD COLUMN {col}")
             except sqlite3.OperationalError:
@@ -409,4 +409,14 @@ class DB:
         h = self.h(uid)
         for t in ("entries", "shares", "activity", "users"):
             self.conn.execute(f"DELETE FROM {t} WHERE h=?", (h,))
+        self.conn.commit()
+
+    # --- язык интерфейса и сообщений бота (ru/uk); None — ещё не выбран
+    def get_lang(self, uid: int) -> str | None:
+        r = self.conn.execute("SELECT lang FROM users WHERE h=?", (self.h(uid),)).fetchone()
+        return r["lang"] if r and r["lang"] in ("ru", "uk") else None
+
+    def set_lang(self, uid: int, lang: str) -> None:
+        self.ensure_user(uid)
+        self.conn.execute("UPDATE users SET lang=? WHERE h=?", (lang, self.h(uid)))
         self.conn.commit()

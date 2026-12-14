@@ -25,6 +25,8 @@ from aiohttp import web
 from auth import validate_init_data
 from db import DB
 import transcribe
+import uk_bot
+from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("diary")
@@ -44,8 +46,29 @@ PORT = int(os.environ.get("PORT", "8080"))
 STATIC = Path(__file__).parent / "static"
 MAX_BODY = 512 * 1024
 
+class UkMiddleware(BaseRequestMiddleware):
+    """Все исходящие сообщения бота — на языке получателя (если он выбрал украинский)."""
+    async def __call__(self, make_request, bot_, method):
+        try:
+            chat = getattr(method, "chat_id", None)
+            if isinstance(chat, int) and db.get_lang(chat) == "uk":
+                for f in ("text", "caption"):
+                    if isinstance(getattr(method, f, None), str):
+                        setattr(method, f, uk_bot.tr(getattr(method, f)))
+                kb = getattr(method, "reply_markup", None)
+                for row in getattr(kb, "inline_keyboard", None) or []:
+                    for b in row:
+                        b.text = uk_bot.tr(b.text)
+                        if b.url and b.url.endswith("/help"):
+                            b.url += "?lang=uk"
+        except Exception:
+            log.warning("uk translate failed")
+        return await make_request(bot_, method)
+
+
 db = DB(DB_PATH, os.environ.get("MASTER_KEY", ""))
 bot = Bot(BOT_TOKEN)
+bot.session.middleware(UkMiddleware())
 dp = Dispatcher()
 
 
@@ -60,6 +83,14 @@ TRUST_RULES = (
     "3. Только после этого продиктуй код (лучше голосом).\n"
     "4. Храни это сообщение. Если код поменяется, бот пришлёт новый, старый перестанет работать."
 )
+
+
+def uk_kb(kb):
+    """Перевести подписи кнопок (для первого приветствия, когда язык ещё не сохранён)."""
+    for row in getattr(kb, "inline_keyboard", None) or []:
+        for b in row:
+            b.text = uk_bot.tr(b.text)
+    return kb
 
 
 def help_url() -> str:
@@ -157,16 +188,18 @@ async def cmd_start(m: Message):
         return await m.answer("Это личный дневник, доступ закрыт.")
     db.ensure_user(m.from_user.id)
     touch(m.from_user.id)
-    await m.answer(
-        "Привет! Это твой дневник тревоги.\n\n"
-        "• Открой дневник кнопкой ниже или через кнопку меню слева от поля ввода.\n"
-        "• Голосовую можно просто отправить сюда: она прикрепится к записи «в процессе» "
-        "(или создаст новую).\n"
-        "• Текст, отправленный сюда, тоже станет быстрой записью.\n"
-        "• /reminders — включить или выключить напоминания.\n"
-        "• /help — как всё устроено и политика конфиденциальности.",
-        reply_markup=open_kb(),
-    )
+    text = ("Привет! Это твой дневник тревоги.\n\n"
+            "• Открой дневник кнопкой ниже или через кнопку меню слева от поля ввода.\n"
+            "• Голосовую можно просто отправить сюда: она прикрепится к записи «в процессе» "
+            "(или создаст новую).\n"
+            "• Текст, отправленный сюда, тоже станет быстрой записью.\n"
+            "• /reminders — включить или выключить напоминания.\n"
+            "• /help — как всё устроено и политика конфиденциальности.")
+    kb = open_kb()
+    # язык ещё не выбран, но Telegram на украинском — первое приветствие сразу по-украински
+    if db.get_lang(m.from_user.id) is None and (m.from_user.language_code or "").startswith("uk"):
+        text, kb = uk_bot.tr(text), uk_kb(kb)
+    await m.answer(text, reply_markup=kb)
 
 
 @dp.message(Command("resetpin"))
@@ -267,7 +300,7 @@ async def voice_to_text(m: Message, eid: str, file_id: str, dur: int, created: b
         status = await m.answer("🎤 Расшифровываю голосовое…")
         f = await bot.get_file(file_id)
         buf = await bot.download_file(f.file_path)
-        text = await transcribe.transcribe(buf.read())
+        text = await transcribe.transcribe(buf.read(), db.get_lang(uid) or "ru")
     except Exception:
         log.exception("voice download failed")
         text = ""
@@ -304,7 +337,7 @@ async def on_text(m: Message):
 # Разблокировка PIN-кодом: токен сессии живёт в памяти 15 минут с последнего действия.
 SESSIONS: dict[str, tuple[str, float]] = {}
 SESSION_IDLE = 15 * 60
-PIN_FREE = {"/api/state", "/api/pin/unlock", "/api/pin/recover"}
+PIN_FREE = {"/api/state", "/api/pin/unlock", "/api/pin/recover", "/api/lang"}
 
 
 def session_ok(request) -> bool:
@@ -679,8 +712,10 @@ async def share_page(request):
         parts.append(f'<article><div class="b" style="background:{level_color(l1 if l1 is not None else l0)}">{esc(badge)}</div>'
                      f'<div><div class="m">{esc(meta)}</div><dl>{dl}</dl></div></article>')
     body = "".join(parts) or '<p class="empty">За этот период записей нет.</p>'
-    return web.Response(text=SHARE_HTML.replace("{SUB}", esc(sub)).replace("{BODY}", body),
-                        content_type="text/html", headers=headers)
+    page = SHARE_HTML.replace("{SUB}", esc(sub)).replace("{BODY}", body)
+    if db.get_lang(s["uid"]) == "uk":
+        page = uk_bot.tr_html(page).replace('<html lang="ru">', '<html lang="uk">')
+    return web.Response(text=page, content_type="text/html", headers=headers)
 
 
 SHARE_HTML = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -712,8 +747,26 @@ async def api_transcribe(request):
     data = await field.read(decode=False)
     if len(data) > 15 * 1024 * 1024:
         raise web.HTTPRequestEntityTooLarge(max_size=15 * 1024 * 1024, actual_size=len(data))
-    text = await transcribe.transcribe(data)
+    text = await transcribe.transcribe(data, db.get_lang(request["uid"]) or "ru")
     return web.json_response({"ok": bool(text), "text": text, "label": transcribe.label()})
+
+
+async def api_lang_get(request):
+    return web.json_response({"lang": db.get_lang(request["uid"])})
+
+
+async def api_lang_set(request):
+    lang = (await read_json(request)).get("lang")
+    if lang not in ("ru", "uk"):
+        raise web.HTTPBadRequest(text="lang: ru|uk")
+    db.set_lang(request["uid"], lang)
+    return web.json_response({"ok": True, "lang": lang})
+
+
+async def index_uk(request):
+    resp = web.FileResponse(STATIC / "index.uk.html")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 async def index(request):
@@ -729,7 +782,8 @@ GIT_COMMIT = "".join(ch for ch in os.environ.get("GIT_COMMIT", "") if ch.isalnum
 async def help_page(request):
     ver = (f'<a href="{REPO_URL}/commit/{GIT_COMMIT}"><code>{GIT_COMMIT}</code></a>'
            if GIT_COMMIT else "неизвестна")
-    text = (STATIC / "help.html").read_text(encoding="utf-8").replace("{{VERSION}}", ver)
+    uk = request.query.get("lang") == "uk"
+    text = (STATIC / ("help.uk.html" if uk else "help.html")).read_text(encoding="utf-8").replace("{{VERSION}}", ver)
     return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
@@ -740,6 +794,9 @@ async def health(request):
 def make_app() -> web.Application:
     app = web.Application(middlewares=[auth_mw], client_max_size=16 * 1024 * 1024)
     app.router.add_get("/", index)
+    app.router.add_get("/uk", index_uk)
+    app.router.add_get("/api/lang", api_lang_get)
+    app.router.add_put("/api/lang", api_lang_set)
     app.router.add_get("/health", health)
     app.router.add_get("/api/state", api_state)
     app.router.add_put("/api/entries/{id}", api_put_entry)

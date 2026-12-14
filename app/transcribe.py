@@ -38,6 +38,23 @@ def _load():
     return _model
 
 
+LANGS = ("ru", "uk")
+
+
+def _pick_lang(model, audio, hint: str) -> str:
+    """Русский или украинский — выбираем только из этих двух (иначе короткие фразы принимает за английский).
+    Если модель сомневается, берём язык, выбранный в приложении."""
+    try:
+        _, _, probs = model.detect_language(audio=audio, vad_filter=True)
+        p = dict(probs)
+        ru, uk = p.get("ru", 0.0), p.get("uk", 0.0)
+        if max(ru, uk) < 0.05 or abs(ru - uk) < 0.15:
+            return hint
+        return "uk" if uk > ru else "ru"
+    except Exception:
+        return hint
+
+
 def _decode(data: bytes):
     """Любой звук (ogg/opus из Telegram, webm из приложения, m4a) → моно 16 кГц float32."""
     import av
@@ -57,14 +74,15 @@ def _decode(data: bytes):
     return audio[: MAX_SECONDS * 16000]
 
 
-def _run(data: bytes) -> str:
+def _run(data: bytes, hint: str = "ru") -> str:
     with _lock:
         audio = _decode(data)
         if not len(audio):
             return ""
         model = _load()
-        # язык (русский/украинский) определяется сам
-        segments, info = model.transcribe(audio, beam_size=3, vad_filter=True, condition_on_previous_text=False)
+        lang = _pick_lang(model, audio, hint)
+        segments, info = model.transcribe(audio, language=lang, beam_size=3, vad_filter=True,
+                                          condition_on_previous_text=False)
         parts = []
         for seg in segments:
             parts.append(seg.text.strip())
@@ -73,12 +91,12 @@ def _run(data: bytes) -> str:
         return text
 
 
-async def transcribe(data: bytes) -> str:
-    """Текст голосового или пустая строка, если не получилось."""
+async def transcribe(data: bytes, hint: str = "ru") -> str:
+    """Текст голосового или пустая строка, если не получилось. hint — язык пользователя (ru/uk)."""
     if not enabled() or not data:
         return ""
     try:
-        return await asyncio.to_thread(_run, data)
+        return await asyncio.to_thread(_run, data, hint if hint in LANGS else "ru")
     except Exception:
         log.exception("transcribe failed")
         return ""
