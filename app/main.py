@@ -24,6 +24,7 @@ from aiohttp import web
 
 from auth import validate_init_data
 from db import DB
+import transcribe
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("diary")
@@ -249,11 +250,43 @@ async def on_voice(m: Message):
     entry, created = await attach_to_open(
         m.from_user.id, "voice", {"tg": media.file_id, "kind": kind, "dur": getattr(media, "duration", 0) or 0}
     )
+    if transcribe.enabled():
+        asyncio.create_task(voice_to_text(m, entry["id"], media.file_id, int(getattr(media, "duration", 0) or 0), created))
     if created:
         text = "Создал новую запись «в процессе» и прикрепил голосовую. Дополни её и подведи итог, когда отпустит."
     else:
         text = f"Прикрепил к записи «{short(entry.get('sit') or 'без названия')}»."
     await m.reply(text, reply_markup=open_kb())
+
+
+async def voice_to_text(m: Message, eid: str, file_id: str, dur: int, created: bool) -> None:
+    """Скачивает голосовую, расшифровывает на сервере и дописывает текст в запись (в ленту события)."""
+    uid = m.from_user.id
+    status = None
+    try:
+        status = await m.answer("🎤 Расшифровываю голосовое…")
+        f = await bot.get_file(file_id)
+        buf = await bot.download_file(f.file_path)
+        text = await transcribe.transcribe(buf.read())
+    except Exception:
+        log.exception("voice download failed")
+        text = ""
+    if not text:
+        if status:
+            await status.edit_text("Не получилось расшифровать голосовое — оно всё равно прикреплено к записи.")
+        return
+    e = db.get_entry(uid, eid)
+    if e:
+        e.pop("id", None)
+        for v in e.get("voice", []):
+            if isinstance(v, dict) and v.get("tg") == file_id:
+                v["text"] = text
+        e["log"] = [*(x for x in e.get("log", []) if isinstance(x, dict)), {"t": now_ms(), "k": "voice", "v": text, "dur": dur}]
+        if created and not e.get("sit"):
+            e["sit"] = short(text, 120)
+        db.put_entry(uid, eid, e)
+    if status:
+        await status.edit_text(f"{transcribe.label(dur)}:\n«{text[:3500]}»\n\nДобавил в запись.", reply_markup=open_kb())
 
 
 @dp.message(F.text & ~F.text.startswith("/"))
@@ -585,7 +618,7 @@ def level_color(l) -> str:
     return f"hsl({round(140 - l * 13)} {55 + l * 2}% {44 if l > 6 else 40}%)"
 
 
-LOG_LBL = {"level": "Уровень", "sit": "Ситуация", "body": "Тело", "th": "Мысли", "help": "Что помогло", "note": "Комментарий"}
+LOG_LBL = {"voice": "🎤 Расшифровка голосового", "level": "Уровень", "sit": "Ситуация", "body": "Тело", "th": "Мысли", "help": "Что помогло", "note": "Комментарий"}
 
 
 async def share_page(request):
@@ -668,6 +701,21 @@ dl{margin:0;display:grid;gap:6px}dd .t{color:var(--mut);font-weight:600;font-siz
 <main>{BODY}<p class="note">Только просмотр. Доступ открыл владелец дневника и может закрыть его в любой момент.</p></main></body></html>"""
 
 
+async def api_transcribe(request):
+    """Мини-апп записывает голос и присылает сюда — возвращаем текст. Сам звук не сохраняется."""
+    if not transcribe.enabled():
+        raise web.HTTPServiceUnavailable(text="transcription off")
+    reader = await request.multipart()
+    field = await reader.next()
+    if field is None or field.name != "file":
+        raise web.HTTPBadRequest(text="no file")
+    data = await field.read(decode=False)
+    if len(data) > 15 * 1024 * 1024:
+        raise web.HTTPRequestEntityTooLarge(max_size=15 * 1024 * 1024, actual_size=len(data))
+    text = await transcribe.transcribe(data)
+    return web.json_response({"ok": bool(text), "text": text, "label": transcribe.label()})
+
+
 async def index(request):
     resp = web.FileResponse(STATIC / "index.html")
     resp.headers["Cache-Control"] = "no-cache"
@@ -708,6 +756,7 @@ def make_app() -> web.Application:
     app.router.add_delete("/api/shares/{id}", api_share_delete)
     app.router.add_post("/api/shares/{id}/send", api_share_send)
     app.router.add_get("/s/{token}", share_page)
+    app.router.add_post("/api/transcribe", api_transcribe)
     app.router.add_post("/api/pin/recover", api_pin_recover)
     app.router.add_post("/api/trust/invite", api_trust_invite)
     app.router.add_delete("/api/trust", api_trust_delete)

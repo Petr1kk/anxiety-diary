@@ -9,8 +9,10 @@ services:
     environment:
       DB_PATH: /data/diary.db
       WEBAPP_URL: https://${DOMAIN}
+      HF_HUB_DISABLE_TELEMETRY: "1"
     volumes:
       - ./data:/data
+      - ./models:/models          # модель расшифровки голосовых (скачивается один раз)
     expose:
       - "8080"
 

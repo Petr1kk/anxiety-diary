@@ -265,7 +265,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   <details class="sec" data-k="help"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20s-8-4.5-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 10-8 10z"/></svg></span><span class="st"><b>Что помогло / что сделал</b><span class="pv"></span></span><span class="chev">›</span></summary>
     <div class="body"><div class="lab"><small>Выбери или напиши</small><button type="button" class="link qe" data-k="help" hidden>изменить</button></div><div class="qa" data-k="help"></div><div class="tw"><textarea id="helpT" rows="2" aria-label="Что помогло / Что я сделал?"></textarea><button type="button" class="mic" data-for="helpT" aria-label="Надиктовать"></button></div></div></details>
   <details class="sec" data-k="note"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 19h14M7 15l9-9 3 3-9 9H7z"/></svg></span><span class="st"><b>Комментарий и голосовая</b><span class="pv"></span></span><span class="chev">›</span></summary>
-    <div class="body"><div class="lab"><small>Свободный текст</small><button type="button" class="link qe" data-k="note" hidden>изменить</button></div><div class="qa" data-k="note"></div><div class="tw"><textarea id="note" rows="3" aria-label="Комментарий"></textarea><button type="button" class="mic" data-for="note" aria-label="Надиктовать"></button></div><div id="vBlock" style="margin-top:8px"><p class="note" style="margin:0">Голосовую просто отправь боту в чат — она прикрепится к записи «в процессе».</p><div class="vlist" id="vList"></div></div></div></details>
+    <div class="body"><div class="lab"><small>Свободный текст</small><button type="button" class="link qe" data-k="note" hidden>изменить</button></div><div class="qa" data-k="note"></div><div class="tw"><textarea id="note" rows="3" aria-label="Комментарий"></textarea><button type="button" class="mic" data-for="note" aria-label="Надиктовать"></button></div><button type="button" class="ghost dict" data-dict="note">🎤 Надиктовать голосом</button><div id="vBlock" style="margin-top:8px"><p class="note" style="margin:0">Голосовую просто отправь боту в чат — она прикрепится к записи «в процессе».</p><div class="vlist" id="vList"></div></div></div></details>
   <div class="row"><button class="save" type="submit" id="saveB" data-m="close">Сохранить и закрыть</button><button class="save alt" type="submit" id="openB" data-m="open">Ещё в процессе</button></div>
   <div style="text-align:center"><button class="link" type="button" id="clearB">очистить форму</button></div>
 </form>
@@ -421,6 +421,65 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 #evt .row .save,#evt .row .ghost{flex:1;min-height:48px}
 #evEdit{margin-top:8px}
 </style>
+<div id="recM" role="dialog" aria-modal="true" aria-labelledby="recH"><div class="fin-in" style="text-align:center">
+  <h2 id="recH">Говори</h2>
+  <p class="note" id="recSt">Нажми на кнопку и говори. Звук не сохраняется — только текст.</p>
+  <button type="button" id="recBtn" aria-label="Начать запись"><span></span></button>
+  <div id="recT">0:00</div>
+  <div class="row" style="margin-top:14px"><button class="save" type="button" id="recDone" disabled>Готово — расшифровать</button><button class="ghost" type="button" id="recNo">Отмена</button></div>
+</div></div>
+<style>
+#recM{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:14;display:none;align-items:flex-end;justify-content:center}#recM.on{display:flex}
+#recBtn{width:96px;height:96px;border-radius:50%;border:0;background:var(--g);margin:10px auto 6px;display:grid;place-items:center;cursor:pointer}
+#recBtn span{width:30px;height:30px;border-radius:50%;background:var(--gi)}
+#recBtn.on{background:#d9473a;animation:recp 1.4s ease-in-out infinite}#recBtn.on span{border-radius:6px;background:#fff}
+@keyframes recp{50%{box-shadow:0 0 0 14px rgba(217,71,58,.18)}}
+#recT{font:700 22px/1.2 system-ui;font-variant-numeric:tabular-nums}
+#recM .row .save,#recM .row .ghost{flex:1;min-height:48px}
+.dict{margin-top:8px;width:100%;min-height:44px}
+</style>
+<script>
+/* Запись голоса в приложении → расшифровка на сервере → текст с пометкой. Звук не хранится. */
+{
+  const $=id=>document.getElementById(id),tg=window.Telegram&&Telegram.WebApp;
+  let rec=null,chunks=[],stream=null,t0=0,tick=0,cb=null,busy=false;
+  const MAX=300;
+  const fmtT=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  const flash=t=>{const a=window.__app;if(a&&a.flash)a.flash(t)};
+  function stopStream(){try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;clearInterval(tick)}
+  function close(){if(rec&&rec.state==="recording"){rec.onstop=null;rec.stop()}stopStream();rec=null;busy=false;$("recM").classList.remove("on")}
+  function open(onText){cb=onText;chunks=[];$("recT").textContent="0:00";$("recSt").textContent="Нажми на кнопку и говори. Звук не сохраняется — только текст.";
+    $("recDone").disabled=true;$("recBtn").classList.remove("on");$("recBtn").disabled=false;$("recM").classList.add("on")}
+  async function start(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){noMic();return}
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){noMic();return}
+    const types=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"];
+    const type=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+    rec=new MediaRecorder(stream,type?{mimeType:type}:undefined);chunks=[];
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onstop=send;rec.start(1000);t0=Date.now();
+    $("recBtn").classList.add("on");$("recDone").disabled=false;$("recSt").textContent="Идёт запись… Нажми ещё раз или «Готово», когда закончишь.";
+    try{tg.HapticFeedback.impactOccurred("medium")}catch(e){}
+    tick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$("recT").textContent=fmtT(s);if(s>=MAX)finish()},500)}
+  function noMic(){close();flash("Микрофон здесь недоступен. Отправь голосовую боту в чат — она расшифруется и добавится в запись сама.")}
+  function finish(){if(rec&&rec.state==="recording"){busy=true;rec.stop();stopStream()}}
+  async function send(){
+    const blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
+    $("recBtn").classList.remove("on");$("recBtn").disabled=true;$("recDone").disabled=true;$("recSt").textContent="Расшифровываю… обычно несколько секунд.";
+    try{const a=window.__app,fd=new FormData();fd.append("file",blob,"voice."+((blob.type.match(/mp4/)?"m4a":blob.type.match(/ogg/)?"ogg":"webm")));
+      const r=await a.api("POST","/api/transcribe",fd,true);
+      if(!r.text){$("recSt").textContent="Не удалось разобрать речь. Попробуй ещё раз чуть громче.";$("recBtn").disabled=false;busy=false;return}
+      const f=cb;close();f&&f(r.text)}
+    catch(e){$("recSt").textContent=e.status===503?"Расшифровка на сервере выключена.":"Не получилось расшифровать. Проверь интернет и попробуй ещё раз.";$("recBtn").disabled=false;busy=false}}
+  $("recBtn").onclick=()=>{if(rec&&rec.state==="recording")finish();else if(!busy)start()};
+  $("recDone").onclick=finish;
+  $("recNo").onclick=close;
+  window.__dictate=open;
+  // «Надиктовать» в форме: текст с пометкой — в комментарий
+  document.addEventListener("click",ev=>{const b=ev.target.closest("[data-dict]");if(!b)return;const ta=document.getElementById(b.dataset.dict);
+    open(t=>{const line="🎤 Расшифровка голосового: "+t;ta.value=ta.value.trim()?ta.value.trim()+"\n"+line:line;ta.dispatchEvent(new Event("input",{bubbles:true}));flash("Расшифровка добавлена в комментарий")})});
+}
+</script>
 <div id="confirm" role="dialog" aria-modal="true"><p style="margin:0 0 12px;font-weight:600">Удалить эту запись?</p><div class="row"><button class="ghost" id="cYes" type="button" style="background:#b3261e;color:#fff;border-color:#b3261e">Удалить</button><button class="ghost" id="cNo" type="button">Отмена</button></div></div>
 
 <script>
@@ -926,7 +985,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
     document.body.classList.add("native-btns");
     if(!sb)document.body.classList.add("native-main-only");
     let screen="home";
-    const OVERLAYS=["#codeM","#fin","#momM","#confirm","#evt"];
+    const OVERLAYS=["#recM","#codeM","#fin","#momM","#confirm","#evt"];
     const openOverlay=()=>OVERLAYS.map(q=>document.querySelector(q)).find(el=>el&&el.classList.contains("on"));
     const locked=()=>{const l=document.getElementById("lock");return l&&l.classList.contains("on")};
     const breathing=()=>{const b=document.getElementById("breath");return b&&(b.classList.contains("on")||b.open)};
@@ -942,7 +1001,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
     if(tg.BackButton)tg.BackButton.onClick(()=>{
       const ov=openOverlay();
       if(ov){if(ov.id==="codeM"){document.getElementById("codeOk").click()}
-        else{const close=ov.querySelector("#fNo,#mNo,#cNo,#evClose");if(close)close.click();else ov.classList.remove("on")}
+        else{const close=ov.querySelector("#recNo,#fNo,#mNo,#cNo,#evClose");if(close)close.click();else ov.classList.remove("on")}
         setTimeout(sync,0);return}
       if(typeof go==="function")go("home")});
     window.__onScreen=s=>{screen=s;sync()};
@@ -976,8 +1035,8 @@ body.native-btns.native-main-only #saveB{display:none}
 /* Событие «в процессе»: лента дописок со временем. Данные — поле entry.log = [{t, k, v}] */
 {
   const A=()=>window.__app, $=id=>document.getElementById(id);
-  const LBL={level:"Уровень",sit:"Ситуация",body:"Тело",th:"Мысли",help:"Что помогло",note:"Комментарий"};
-  const KINDS=["level","sit","body","th","help","note"];
+  const LBL={voice:"🎤 Расшифровка голосового",level:"Уровень",sit:"Ситуация",body:"Тело",th:"Мысли",help:"Что помогло",note:"Комментарий"};
+  const KINDS=["voice","level","sit","body","th","help","note"];
   const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
   const logOf=e=>(Array.isArray(e.log)?e.log:[]).filter(x=>x&&x.t&&LBL[x.k]).sort((a,b)=>a.t-b.t);
   const lastLevel=e=>{const l=logOf(e).filter(x=>x.k==="level");return l.length?l[l.length-1].v:e.level};
@@ -994,7 +1053,7 @@ body.native-btns.native-main-only #saveB{display:none}
     const start=`<li class="start"><div class="tm">${esc(hm(e.ts))} · начало</div><div class="tx">${base.length?base.map(r=>`<b>${esc(LBL[r[0]])}:</b> ${esc(r[1])}`).join("<br>"):"<span class=note>пока пусто</span>"}</div></li>`;
     const items=logOf(e).map(x=>{const i=e.log.indexOf(x);return `<li><div class="tm">${esc(hm(x.t))} · через ${esc(a.fmtDur(x.t-e.ts))}</div><div class="tx"><b>${esc(LBL[x.k])}:</b> ${esc(valTxt(x))}</div><div class="ia"><button class="ghost" type="button" data-ed="${i}">Изменить</button><button class="ghost" type="button" data-del="${i}">Удалить</button></div></li>`}).join("");
     $("evTl").innerHTML=start+items;
-    $("evK").innerHTML=KINDS.map(k=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${kind===k}">${k==="level"?"Уровень сейчас":LBL[k]}</button>`).join("")}
+    $("evK").innerHTML=KINDS.map(k=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${kind===k}">${k==="level"?"Уровень сейчас":k==="voice"?"🎤 Голосом":LBL[k]}</button>`).join("")}
   function pick(k,val){kind=k;sel=[];$("evBox").hidden=false;const isL=k==="level";$("evScale").hidden=!isL;$("evTxtBox").hidden=isL;
     if(isL){$("evScale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" aria-pressed="${val===i}" style="${val===i?"background:"+A().col(i)+";color:#fff":""}">${i}</button>`).join("");$("evAdd").hidden=true}
     else{$("evAdd").hidden=false;const q=(A().quick[k]||[]);$("evChips").innerHTML=q.map(v=>`<button type="button" class="chip" data-v="${A().esc(v)}" aria-pressed="false">${A().esc(v)}</button>`).join("");
@@ -1009,7 +1068,9 @@ body.native-btns.native-main-only #saveB{display:none}
   function open(eid){id=eid;resetAdd();$("evt").classList.add("on")}
   function close(){$("evt").classList.remove("on");id=null}
   window.__openEvent=open;
-  $("evK").onclick=ev=>{const b=ev.target.closest("[data-k]");if(b){editIdx=-1;pick(b.dataset.k)}};
+  $("evK").onclick=ev=>{const b=ev.target.closest("[data-k]");if(!b)return;editIdx=-1;
+    if(b.dataset.k==="voice"){window.__dictate&&window.__dictate(t=>{pick("voice",t)});return}
+    pick(b.dataset.k)};
   $("evChips").onclick=ev=>{const b=ev.target.closest("[data-v]");if(!b)return;const v=b.dataset.v;sel=sel.includes(v)?sel.filter(x=>x!==v):[...sel,v];b.setAttribute("aria-pressed",sel.includes(v))};
   $("evScale").onclick=ev=>{const b=ev.target.closest("[data-l]");if(b)add(+b.dataset.l)};
   $("evAdd").onclick=()=>add([...sel,$("evTxt").value.trim()].filter(Boolean).join(", "));
