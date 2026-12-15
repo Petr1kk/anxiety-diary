@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Психологический дневник — пробник</title>
+<meta name="claude:search" content="Interactive prototype of a personal psychological diary app in a dark plum and rose style. Add an entry with mood, emotion tags, a body map and situation notes; view mood and tag analytics; rate life spheres on a wheel of balance. Looks like a cosy night-time journal with glass cards and handwritten support phrases.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Marck+Script&display=swap" rel="stylesheet">
+<style>
+/* VOICE: тихий, тёплый, ночной — личный дневник у свечи
+   IDEA: тетрадь на подоконнике ночью: стекло, свеча, сухоцветы, рукописные слова поддержки
+   PICTURE: живая форма записи и колесо баланса — главные «картинки» экранов
+   COLOUR+TYPE: слива/вино + пыльная роза, один акцент; Manrope для текста, Marck Script для фраз
+   LAYOUT: боковое меню на компьютере, нижнее на телефоне; центр — работа, справа — поддержка и итог */
+:root{color-scheme:dark;--bg:#13070C;--bg2:#1C0B12;--glass:rgba(255,214,226,.045);--glass2:rgba(255,214,226,.08);--line:rgba(255,190,210,.14);--ink:#F6E9EE;--mut:#BFA2AE;--rose:#E98CAF;--rose2:#F4B3CB;--deep:#7E2E4C;--ok:#9FD7B3;--warn:#F2B56B}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--rose2);outline-offset:3px}
+.script{font-family:"Marck Script",cursive;font-weight:400}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+/* фон: свет свечи и сухоцветы */
+.amb{position:fixed;inset:0;pointer-events:none;z-index:0;background:
+ radial-gradient(60vw 50vh at 92% 92%,rgba(255,150,90,.16),transparent 60%),
+ radial-gradient(50vw 60vh at 0% 100%,rgba(190,70,110,.18),transparent 65%),
+ radial-gradient(70vw 50vh at 60% -10%,rgba(120,40,70,.35),transparent 70%),linear-gradient(180deg,#170910,#0F0509)}
+.amb svg{position:absolute;opacity:.55}
+.app{position:relative;z-index:1;display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.side{padding:28px 18px;border-right:1px solid var(--line);background:rgba(20,6,12,.55);backdrop-filter:blur(6px);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:24px}
+.logo{text-align:center}.logo svg{width:84px;height:68px}.logo b{display:block;font-weight:600;font-size:15px;line-height:1.25;margin-top:6px}
+.nav{display:grid;gap:6px}
+.nav button{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 16px;border-radius:16px;border:0;background:transparent;color:var(--mut);font-weight:600;text-align:left;cursor:pointer}
+.nav button svg{width:22px;height:22px;flex:none}
+.nav button[aria-current=page]{background:linear-gradient(180deg,rgba(233,140,175,.28),rgba(126,46,76,.35));color:var(--ink);box-shadow:inset 0 0 0 1px rgba(244,179,203,.35)}
+.side .script{font-size:30px;color:var(--rose);margin-top:auto;text-align:center;transform:rotate(-6deg)}
+.main{padding:26px clamp(14px,3vw,36px) 120px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+.pill{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--glass);cursor:pointer;position:relative}
+.pill svg{width:20px;height:20px}
+.pill input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.icons{display:flex;gap:10px}.ib{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--glass);display:grid;place-items:center;cursor:pointer}.ib svg{width:20px;height:20px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:26px;padding:22px;backdrop-filter:blur(10px);box-shadow:0 20px 60px -30px rgba(0,0,0,.8)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.col{display:grid;gap:20px}
+h1{font-size:clamp(26px,3vw,34px);margin:0;font-weight:700;letter-spacing:-.01em}
+h2{font-size:19px;margin:0 0 4px;font-weight:700}
+.sub{color:var(--mut);margin:4px 0 0}
+.hd{display:flex;align-items:center;gap:14px}.hd svg{width:30px;height:30px;color:var(--rose)}
+.sep{height:1px;background:var(--line);margin:18px 0}
+.q{display:flex;align-items:center;gap:10px;font-weight:600;margin-bottom:14px}.q svg{width:22px;height:22px;color:var(--rose)}
+.opt{color:var(--mut);font-weight:500;font-size:14px}
+.screen[hidden]{display:none}
+.mobnav{display:none}
+@media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:820px){
+ .app{grid-template-columns:minmax(0,1fr)}.side{display:none}
+ .mobnav{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(19,7,12,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .mobnav button{border:0;background:none;color:var(--mut);display:grid;justify-items:center;gap:2px;font-size:10.5px;font-weight:600;min-height:52px;cursor:pointer}
+ .mobnav button svg{width:22px;height:22px;padding:2px 10px;box-sizing:content-box;border-radius:999px}
+ .mobnav button[aria-current=page]{color:var(--rose2)}.mobnav button[aria-current=page] svg{background:rgba(233,140,175,.2)}
+ .card{padding:18px;border-radius:22px}.main{padding-top:16px}}
+</style>
+
+<div class="amb" aria-hidden="true">
+  <svg viewBox="0 0 300 420" style="left:-30px;bottom:-20px;width:min(42vw,340px)"><g id="sprig" fill="#E7A2BC"><path d="M150 420C140 330 120 260 70 190M150 420c10-90 40-170 90-230M150 420c-5-110 5-210 20-300M100 300c-30-20-50-40-70-80M200 260c25-25 45-40 80-60" stroke="#8C4A63" stroke-width="2" fill="none"/><g opacity=".9"><circle cx="70" cy="190" r="6"/><circle cx="60" cy="176" r="4"/><circle cx="82" cy="178" r="5"/><circle cx="74" cy="164" r="4"/><circle cx="240" cy="190" r="6"/><circle cx="252" cy="176" r="5"/><circle cx="230" cy="174" r="4"/><circle cx="246" cy="160" r="4"/><circle cx="170" cy="120" r="6"/><circle cx="160" cy="106" r="5"/><circle cx="182" cy="104" r="4"/><circle cx="172" cy="90" r="5"/><circle cx="30" cy="220" r="5"/><circle cx="22" cy="206" r="4"/><circle cx="40" cy="206" r="3"/><circle cx="280" cy="200" r="5"/><circle cx="290" cy="186" r="4"/><circle cx="268" cy="188" r="3"/></g></g></svg>
+  <svg viewBox="0 0 300 420" style="right:-40px;top:40px;width:min(30vw,260px);transform:scaleX(-1) rotate(10deg);opacity:.35"><use href="#sprig"/></svg>
+  <svg viewBox="0 0 160 220" style="right:4vw;bottom:2vh;width:min(18vw,150px);opacity:.9"><defs><radialGradient id="fl" cx=".5" cy=".6" r=".5"><stop offset="0" stop-color="#FFE7B0"/><stop offset=".5" stop-color="#FFB45A" stop-opacity=".8"/><stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/></radialGradient><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#6B2F3E"/><stop offset=".5" stop-color="#A55870"/><stop offset="1" stop-color="#5A2433"/></linearGradient></defs><circle cx="80" cy="70" r="70" fill="url(#fl)" opacity=".35"/><rect x="38" y="95" width="84" height="110" rx="10" fill="url(#gl)" opacity=".85"/><rect x="44" y="100" width="72" height="14" rx="6" fill="#E9B7C3" opacity=".35"/><path d="M80 98c0-12 0-16 0-22" stroke="#2A1218" stroke-width="2"/><path d="M80 50c-9 14-9 24 0 30c9-6 9-16 0-30z" fill="url(#fl)"/><path d="M80 58c-4 8-4 13 0 17c4-4 4-9 0-17z" fill="#FFF3D6"/><rect x="20" y="200" width="125" height="16" rx="4" fill="#3A1A24"/><rect x="10" y="212" width="145" height="10" rx="3" fill="#2A1119"/></svg>
+</div>
+
+<div class="app">
+<aside class="side" aria-label="Меню">
+  <div class="logo"><svg viewBox="0 0 120 96" fill="none" stroke="#E98CAF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M58 22c-6-10-24-10-30 2c-10 0-16 10-12 20c-8 6-6 20 4 24c0 10 12 16 22 10c6 6 16 4 16-6V22z"/><path d="M62 30c6-12 26-10 30 2c10 2 14 14 8 22c6 8 0 20-10 20c-2 8-12 12-20 6"/><path d="M26 40c6 0 10 4 10 10M24 62c6-2 12 0 14 6M50 30c-6 2-8 8-6 12"/><path d="M78 82c-14-8-22-16-22-26c0-6 5-10 10-10c4 0 8 3 12 8c4-5 8-8 12-8c5 0 10 4 10 10c0 10-8 18-22 26z" fill="rgba(233,140,175,.15)"/><path d="M104 18l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM14 20l1.5 3.5L19 25l-3.5 1.5L14 30l-1.5-3.5L9 25l3.5-1.5z" fill="#E98CAF" stroke="none"/></svg><b>Психологический<br>дневник</b></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="script">Ты важен ♡</div>
+</aside>
+
+<main class="main">
+  <div class="top"><div style="display:flex;gap:8px;flex-wrap:wrap">
+    <label class="pill" title="Изменить дату"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="dateTxt"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg><input type="date" id="date" aria-label="Дата записи"></label>
+    <label class="pill" title="Изменить время"><span id="timeTxt"></span><input type="time" id="time" aria-label="Время записи"></label>
+    </div><div class="icons"><button class="ib" type="button" aria-label="Профиль"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-8 8-8s8 3 8 8z"/></svg></button></div>
+  </div>
+
+<style>
+/* настроение */
+.moods{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.mood{display:grid;justify-items:center;gap:8px;border:0;background:none;color:var(--mut);cursor:pointer;font-size:13px;font-weight:600;padding:4px 0}
+.mood i{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,rgba(255,214,226,.12),rgba(255,214,226,.03));border:1px solid var(--line);transition:transform .2s,box-shadow .2s}
+.mood svg{width:34px;height:34px}
+.mood[aria-pressed=true]{color:var(--ink)}
+.mood[aria-pressed=true] i{transform:scale(1.08);border-color:var(--rose);box-shadow:0 0 0 4px rgba(233,140,175,.14),0 0 28px rgba(233,140,175,.45);background:radial-gradient(circle at 50% 35%,rgba(233,140,175,.4),rgba(126,46,76,.35))}
+@media(max-width:460px){.mood i{width:52px;height:52px}.mood svg{width:28px;height:28px}.mood{font-size:11.5px}}
+/* поля */
+.ta{width:100%;min-height:130px;resize:vertical;border-radius:20px;border:1px solid var(--line);background:rgba(10,3,6,.35);padding:18px;font-size:16px;line-height:1.55}
+.ta::placeholder{color:#8E7380}.ta:focus{outline:none;border-color:var(--rose)}
+.cnt{text-align:right;color:var(--mut);font-size:13px;margin-top:6px}
+/* теги */
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tg h3{margin:0 0 8px;font-size:13px;color:var(--mut);font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{min-height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:rgba(255,214,226,.04);cursor:pointer;font-weight:600;font-size:14px}
+.tag[aria-pressed=true]{background:linear-gradient(180deg,rgba(233,140,175,.45),rgba(126,46,76,.5));border-color:var(--rose2)}
+.tag.pos[aria-pressed=true]{background:linear-gradient(180deg,rgba(159,215,179,.3),rgba(60,110,80,.4));border-color:var(--ok)}
+.tag.add{width:42px;padding:0;font-size:20px}
+.addrow{display:flex;gap:8px;margin-top:10px}.addrow input{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--line);background:rgba(10,3,6,.35);padding:0 16px}
+@media(max-width:560px){.tg{grid-template-columns:1fr}}
+/* тело */
+.bodyw{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:start}
+.bodyw svg{width:150px;height:auto}
+.zn{fill:rgba(255,214,226,.07);stroke:rgba(255,190,210,.35);stroke-width:1.2;cursor:pointer;transition:fill .15s}
+.zn.on{fill:rgba(233,140,175,.7);stroke:var(--rose2)}
+.zl{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;min-height:28px}.zl span{font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(233,140,175,.18)}
+@media(max-width:480px){.bodyw{grid-template-columns:110px 1fr}.bodyw svg{width:110px}}
+/* переключатель */
+.extra{display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:20px;border:1px solid var(--line);background:rgba(255,214,226,.03)}
+.extra svg{width:28px;height:28px;color:var(--rose);flex:none}.extra div{flex:1}.extra small{color:var(--mut)}
+.sw{width:52px;height:30px;border-radius:999px;border:0;background:rgba(255,214,226,.15);position:relative;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:var(--mut);transition:transform .2s}
+.sw[aria-checked=true]{background:var(--deep)}.sw[aria-checked=true]::after{transform:translateX(22px);background:var(--rose2)}
+.save{display:inline-flex;align-items:center;gap:12px;min-height:58px;padding:0 30px;border-radius:999px;border:0;background:linear-gradient(180deg,#F3A6C3,#D9799E);color:#2A0B17;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 14px 40px -12px rgba(233,140,175,.7)}
+.save svg{width:20px;height:20px}
+.savebar{display:flex;justify-content:flex-end}
+@media(max-width:820px){.savebar{position:sticky;bottom:76px;z-index:3}.save{width:100%;justify-content:center}}
+/* правая колонка */
+.phrase{min-height:220px;display:grid;place-items:center;text-align:center;position:relative;cursor:pointer}
+.phrase .script{font-size:44px;line-height:1.05;color:var(--rose2);transform:rotate(-4deg)}
+.phrase small{position:absolute;bottom:14px;color:var(--mut);font-size:12px}
+.mini svg{width:100%;height:120px;display:block}
+.avg{display:flex;gap:14px;align-items:center;border-top:1px solid var(--line);margin-top:10px;padding-top:14px}.avg svg{width:40px;height:40px;color:var(--rose)}
+.avg b{font-size:22px}.avg span{color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:110px;transform:translate(-50%,20px);opacity:0;background:#2A0F1A;border:1px solid var(--rose);padding:12px 20px;border-radius:16px;transition:.25s;z-index:9;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.demo{color:var(--mut);font-size:12px;margin-top:8px}
+</style>
+  <!-- ======= Мои записи ======= -->
+  <section class="screen" data-s="rec">
+    <div class="grid">
+      <div class="col">
+        <div class="card"><div class="hd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg><div><h1>Новая запись</h1><p class="sub">По пунктам дневника тревоги. Дата и время ставятся сами — их можно поменять вверху.</p></div></div></div>
+        <div class="card">
+          <div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Ситуация / триггер</div>
+          <textarea class="ta" id="sitTa" placeholder="Что произошло, где ты был, кто был рядом…" maxlength="2000"></textarea>
+        </div>
+        <div class="card">
+          <div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M7 9.5l5-1 5 1M9 21l3-7 3 7"/></svg>Что я чувствую в теле</div>
+          <textarea class="ta" id="bodyTa" style="min-height:100px" placeholder="Сжимает в груди, дрожат руки, ком в горле…"></textarea>
+          <details class="fold" id="bodyFold"><summary><span>Показать на фигуре</span><span class="opt" id="zCount">необязательно</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <div class="bodyw" style="margin-top:14px">
+            <svg viewBox="0 0 120 260" id="bodySvg" role="group" aria-label="Карта тела">
+              <circle class="zn" data-z="Голова" cx="60" cy="26" r="20"/>
+              <rect class="zn" data-z="Горло" x="50" y="47" width="20" height="14" rx="5"/>
+              <path class="zn" data-z="Плечи" d="M24 66c8-6 22-8 36-8s28 2 36 8l-4 12H28z"/>
+              <path class="zn" data-z="Грудь" d="M32 78h56l-2 34H34z"/>
+              <path class="zn" data-z="Живот" d="M34 112h52l-3 36H37z"/>
+              <path class="zn" data-z="Руки" d="M22 70l-10 70 9 2 12-62zM98 70l10 70-9 2-12-62z"/>
+              <circle class="zn" data-z="Кисти" cx="15" cy="150" r="8"/><circle class="zn" data-z="Кисти" cx="105" cy="150" r="8"/>
+              <path class="zn" data-z="Ноги" d="M38 148h21l-3 104h-14zM61 148h21l-4 104H64z"/>
+            </svg>
+            <div class="zl" id="zl"><span class="zh">Нажми на зону — можно несколько</span></div>
+          </div></details>
+        </div>
+        <div class="card">
+          <div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-12 7l-5 1 1.5-4A8 8 0 1 1 21 12z"/></svg>Какие были мысли?</div>
+          <textarea class="ta" id="thTa" placeholder="«Я не справлюсь», «Сейчас что-то случится»…" maxlength="2000"></textarea>
+          <div class="cnt" id="cnt">0 / 2000</div>
+        </div>
+        <div class="card">
+          <div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a9 9 0 0 1 18 0"/><path d="M12 17l4-5"/></svg>Уровень тревоги (0–10)</div>
+          <p class="sub" style="margin:-6px 0 4px">Вместо тревоги можно выбрать другое чувство — нажми на название.</p>
+          <div id="scales"></div>
+          <button class="ghost" type="button" id="addScale" style="margin-top:12px">+ Оценить ещё одно чувство</button>
+        </div>
+        <div class="card">
+          <div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/></svg>Что помогло / что я сделал?</div>
+          <textarea class="ta" id="helpTa" style="min-height:100px" placeholder="Подышал, вышел покурить, позвонил…"></textarea>
+        </div>
+        <div class="card">
+          <div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4z"/></svg>Комментарий <span class="opt">необязательно</span></div>
+          <textarea class="ta" id="comTa" style="min-height:90px" placeholder="Всё, что хочется добавить"></textarea>
+        </div>
+        <div class="savebar"><button class="save" type="button" id="saveB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Сохранить запись</button></div>
+      </div>
+      <div class="col">
+        <div class="card phrase" id="phrase" title="Нажми — другая фраза"><div class="script" id="phraseT">Ты<br>справишься ♡</div><small>нажми — другая фраза</small></div>
+        <div class="card mini"><div class="hd" style="gap:10px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:24px;height:24px"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><div><b>Уровень тревоги</b><br><small style="color:var(--mut)">за последнюю неделю</small></div></div><svg id="miniChart" viewBox="0 0 260 120" preserveAspectRatio="none" role="img" aria-label="Тревога за неделю"></svg>
+          <div class="avg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 17a9 9 0 0 1 18 0"/><path d="M12 17l4-5"/></svg><div><span>В среднем</span><br><b id="avgV">–</b> <span>/ 10</span></div></div>
+          <p class="demo">Пример данных — в пробнике</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======= Настроение ======= -->
+  <section class="screen" data-s="mood" hidden>
+    <h1>Настроение</h1><p class="sub">Быстрая отметка — отдельно от дневника</p>
+    <div class="col" style="margin-top:20px;max-width:820px">
+      <div class="card">
+        <div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2M9 9.5h.01M15 9.5h.01"/></svg>Как ты себя чувствуешь сейчас?</div>
+        <div class="moods" id="moods"></div>
+      </div>
+      <div class="card">
+        <div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/></svg>Что ты чувствуешь? <span class="opt">необязательно</span></div>
+        <div class="tg">
+          <div><h3>Тяжёлое</h3><div class="tags" id="tagsNeg"></div></div>
+          <div><h3>Светлое</h3><div class="tags" id="tagsPos"></div></div>
+        </div>
+        <div class="addrow" id="addRow" hidden><input id="newTag" placeholder="Свой тег, например: «одиночество»" maxlength="30"><button class="tag" type="button" id="addOk">Добавить</button></div>
+      </div>
+      <div class="extra"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/></svg><div><b>Заметка о благодарности</b><br><small>За что ты благодарен сегодня?</small></div><button class="sw" type="button" role="switch" aria-checked="false" id="grat" aria-label="Заметка о благодарности"></button></div>
+      <textarea class="ta" id="gratTa" hidden placeholder="Сегодня я благодарен за…" style="min-height:90px"></textarea>
+      <div class="savebar"><button class="save" type="button" id="saveMood">Отметить настроение</button></div>
+    </div>
+  </section>
+
+<style>
+/* сворачиваемая карта тела */
+.fold{margin-top:12px;border-radius:18px;border:1px dashed var(--line)}
+.fold summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 16px;cursor:pointer;font-weight:600}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary .opt{margin-left:auto}.fold .chev{width:18px;height:18px;transition:transform .2s}
+.fold[open] .chev{transform:rotate(180deg)}.fold[open]{border-style:solid;padding:0 0 14px}
+.fold .bodyw{padding:0 16px}.zh{background:none!important;color:var(--mut);padding:4px 0!important}
+/* шкала силы */
+.scl{padding:16px;border-radius:20px;border:1px solid var(--line);background:rgba(10,3,6,.25);margin-top:12px}
+.sch{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.emo{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--rose);background:rgba(233,140,175,.15);font-weight:700;cursor:pointer}
+.emo svg{width:16px;height:16px}
+.sclv{font-size:34px;font-weight:800;line-height:1}.sclv small{font-size:15px;color:var(--mut);font-weight:600}
+.scl input[type=range]{width:100%;height:36px;margin:10px 0 0;accent-color:#E98CAF}
+.scll{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px}
+.emos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.xs{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--mut);cursor:pointer;font-size:18px}
+/* аналитика */
+.an{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}
+@media(max-width:980px){.an{grid-template-columns:minmax(0,1fr)}}
+.seg{display:inline-flex;background:rgba(255,214,226,.06);border-radius:14px;padding:4px;gap:4px}
+.seg button{min-height:38px;padding:0 14px;border:0;border-radius:10px;background:none;color:var(--mut);font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:rgba(233,140,175,.25);color:var(--ink)}
+.chart{position:relative;height:260px;margin-top:14px}.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.bars{display:grid;gap:10px;margin-top:10px}
+.bar{display:grid;grid-template-columns:150px 1fr 34px;gap:10px;align-items:center;font-size:14px}
+.bar i{height:10px;border-radius:6px;background:rgba(255,214,226,.08);position:relative;overflow:hidden}
+.bar i b{position:absolute;inset:0 auto 0 0;border-radius:6px;background:linear-gradient(90deg,var(--deep),var(--rose))}
+.bar.pos i b{background:linear-gradient(90deg,#3E6E52,var(--ok))}
+.bar span{text-align:right;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:4px}
+.kpi{padding:14px;border-radius:18px;background:rgba(255,214,226,.05);border:1px solid var(--line)}.kpi b{font-size:24px;display:block}.kpi span{color:var(--mut);font-size:13px}
+.ins{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:10px}.ins li{padding:12px 14px;border-radius:16px;background:rgba(255,214,226,.05);border:1px solid var(--line)}
+@media(max-width:480px){.bar{grid-template-columns:110px 1fr 28px}.kpis{grid-template-columns:1fr 1fr 1fr}.kpi b{font-size:20px}}
+</style>
+  <!-- ======= Моё состояние ======= -->
+  <section class="screen" data-s="stats" hidden>
+    <h1>Моё состояние</h1><p class="sub">Как менялось настроение и какие чувства были чаще</p>
+    <div class="kpis" style="margin-top:18px" id="kpis"></div>
+    <div class="an" style="margin-top:20px">
+      <div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2>Настроение</h2><div class="seg" id="rng"><button type="button" data-d="7" aria-pressed="true">7 дней</button><button type="button" data-d="30" aria-pressed="false">30 дней</button></div></div>
+        <div class="chart"><svg id="bigChart" role="img" aria-label="График настроения"></svg></div><p class="demo">Пример данных — в пробнике. Твои записи добавляются в график.</p></div>
+      <div class="card"><h2>Чувства</h2><p class="sub">Как часто отмечал за период</p><div class="bars" id="tagBars"></div></div>
+    </div>
+    <div class="card" style="margin-top:20px"><h2>Сила чувств</h2><p class="sub">Средняя оценка от 0 до 10 за период</p><div class="bars" id="sclBars"></div></div>
+    <div class="card" style="margin-top:20px"><h2>Что заметно</h2><ul class="ins" id="ins"></ul></div>
+  </section>
+
+<style>
+/* колесо баланса */
+.wheel{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media(max-width:980px){.wheel{grid-template-columns:minmax(0,1fr)}}
+.radar{position:relative;width:100%}.radar svg{width:100%;height:auto;display:block}
+.radar text{fill:var(--ink);font:600 15px Manrope,system-ui;dominant-baseline:middle}
+@media(max-width:600px){.radar text{font-size:24px}}
+.gauge svg{width:100%;max-width:260px;display:block;margin:0 auto}
+.gauge .big{font:800 40px Manrope;fill:var(--ink)}.gauge .sm{font:600 16px Manrope;fill:var(--mut)}
+.sl{display:grid;gap:12px;margin-top:8px}
+.sl label{display:grid;grid-template-columns:150px 1fr 26px;gap:10px;align-items:center;font-size:14px}
+.sl input{accent-color:#E98CAF;height:28px}
+.sl b{text-align:right}
+.tip{display:flex;gap:14px;align-items:flex-start}.tip svg{width:28px;height:28px;color:var(--warn);flex:none}
+@media(max-width:480px){.sl label{grid-template-columns:110px 1fr 24px}}
+</style>
+  <!-- ======= Колесо баланса ======= -->
+  <section class="screen" data-s="wheel" hidden>
+    <h1>Колесо баланса</h1><p class="sub">Оцени, насколько ты доволен каждой сферой своей жизни — от 1 до 10</p>
+    <div class="wheel" style="margin-top:20px">
+      <div class="col">
+        <div class="card radar"><svg id="radar" viewBox="0 0 680 500" role="img" aria-label="Колесо баланса"></svg></div>
+        <div class="card"><h2>Оценки</h2><p class="sub">Двигай — колесо меняется сразу</p><div class="sl" id="sliders"></div></div>
+        <div class="card tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><div><b>Совет на сегодня</b><p class="sub" id="tipT"></p></div></div>
+      </div>
+      <div class="col">
+        <div class="card gauge"><h2>Общий баланс</h2><svg viewBox="0 0 240 150" id="gauge"></svg><p class="sub" style="text-align:center" id="gaugeT"></p></div>
+        <div class="card"><h2>Сильные сферы</h2><div class="bars" id="best"></div></div>
+        <div class="card"><h2>Что требует внимания</h2><div class="bars" id="worst"></div></div>
+        <button class="save" type="button" id="wSave" style="justify-content:center">Сохранить оценку</button>
+      </div>
+    </div>
+  </section>
+
+<style>
+.sup{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-top:20px}
+.breath{display:grid;place-items:center;height:220px}
+.orb{width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 50% 40%,var(--rose2),var(--deep));box-shadow:0 0 60px rgba(233,140,175,.5);transition:transform 4s ease-in-out}
+.orb.in{transform:scale(1.9)}
+.btext{margin-top:8px;text-align:center;font-weight:700}
+.ghost{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:rgba(255,214,226,.05);cursor:pointer;font-weight:600}
+.list{margin:10px 0 0;padding-left:18px;display:grid;gap:6px}
+</style>
+  <!-- ======= Поддержка ======= -->
+  <section class="screen" data-s="sup" hidden>
+    <h1>Поддержка</h1><p class="sub">Когда накрывает — здесь то, что может помочь прямо сейчас</p>
+    <div class="sup">
+      <div class="card"><h2>Дыхание</h2><p class="sub">Вдох 4 секунды — выдох 4 секунды</p><div class="breath"><div class="orb" id="orb"></div></div><div class="btext" id="btext">Нажми «Начать»</div><div style="text-align:center;margin-top:10px"><button class="ghost" type="button" id="bBtn">Начать</button></div></div>
+      <div class="card"><h2>Заземление 5-4-3-2-1</h2><ol class="list"><li>5 вещей, которые видишь</li><li>4 — которые можешь потрогать</li><li>3 звука, которые слышишь</li><li>2 запаха</li><li>1 вкус — или одна вещь, за которую себя похвалишь</li></ol></div>
+      <div class="card phrase" id="phrase2"><div class="script" style="font-size:40px">Это пройдёт.<br>Ты не один ♡</div></div>
+    </div>
+  </section>
+
+  <section class="screen" data-s="set" hidden>
+    <h1>Настройки</h1><p class="sub">Остальное (язык, PIN, напоминания, доступ для психолога) — в настоящем приложении.</p>
+    <div class="card" style="margin-top:20px;max-width:720px"><h2>Шкала по умолчанию</h2><p class="sub">Какое чувство оценивать от 0 до 10 в каждой новой записи. В самой записи всегда можно переключить.</p><div class="emos" id="defEmos"></div></div>
+  </section>
+</main>
+</div>
+<nav class="mobnav" id="mobnav" aria-label="Меню"></nav>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const IC={
+ rec:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',
+ mood:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2M9 9.5h.01M15 9.5h.01"/>',
+ stats:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+ wheel:'<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
+ sup:'<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
+ set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
+const NAV=[["rec","Дневник","Дневник"],["mood","Настроение","Настроение"],["stats","Моё состояние","Состояние"],["wheel","Колесо баланса","Баланс"],["sup","Поддержка","Поддержка"],["set","Настройки","Ещё"]];
+const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+$("nav").innerHTML=NAV.map(([k,t])=>`<button type="button" data-go="${k}">${svgI(k)}${t}</button>`).join("");
+$("mobnav").innerHTML=NAV.map(([k,,t])=>`<button type="button" data-go="${k}">${svgI(k)}${t}</button>`).join("");
+function go(s){document.querySelectorAll(".screen").forEach(x=>x.hidden=x.dataset.s!==s);document.querySelectorAll("[data-go]").forEach(b=>b.setAttribute("aria-current",b.dataset.go===s?"page":"false"));
+  if(s==="stats")drawStats();if(s==="wheel")drawWheel();window.scrollTo(0,0);try{history.replaceState(null,"","#"+s)}catch(e){}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go)});
+const toast=t=>{$("toast").textContent=t;$("toast").classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").classList.remove("on"),2200)};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem("pd_"+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem("pd_"+k,JSON.stringify(v))}catch(e){}}};
+
+// дата: можно менять
+const pad=n=>String(n).padStart(2,"0");
+const today=new Date();$("date").value=`${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+const showDate=()=>{const d=new Date($("date").value+"T12:00");$("dateTxt").textContent=d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}).replace(" г.","")};
+$("date").onchange=showDate;showDate();
+$("time").value=`${pad(today.getHours())}:${pad(today.getMinutes())}`;const showTime=()=>$("timeTxt").textContent=$("time").value;$("time").onchange=showTime;showTime();
+
+// настроение: 5 вариантов
+const MOODS=[["Очень плохо",2,"M8 16c1-1.3 2.4-2 4-2s3 .7 4 2"],["Плохо",4,"M9 15.5c.8-.6 1.8-1 3-1s2.2.4 3 1"],["Нормально",6,"M9 15h6"],["Хорошо",8,"M8.5 14c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2"],["Очень хорошо",10,"M8 13.5c.8 2 2.2 3 4 3s3.2-1 4-3z"]];
+let mood=2;
+$("moods").innerHTML=MOODS.map(([t,,p],i)=>`<button type="button" class="mood" data-m="${i}" aria-pressed="${i===mood}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="${p}"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.4"/></svg></i>${t}</button>`).join("");
+$("moods").onclick=e=>{const b=e.target.closest(".mood");if(!b)return;mood=+b.dataset.m;document.querySelectorAll(".mood").forEach(x=>x.setAttribute("aria-pressed",x===b))};
+
+// теги
+const NEG=["Тревога","Грусть","Стресс","Усталость","Апатия","Хочется спрятаться от всех"],POS=["Радость","Мотивация","Веселье","Спокойствие","Счастье","Удовлетворённость"];
+let custom=store.get("tags",[]),sel=new Set();
+function renderTags(){const t=(arr,cls)=>arr.map(x=>`<button type="button" class="tag ${cls}" data-t="${esc(x)}" aria-pressed="${sel.has(x)}">${esc(x)}</button>`).join("");
+  $("tagsNeg").innerHTML=t(NEG,"")+t(custom,"");$("tagsPos").innerHTML=t(POS,"pos")+`<button type="button" class="tag add" id="addT" aria-label="Добавить свой тег">+</button>`}
+renderTags();
+document.addEventListener("click",e=>{const b=e.target.closest(".tag[data-t]");if(b){const t=b.dataset.t;sel.has(t)?sel.delete(t):sel.add(t);b.setAttribute("aria-pressed",sel.has(t))}
+  if(e.target.closest("#addT")){$("addRow").hidden=false;$("newTag").focus()}});
+const addTag=()=>{const v=$("newTag").value.trim();if(!v)return;if(!NEG.includes(v)&&!POS.includes(v)&&!custom.includes(v)){custom.push(v);store.set("tags",custom)}sel.add(v);$("newTag").value="";$("addRow").hidden=true;renderTags()};
+$("addOk").onclick=addTag;$("newTag").onkeydown=e=>{if(e.key==="Enter")addTag()};
+
+// шкалы силы чувства
+const EMO=["Тревожность","Страх","Гнев","Раздражение","Грусть","Стыд","Вина","Обида","Напряжение"];
+let emoCustom=store.get("emos",[]),defEmo=store.get("defEmo","Тревожность"),scales=[{e:defEmo,v:5,open:false}];
+const emoList=()=>[...EMO,...emoCustom];
+function renderScales(){$("scales").innerHTML=scales.map((x,i)=>`<div class="scl" data-i="${i}"><div class="sch">
+  <button type="button" class="emo" data-act="open" aria-expanded="${x.open}">${esc(x.e)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+  <div style="display:flex;align-items:center;gap:10px"><div class="sclv">${x.v}<small> / 10</small></div>${i?'<button type="button" class="xs" data-act="del" aria-label="Убрать шкалу">×</button>':""}</div></div>
+  ${x.open?`<div class="emos">${emoList().map(e=>`<button type="button" class="tag" data-act="pick" data-e="${esc(e)}" aria-pressed="${e===x.e}">${esc(e)}</button>`).join("")}<button type="button" class="tag" data-act="own">+ своё</button></div>`:""}
+  <input type="range" min="0" max="10" step="1" value="${x.v}" aria-label="Сила: ${esc(x.e)}"><div class="scll"><span>0 · нет</span><span>5</span><span>10 · очень сильно</span></div></div>`).join("");
+  $("addScale").hidden=scales.length>=3}
+$("scales").oninput=e=>{const w=e.target.closest(".scl");if(!w||e.target.type!=="range")return;const x=scales[+w.dataset.i];x.v=+e.target.value;w.querySelector(".sclv").innerHTML=`${x.v}<small> / 10</small>`};
+$("scales").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;const i=+b.closest(".scl").dataset.i,x=scales[i],a=b.dataset.act;
+  if(a==="open")x.open=!x.open;if(a==="pick"){x.e=b.dataset.e;x.open=false}if(a==="del")scales.splice(i,1);
+  if(a==="own"){const v=(prompt("Какое чувство оценить?")||"").trim().slice(0,30);if(v){if(!emoList().includes(v)){emoCustom.push(v);store.set("emos",emoCustom)}x.e=v;x.open=false}}
+  renderScales()};
+$("addScale").onclick=()=>{const used=scales.map(x=>x.e),e=emoList().find(x=>!used.includes(x));scales.push({e,v:5,open:true});renderScales()};
+function renderDef(){$("defEmos").innerHTML=emoList().map(e=>`<button type="button" class="tag" data-e="${esc(e)}" aria-pressed="${e===defEmo}">${esc(e)}</button>`).join("")}
+$("defEmos").onclick=e=>{const b=e.target.closest("[data-e]");if(!b)return;defEmo=b.dataset.e;store.set("defEmo",defEmo);renderDef();if(scales.length===1){scales[0].e=defEmo;renderScales()}toast("По умолчанию: "+defEmo)};
+renderScales();renderDef();
+
+// тело
+const zones=new Set();
+$("bodySvg").onclick=e=>{const z=e.target.closest("[data-z]");if(!z)return;const n=z.dataset.z;zones.has(n)?zones.delete(n):zones.add(n);
+  document.querySelectorAll("#bodySvg [data-z]").forEach(x=>x.classList.toggle("on",zones.has(x.dataset.z)));
+  $("zl").innerHTML=zones.size?[...zones].map(x=>`<span>${esc(x)}</span>`).join(""):'<span class="zh">Нажми на зону — можно несколько</span>';$("zCount").textContent=zones.size?[...zones].join(", "):"необязательно"};
+
+$("thTa").oninput=()=>$("cnt").textContent=`${$("thTa").value.length} / 2000`;
+$("grat").onclick=()=>{const on=$("grat").getAttribute("aria-checked")!=="true";$("grat").setAttribute("aria-checked",on);$("gratTa").hidden=!on;if(on)$("gratTa").focus()};
+
+// фразы поддержки
+const PH=["Ты<br>справишься ♡","Ты<br>важен ♡","Шаг за шагом —<br>этого достаточно","Ты уже<br>делаешь много","Можно<br>отдохнуть ♡","Это чувство<br>пройдёт"];let ph=0;
+$("phrase").onclick=()=>{ph=(ph+1)%PH.length;$("phraseT").innerHTML=PH[ph]};
+
+// данные: пример + свои записи
+const day=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return d};
+const DEMO=Array.from({length:30},(_,i)=>{const n=29-i,v=[6,5,7,4,6,8,7,5,6,7,4,5,6,7,8,6,5,7,6,4,5,7,8,7,6,5,7,8,6,7][i];
+  return{d:day(n).getTime(),m:v,sc:i%4===0?{"Тревожность":Math.max(0,10-v),"Напряжение":Math.max(0,9-v)}:{"Тревожность":Math.max(0,10-v)},tags:v<5?["Тревога","Усталость","Стресс"].slice(0,1+(i%3)):v>7?["Радость","Спокойствие"].slice(0,1+(i%2)):["Усталость","Спокойствие","Мотивация"].slice(i%3,i%3+1),demo:1}});
+let mine=store.get("entries",[]);
+const all=()=>[...DEMO,...mine].sort((a,b)=>a.d-b.d);
+$("saveB").onclick=()=>{const d=new Date($("date").value+"T"+$("time").value);
+  mine.push({d:d.getTime(),sit:$("sitTa").value,body:$("bodyTa").value,zones:[...zones],th:$("thTa").value,sc:Object.fromEntries(scales.map(x=>[x.e,x.v])),help:$("helpTa").value,com:$("comTa").value});store.set("entries",mine);
+  zones.clear();scales=[{e:defEmo,v:5,open:false}];renderScales();["bodyTa","sitTa","thTa","helpTa","comTa"].forEach(i=>$(i).value="");$("cnt").textContent="0 / 2000";
+  document.querySelectorAll("#bodySvg .on").forEach(x=>x.classList.remove("on"));$("zl").innerHTML='<span class="zh">Нажми на зону — можно несколько</span>';$("zCount").textContent="необязательно";$("bodyFold").open=false;
+  drawMini();window.scrollTo(0,0);toast("Запись сохранена ♡")};
+$("saveMood").onclick=()=>{mine.push({d:Date.now(),m:MOODS[mood][1],tags:[...sel],grat:$("gratTa").value});store.set("entries",mine);
+  sel.clear();renderTags();$("gratTa").value="";toast("Настроение отмечено ♡")};
+
+function series(days,get=e=>e.m){const out=[];for(let n=days-1;n>=0;n--){const a=day(n),b=new Date(a);b.setDate(b.getDate()+1);a.setHours(0);b.setHours(0);
+  const v=all().filter(e=>e.d>=a&&e.d<b).map(get).filter(x=>x!=null);out.push({d:day(n),v:v.length?v.reduce((x,y)=>x+y,0)/v.length:null})}return out}
+function path(pts,W,H,pad0){const xs=pts.map((p,i)=>pad0+i*(W-2*pad0)/(pts.length-1)),ok=pts.map((p,i)=>p.v==null?null:[xs[i],H-pad0-(p.v/10)*(H-2*pad0)]).filter(Boolean);
+  if(!ok.length)return{line:"",area:"",dots:[]};let d=`M${ok[0][0]},${ok[0][1]}`;for(let i=1;i<ok.length;i++){const [x0,y0]=ok[i-1],[x1,y1]=ok[i],cx=(x0+x1)/2;d+=` C${cx},${y0} ${cx},${y1} ${x1},${y1}`}
+  return{line:d,area:d+` L${ok[ok.length-1][0]},${H} L${ok[0][0]},${H}Z`,dots:ok}}
+function drawMini(){const s=series(7,e=>e.sc?e.sc["Тревожность"]:null),p=path(s,260,120,14),vals=s.filter(x=>x.v!=null).map(x=>x.v);
+  $("miniChart").innerHTML=`<defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#E98CAF" stop-opacity=".5"/><stop offset="1" stop-color="#E98CAF" stop-opacity="0"/></linearGradient></defs><path d="${p.area}" fill="url(#ga)"/><path d="${p.line}" fill="none" stroke="#F4B3CB" stroke-width="2.5"/>${p.dots.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.5" fill="#E98CAF" stroke="#13070C" stroke-width="2"/>`).join("")}`;
+  $("avgV").textContent=vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):"–"}
+drawMini();
+
+let rangeD=7;
+$("rng").onclick=e=>{const b=e.target.closest("button");if(!b)return;rangeD=+b.dataset.d;$("rng").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));drawStats()};
+function drawStats(){const s=series(rangeD),svg=$("bigChart"),W=svg.clientWidth||600,H=svg.clientHeight||260,p=path(s,W,H,26);
+  const grid=[2,4,6,8,10].map(v=>{const y=H-26-(v/10)*(H-52);return`<line x1="26" x2="${W-10}" y1="${y}" y2="${y}" stroke="rgba(255,190,210,.1)"/><text x="4" y="${y+4}" fill="#BFA2AE" font-size="11">${v}</text>`}).join("");
+  const lab=s.map((x,i)=>i%(rangeD>7?5:1)===0?`<text x="${26+i*(W-52)/(s.length-1)}" y="${H-4}" fill="#BFA2AE" font-size="11" text-anchor="middle">${x.d.toLocaleDateString("ru-RU",rangeD>7?{day:"numeric",month:"short"}:{weekday:"short"})}</text>`:"").join("");
+  svg.innerHTML=`<defs><linearGradient id="gb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#E98CAF" stop-opacity=".45"/><stop offset="1" stop-color="#E98CAF" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${p.area}" fill="url(#gb)"/><path d="${p.line}" fill="none" stroke="#F4B3CB" stroke-width="3"/>${p.dots.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${rangeD>7?3:5}" fill="#E98CAF" stroke="#13070C" stroke-width="2"/>`).join("")}${lab}`;
+  const from=day(rangeD-1).getTime()-43200000,list=all().filter(e=>e.d>=from),cnt={};list.forEach(e=>(e.tags||[]).forEach(t=>cnt[t]=(cnt[t]||0)+1));
+  const rows=Object.entries(cnt).sort((a,b)=>b[1]-a[1]),max=rows.length?rows[0][1]:1;
+  $("tagBars").innerHTML=rows.slice(0,8).map(([t,n])=>`<div class="bar ${POS.includes(t)?"pos":""}"><div>${esc(t)}</div><i><b style="width:${n/max*100}%"></b></i><span>${n}</span></div>`).join("")||'<p class="sub">Пока нет отмеченных чувств</p>';
+  const sc={};list.forEach(e=>Object.entries(e.sc||{}).forEach(([k,v])=>(sc[k]=sc[k]||[]).push(v)));
+  $("sclBars").innerHTML=Object.entries(sc).map(([k,v])=>[k,v.reduce((a,b)=>a+b,0)/v.length,v.length]).sort((a,b)=>b[1]-a[1]).map(([k,a,n])=>`<div class="bar"><div>${esc(k)} <small style="color:var(--mut)">· ${n}</small></div><i><b style="width:${a*10}%"></b></i><span>${a.toFixed(1)}</span></div>`).join("")||'<p class="sub">Пока нет оценок</p>';
+  const vals=list.map(e=>e.m).filter(x=>x!=null),avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0,neg=rows.filter(r=>!POS.includes(r[0])).reduce((a,r)=>a+r[1],0),pos=rows.filter(r=>POS.includes(r[0])).reduce((a,r)=>a+r[1],0);
+  $("kpis").innerHTML=`<div class="kpi"><b>${avg.toFixed(1)}</b><span>среднее настроение</span></div><div class="kpi"><b>${list.filter(e=>e.sit!=null||e.sc).length}</b><span>записей в дневнике</span></div><div class="kpi"><b>${pos}:${neg}</b><span>светлое : тяжёлое</span></div>`;
+  const wd={};list.filter(e=>e.m!=null).forEach(e=>{const k=new Date(e.d).toLocaleDateString("ru-RU",{weekday:"long"});(wd[k]=wd[k]||[]).push(e.m)});
+  const wdAvg=Object.entries(wd).map(([k,v])=>[k,v.reduce((a,b)=>a+b,0)/v.length]).sort((a,b)=>a[1]-b[1]);
+  const top=rows.find(r=>!POS.includes(r[0])),topP=rows.find(r=>POS.includes(r[0]));
+  $("ins").innerHTML=[top&&`Чаще всего из тяжёлого — <b>${esc(top[0].toLowerCase())}</b> (${top[1]} раз).`,topP&&`Из светлого чаще — <b>${esc(topP[0].toLowerCase())}</b>.`,
+    wdAvg.length>2&&`Тяжелее всего обычно в <b>${wdAvg[0][0]}</b>, легче — в <b>${wdAvg[wdAvg.length-1][0]}</b>.`].filter(Boolean).map(x=>`<li>${x}</li>`).join("")}
+let rT=0;new ResizeObserver(()=>{clearTimeout(rT);rT=setTimeout(()=>{if(!document.querySelector('[data-s=stats]').hidden)drawStats()},100)}).observe(document.body);
+
+// колесо баланса
+const SPH=[["Эмоциональное состояние",9.5],["Здоровье",7.8],["Работа / учёба",6.1],["Отношения",8.0],["Саморазвитие",8.9],["Отдых",8.7],["Финансы",5.5],["Социальная жизнь",7.9]];
+let wv=store.get("wheel",SPH.map(x=>x[1]));
+$("sliders").innerHTML=SPH.map(([t],i)=>`<label><span>${t}</span><input type="range" min="1" max="10" step="0.5" value="${wv[i]}" data-i="${i}" aria-label="${t}"><b id="sv${i}">${wv[i]}</b></label>`).join("");
+$("sliders").oninput=e=>{const i=+e.target.dataset.i;wv[i]=+e.target.value;$("sv"+i).textContent=wv[i];drawWheel()};
+$("wSave").onclick=()=>{store.set("wheel",wv);toast("Оценка сохранена ♡")};
+const TIPS={"Эмоциональное состояние":"Пять минут тишины без телефона — уже забота о себе.","Здоровье":"Стакан воды и короткая прогулка — маленький, но реальный шаг.","Работа / учёба":"Выбери одну маленькую задачу и закрой только её.","Отношения":"Напиши тому, по кому скучаешь, — пары слов достаточно.","Саморазвитие":"Десять минут на то, что давно хотел попробовать.","Отдых":"Запланируй отдых так же серьёзно, как дела.","Финансы":"Позаботься о себе так, как заботишься о других. Посмотри одну трату за неделю — без оценок, просто заметь.","Социальная жизнь":"Одна короткая встреча или звонок на этой неделе."};
+function drawWheel(){const cx=340,cy=250,R=innerWidth<600?140:165,n=SPH.length,ang=i=>-Math.PI/2+i*2*Math.PI/n,pt=(i,r)=>[cx+r*Math.cos(ang(i)),cy+r*Math.sin(ang(i))];
+  let g="";for(let k=2;k<=10;k+=2)g+=`<polygon points="${SPH.map((_,i)=>pt(i,R*k/10).join(",")).join(" ")}" fill="none" stroke="rgba(255,190,210,${k===10?.35:.12})"/>`;
+  SPH.forEach((_,i)=>{const [x,y]=pt(i,R);g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(255,190,210,.12)"/>`});
+  const poly=SPH.map((_,i)=>pt(i,R*wv[i]/10).join(",")).join(" ");
+  g+=`<defs><radialGradient id="rg"><stop offset="0" stop-color="#E98CAF" stop-opacity=".15"/><stop offset="1" stop-color="#E98CAF" stop-opacity=".55"/></radialGradient></defs><polygon points="${poly}" fill="url(#rg)" stroke="#F4B3CB" stroke-width="2.5" stroke-linejoin="round"/>`;
+  SPH.forEach((_,i)=>{const [x,y]=pt(i,R*wv[i]/10);g+=`<circle cx="${x}" cy="${y}" r="5.5" fill="#E98CAF" stroke="#13070C" stroke-width="2"/>`});
+  SPH.forEach(([t],i)=>{const [x,y]=pt(i,R+34),a=Math.cos(ang(i)),anchor=Math.abs(a)<.3?"middle":a>0?"start":"end";const parts=t.length>14&&t.includes(" ")?[t.slice(0,t.indexOf(" ")),t.slice(t.indexOf(" ")+1)]:[t];
+    const lh=innerWidth<600?26:16;g+=`<text x="${x}" y="${y-(parts.length-1)*lh/2}" text-anchor="${anchor}">${parts.map((p,j)=>`<tspan x="${x}" dy="${j?lh:0}">${esc(p)}</tspan>`).join("")}<tspan x="${x}" dy="${lh}" fill="#E98CAF" font-weight="800">${wv[i]}</tspan></text>`});
+  $("radar").innerHTML=g;
+  const avg=wv.reduce((a,b)=>a+b,0)/n,f=avg/10,a0=Math.PI,a1=Math.PI+Math.PI*f,r=90,c=[120,125],P=a=>[c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)];
+  $("gauge").innerHTML=`<defs><linearGradient id="gg"><stop offset="0" stop-color="#7E2E4C"/><stop offset="1" stop-color="#F4B3CB"/></linearGradient></defs><path d="M${P(a0)} A${r},${r} 0 0 1 ${P(2*Math.PI)}" fill="none" stroke="rgba(255,190,210,.12)" stroke-width="16" stroke-linecap="round"/><path d="M${P(a0)} A${r},${r} 0 0 1 ${P(a1)}" fill="none" stroke="url(#gg)" stroke-width="16" stroke-linecap="round"/><text x="120" y="112" text-anchor="middle" class="big">${avg.toFixed(1)}<tspan class="sm"> / 10</tspan></text>`;
+  $("gaugeT").textContent=avg>=8?"Отличный баланс ♡":avg>=6.5?"Неплохой баланс ♡":avg>=5?"Есть над чем поработать":"Сейчас непросто — будь к себе бережнее";
+  const idx=wv.map((v,i)=>[SPH[i][0],v]).sort((a,b)=>b[1]-a[1]);
+  const bar=(cls)=>([t,v])=>`<div class="bar ${cls}"><div>${esc(t)}</div><i><b style="width:${v*10}%"></b></i><span>${v}</span></div>`;
+  $("best").innerHTML=idx.slice(0,3).map(bar("pos")).join("");$("worst").innerHTML=idx.slice(-2).reverse().map(bar("")).join("");
+  $("tipT").textContent=TIPS[idx[idx.length-1][0]]}
+
+// дыхание
+let bOn=0,bT=0;$("bBtn").onclick=()=>{bOn=!bOn;$("bBtn").textContent=bOn?"Стоп":"Начать";clearInterval(bT);
+  if(!bOn){$("orb").classList.remove("in");$("btext").textContent="Нажми «Начать»";return}
+  const step=()=>{const inn=!$("orb").classList.contains("in");$("orb").classList.toggle("in",inn);$("btext").textContent=inn?"Вдох…":"Выдох…"};step();bT=setInterval(step,4000)};
+
+go((location.hash.slice(1)&&document.querySelector(`.screen[data-s="${location.hash.slice(1)}"]`))?location.hash.slice(1):"rec");
+}
+</script>
+</body>
+</html>
