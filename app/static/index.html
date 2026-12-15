@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Дневник тревоги</title>
+<title>Психологический дневник</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/lists.js"></script>
 <script>(function(){var P=document.documentElement.lang==="uk"?"uk":"ru",L=null;try{L=localStorage.getItem("lang")}catch(e){}
 if(L&&L!==P){location.replace((L==="uk"?"/uk":"/")+location.search+location.hash)}})()</script>
 <script>try{const t=window.Telegram&&Telegram.WebApp;if(t&&t.colorScheme)document.documentElement.dataset.theme=t.colorScheme}catch(e){}</script>
@@ -219,33 +220,39 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 .bc{width:110px;height:110px;border-radius:50%;background:var(--gs);border:3px solid var(--g);display:grid;place-items:center;font-weight:800;color:var(--g);text-align:center;transition:transform 4s ease-in-out;font-size:15px}
 .gstep{font-size:22px;font-weight:800;margin:6px 0}
 </style>
-<header><div class="in"><button class="back" id="backB" type="button" aria-label="Назад" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><div><div id="hDate"></div><h1 id="hTitle">Дневник тревоги</h1><div id="st">Загрузка…</div></div></div></header>
+<div class="amb" aria-hidden="true"><svg class="spr" viewBox="0 0 300 420"><g fill="#E7A2BC"><path d="M150 420C140 330 120 260 70 190M150 420c10-90 40-170 90-230M150 420c-5-110 5-210 20-300M100 300c-30-20-50-40-70-80M200 260c25-25 45-40 80-60" stroke="#8C4A63" stroke-width="2" fill="none"/><g opacity=".9"><circle cx="70" cy="190" r="6"/><circle cx="60" cy="176" r="4"/><circle cx="82" cy="178" r="5"/><circle cx="74" cy="164" r="4"/><circle cx="240" cy="190" r="6"/><circle cx="252" cy="176" r="5"/><circle cx="230" cy="174" r="4"/><circle cx="246" cy="160" r="4"/><circle cx="170" cy="120" r="6"/><circle cx="160" cy="106" r="5"/><circle cx="182" cy="104" r="4"/><circle cx="172" cy="90" r="5"/><circle cx="30" cy="220" r="5"/><circle cx="22" cy="206" r="4"/><circle cx="280" cy="200" r="5"/><circle cx="290" cy="186" r="4"/></g></g></svg></div>
+<aside id="side" aria-label="Меню" hidden><div class="sd-in"><div class="sd-h"><span class="logo" aria-hidden="true">♡</span><b>Психологический дневник</b><button type="button" class="back" id="sideX" aria-label="Закрыть">✕</button></div><nav><button type="button" data-go="home"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></i><span><b>Главная</b><small>личный обзор дня</small></span><em>›</em></button><button type="button" data-go="hist"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2zM13 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5z"/></svg></i><span><b>Мой дневник</b><small>записи и эмоции</small></span><em>›</em></button><button type="button" data-go="wheel"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg></i><span><b>Колесо баланса</b><small>оценка сфер жизни</small></span><em>›</em></button><button type="button" data-go="state"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg></i><span><b>Моё состояние</b><small>настроение и статистика</small></span><em>›</em></button><button type="button" data-go="self"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></i><span><b>Самопознание</b><small>триггеры и потребности</small></span><em>›</em></button><button type="button" data-go="help"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20c-4-3-6-6-6-9a6 6 0 0 1 12 0c0 3-2 6-6 9z"/><path d="M12 20V10"/></svg></i><span><b>Самопомощь</b><small>дыхание, медитации, SOS</small></span><em>›</em></button><button type="button" data-go="wins"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8"/></svg></i><span><b>Мои победы</b><small>достижения и прогресс</small></span><em>›</em></button><button type="button" data-go="sup"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/></svg></i><span><b>Поддержка</b><small>материалы и помощь</small></span><em>›</em></button></nav><div class="sd-f"><button type="button" data-go="psy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Психологу</button><button type="button" data-go="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Настройки</button></div></div></aside>
+<header><div class="in"><button class="back" id="menuB" type="button" aria-label="Меню" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><button class="back" id="backB" type="button" aria-label="Назад" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><div><div id="hDate"></div><h1 id="hTitle">Психологический дневник</h1><div id="st">Загрузка…</div></div></div></header>
 
 <!-- ГЛАВНАЯ -->
 <div class="wrap scr" data-s="home">
+  <div class="hello"><svg class="candle" viewBox="0 0 60 110" aria-hidden="true"><defs><radialGradient id="cg"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".55"/><stop offset="1" stop-color="#FFD9A0" stop-opacity="0"/></radialGradient></defs><circle cx="30" cy="26" r="26" fill="url(#cg)"/><path d="M30 10c5 7 6 12 0 18-6-6-5-11 0-18z" fill="#FFCF8A"/><path d="M30 17c2 3 2 6 0 9-2-3-2-6 0-9z" fill="#FFF3DA"/><path d="M30 28v6" stroke="#5a3a2a" stroke-width="1.5"/><rect x="17" y="34" width="26" height="62" rx="5" fill="#F3D6DF"/><path d="M17 44c5 3 9-2 13 2s8 0 13-2" stroke="#E7BACB" stroke-width="2" fill="none"/><ellipse cx="30" cy="98" rx="22" ry="5" fill="#7E2E4C" opacity=".5"/></svg><div class="hi">Привет! <span class="hrt">♡</span></div><p class="hisub">Ты уже сделал(а) что-то важное сегодня ♡</p></div>
+  <section class="glass moodc"><b>Как твой настрой сегодня?</b><div class="moods" id="moods"></div><small id="moodTxt"></small></section>
+  <button class="quick" type="button" id="momB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Отметить момент</b><small>время и уровень в одно касание</small></span></button>
   <section id="openBox" hidden><h3>В процессе</h3><div id="openList"></div></section>
-  <button class="big" type="button" data-go="rec"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span><b>Новая запись</b><small>Ситуация, тело, мысли, что помогло</small></span></button>
   <div class="tiles">
-    <button class="tile acc" type="button" id="momB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Отметить момент</b><small>время и уровень в одно касание</small></span></button>
-    <button class="tile" type="button" data-go="hist"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span><b>История</b><small id="histSub">мои записи</small></span></button>
-    <button class="tile" type="button" data-go="help"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span><b>Дыхание</b><small>и заземление 5-4-3-2-1</small></span></button>
-    <button class="tile" type="button" data-go="psy"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 16h5"/></svg><span><b>Психологу</b><small>отчёт и ссылка</small></span></button>
-    <button class="tile wide" type="button" data-go="set"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span><b>Настройки</b><small>PIN, напоминания, хранение</small></span></button>
+    <button class="tile" type="button" data-go="rec"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg><span><b>Новая запись</b><small>Запиши мысли и чувства</small></span><i class="arr">→</i></button>
+    <button class="tile" type="button" data-go="wheel"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg><span><b>Колесо баланса</b><small id="tWheel">Оцени, насколько ты в ресурсе</small></span><i class="arr">→</i></button>
+    <button class="tile" type="button" data-go="hist"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2zM13 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5z"/></svg><span><b>Дневник</b><small id="histSub">мои записи</small></span><i class="arr">→</i></button>
+    <button class="tile" type="button" data-go="help"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20c-4-3-6-6-6-9a6 6 0 0 1 12 0c0 3-2 6-6 9z"/><path d="M12 20V10"/></svg><span><b>Самопомощь</b><small>Дыхание и 5-4-3-2-1</small></span><i class="arr">→</i></button>
+    <button class="tile" type="button" data-go="wins"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8"/></svg><span><b>Мои победы</b><small id="tWins">Фиксируй даже маленькие</small></span><i class="arr">→</i></button>
+    <button class="tile" type="button" data-go="sup"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/></svg><span><b>Поддержка</b><small>Письмо себе и контакты</small></span><i class="arr">→</i></button>
   </div>
+  <section class="glass prog" data-go="state" role="button" tabindex="0"><div class="progh"><b>Твой прогресс за неделю</b><i class="arr">→</i></div><div class="progb"><div class="ring" id="pRing"></div><div class="phrase" id="phrase"></div></div></section>
   <section class="dwc" id="dayC" style="margin:12px 0 0"></section>
-  <div class="stat"><div class="strip" id="strip" aria-label="Уровень тревоги в последних записях"></div><div class="sum" id="sum"></div></div>
+  <div class="stat"><b class="stt">Уровень тревоги в последних записях</b><div class="strip" id="strip" aria-label="Уровень тревоги в последних записях"></div><div class="sum" id="sum"></div></div>
 </div>
 
 <!-- ЗАПИСЬ -->
 <div class="wrap scr" data-s="rec" hidden>
 <form class="card" id="form" autocomplete="off">
-  <div class="f"><div class="lab">Уровень тревоги (0–10) <small id="lvTxt"></small></div><div class="scale" id="scale"></div>
-    <div class="time" style="margin:12px 0 0"><span>Время:</span><b id="tLabel"></b><button type="button" class="link" id="tBtn">изменить</button>
+  <div class="f"><div class="lab">Дата и время <small>ставятся сами</small></div>
+    <div class="time" style="margin:0"><b id="tLabel"></b><button type="button" class="link" id="tBtn">изменить</button>
     <div id="dtBox"><input type="datetime-local" id="dt" aria-label="Дата и время"><button type="button" class="ghost" id="tNow">Сейчас</button></div></div></div>
   <details class="sec" data-k="sit"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></span><span class="st"><b>Ситуация / Триггер</b><span class="pv"></span></span><span class="chev">›</span></summary>
-    <div class="body"><div class="lab"><small>Выбери или напиши</small><button type="button" class="link qe" data-k="sit" hidden>изменить</button></div><div class="qa" data-k="sit"></div><div class="tw"><textarea id="sit" rows="2" aria-label="Ситуация / Триггер"></textarea><button type="button" class="mic" data-for="sit" aria-label="Надиктовать"></button></div></div></details>
+    <div class="body"><button type="button" class="pickb" data-pick="trig">+ Что меня задевает? <small>триггер</small></button><div class="picked" id="trigSel"></div><div class="lab"><small>Что произошло — выбери или напиши</small><button type="button" class="link qe" data-k="sit" hidden>изменить</button></div><div class="qa" data-k="sit"></div><div class="tw"><textarea id="sit" rows="2" aria-label="Ситуация / Триггер"></textarea><button type="button" class="mic" data-for="sit" aria-label="Надиктовать"></button></div></div></details>
   <details class="sec" data-k="body"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11h8M12 15l-3 6M12 15l3 6"/></svg></span><span class="st"><b>Что чувствую в теле</b><span class="pv"></span></span><span class="chev">›</span></summary>
-    <div class="body"><div class="bmap" id="bmap"><figure><svg viewBox="0 0 120 252" role="group" aria-label="Спереди"><ellipse data-z="head" cx="60" cy="22" rx="14" ry="17"/>
+    <div class="body"><div class="lab"><small>Как именно — выбери или напиши</small><button type="button" class="link qe" data-k="body" hidden>изменить</button></div><div class="qa" data-k="body"></div><div class="tw"><textarea id="bodyT" rows="2" aria-label="Что я чувствую в теле"></textarea><button type="button" class="mic" data-for="bodyT" aria-label="Надиктовать"></button></div><details class="fold" id="bFold"><summary>Показать на фигуре <small id="bmCnt">необязательно</small><span class="chev">›</span></summary><div class="bmap" id="bmap"><figure><svg viewBox="0 0 120 252" role="group" aria-label="Спереди"><ellipse data-z="head" cx="60" cy="22" rx="14" ry="17"/>
 <rect data-z="throat" x="52" y="39" width="16" height="13" rx="5"/>
 <rect data-z="shoulders" x="26" y="52" width="20" height="16" rx="8"/><rect data-z="shoulders" x="74" y="52" width="20" height="16" rx="8"/>
 <rect data-z="chest" x="40" y="54" width="40" height="38" rx="9"/>
@@ -261,11 +268,18 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 <rect class="nz" x="41" y="130" width="38" height="18" rx="7"/>
 <rect data-z="arms" x="22" y="70" width="14" height="62" rx="7"/><rect data-z="arms" x="84" y="70" width="14" height="62" rx="7"/>
 <ellipse data-z="hands" cx="29" cy="143" rx="8" ry="10"/><ellipse data-z="hands" cx="91" cy="143" rx="8" ry="10"/>
-<rect data-z="legs" x="42" y="150" width="16" height="96" rx="8"/><rect data-z="legs" x="62" y="150" width="16" height="96" rx="8"/></svg><figcaption>Сзади</figcaption></figure></div><p class="note" id="bmTxt" style="margin:4px 0 10px;text-align:center">Нажми, где чувствуешь</p><div class="lab"><small>Как именно — выбери или напиши</small><button type="button" class="link qe" data-k="body" hidden>изменить</button></div><div class="qa" data-k="body"></div><div class="tw"><textarea id="bodyT" rows="2" aria-label="Что я чувствую в теле"></textarea><button type="button" class="mic" data-for="bodyT" aria-label="Надиктовать"></button></div></div></details>
+<rect data-z="legs" x="42" y="150" width="16" height="96" rx="8"/><rect data-z="legs" x="62" y="150" width="16" height="96" rx="8"/></svg><figcaption>Сзади</figcaption></figure></div><p class="note" id="bmTxt" style="margin:4px 0 10px;text-align:center">Нажми, где чувствуешь</p></details></div></details>
   <details class="sec" data-k="th"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16v10H9l-5 4z"/></svg></span><span class="st"><b>Какие мысли были</b><span class="pv"></span></span><span class="chev">›</span></summary>
     <div class="body"><div class="lab"><small>Выбери или напиши</small><button type="button" class="link qe" data-k="th" hidden>изменить</button></div><div class="qa" data-k="th"></div><div class="tw"><textarea id="th" rows="2" aria-label="Какие мысли были?"></textarea><button type="button" class="mic" data-for="th" aria-label="Надиктовать"></button></div></div></details>
+  <div class="f lvc"><div class="lab"><span id="lvH">Уровень тревоги (0–10)</span><small id="lvTxt"></small></div>
+    <button type="button" class="emo" data-emo="0" aria-expanded="false"><span id="emo0">Тревога</span> ▾</button><div class="emopick" id="emoPick0" hidden></div>
+    <div class="scale" id="scale"></div><div class="sc-l"><span>0 · нет</span><span>10 · очень сильно</span></div>
+    <div id="xScales"></div><button type="button" class="link" id="addScale">+ Оценить ещё одно чувство</button></div>
   <details class="sec" data-k="help"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20s-8-4.5-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 10-8 10z"/></svg></span><span class="st"><b>Что помогло / что сделал</b><span class="pv"></span></span><span class="chev">›</span></summary>
     <div class="body"><div class="lab"><small>Выбери или напиши</small><button type="button" class="link qe" data-k="help" hidden>изменить</button></div><div class="qa" data-k="help"></div><div class="tw"><textarea id="helpT" rows="2" aria-label="Что помогло / Что я сделал?"></textarea><button type="button" class="mic" data-for="helpT" aria-label="Надиктовать"></button></div></div></details>
+  <details class="sec" data-x="need"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M5.6 5.6l2 2M3 12h3M18.4 5.6l-2 2M21 12h-3"/><circle cx="12" cy="14" r="5"/></svg></span><span class="st"><b>Чего мне хочется? <small>потребность</small></b><span class="pv" id="needPv"></span></span><span class="chev">›</span></summary>
+    <div class="body"><button type="button" class="pickb" data-pick="need">+ Добавить потребность</button><div class="picked" id="needSel"></div>
+    <div class="lab" style="margin-top:12px"><small>Удалось удовлетворить? Можно отметить и позже, в «Дописать»</small></div><div class="seg" id="needOk"><button type="button" data-v="yes" aria-pressed="false">Да</button><button type="button" data-v="part" aria-pressed="false">Частично</button><button type="button" data-v="no" aria-pressed="false">Нет</button></div></div></details>
   <details class="sec" data-k="note"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 19h14M7 15l9-9 3 3-9 9H7z"/></svg></span><span class="st"><b>Комментарий и голосовая</b><span class="pv"></span></span><span class="chev">›</span></summary>
     <div class="body"><div class="lab"><small>Свободный текст</small><button type="button" class="link qe" data-k="note" hidden>изменить</button></div><div class="qa" data-k="note"></div><div class="tw"><textarea id="note" rows="3" aria-label="Комментарий"></textarea><button type="button" class="mic" data-for="note" aria-label="Надиктовать"></button></div><button type="button" class="ghost dict" data-dict="note">🎤 Надиктовать голосом</button><div id="vBlock" style="margin-top:8px"><p class="note" style="margin:0">Голосовую просто отправь боту в чат — она прикрепится к записи «в процессе».</p><div class="vlist" id="vList"></div></div></div></details>
   <div class="row"><button class="save" type="submit" id="saveB" data-m="close">Сохранить и закрыть</button><button class="save alt" type="submit" id="openB" data-m="open">Ещё в процессе</button></div>
@@ -275,12 +289,60 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 
 <!-- ИСТОРИЯ -->
 <div class="wrap scr" data-s="hist" hidden>
+  <div class="seg hf" id="histF"><button type="button" data-f="all" aria-pressed="true">Все записи</button><button type="button" data-f="light" aria-pressed="false">Светлые эмоции</button><button type="button" data-f="dark" aria-pressed="false">Тёмные эмоции</button><button type="button" data-f="note" aria-pressed="false">Заметки</button></div>
+  <section class="glass ldk" id="ldk"></section>
+  <button type="button" class="save pdfb" id="pdfB">Сделать PDF для психолога</button>
+  <details class="fold calf2"><summary>Календарь<span class="chev">›</span></summary>
   <div class="cal card" id="cal"><div class="calh"><button type="button" class="ghost" id="calPrev" aria-label="Прошлый месяц">‹</button><b id="calT"></b><button type="button" class="ghost" id="calNext" aria-label="Следующий месяц">›</button></div>
     <div class="calg" id="calW"></div><div class="calg" id="calG"></div>
     <div class="calf"><span id="calSum"></span><span class="lgd"><i>0</i><b></b><i>10</i></span></div></div>
+  </details>
   <div class="dayh" id="dayH" hidden><b id="dayT"></b><button type="button" class="link" id="dayAll">все записи</button></div>
   <section class="dwc" id="dayBG" hidden></section>
   <div id="list"></div>
+  <button type="button" class="fab" data-go="rec" aria-label="Новая запись"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></button>
+</div>
+
+<!-- МОЁ СОСТОЯНИЕ -->
+<div class="wrap scr" data-s="state" hidden>
+  <div class="seg" id="stR"><button type="button" data-d="7" aria-pressed="true">Неделя</button><button type="button" data-d="30" aria-pressed="false">Месяц</button><button type="button" data-d="365" aria-pressed="false">Год</button></div>
+  <section class="glass" id="stMood"></section>
+  <section class="glass"><b class="ch">Средние значения</b><div class="kpis" id="stAvg"></div></section>
+  <section class="glass"><div class="progh"><b class="ch">Общий график</b></div><div class="chips" id="stTags"></div><svg class="chart" id="stChart" viewBox="0 0 340 170" preserveAspectRatio="none"></svg><div class="note" id="stChartN"></div></section>
+  <section class="glass"><b class="ch">Популярные теги</b><div id="stTop"></div></section>
+  <section class="glass"><b class="ch">Самые частые эмоции</b><div id="stEmo"></div></section>
+</div>
+
+<!-- САМОПОЗНАНИЕ -->
+<div class="wrap scr" data-s="self" hidden>
+  <div class="seg" id="slT"><button type="button" data-t="trig" aria-pressed="true">Триггеры</button><button type="button" data-t="need" aria-pressed="false">Потребности</button></div>
+  <div id="slBody"></div>
+</div>
+
+<!-- КОЛЕСО БАЛАНСА -->
+<div class="wrap scr" data-s="wheel" hidden>
+  <section class="glass"><p class="note" style="margin:0 0 6px">Оцени каждую сферу от 1 до 10 — как ты сейчас её ощущаешь.</p><svg class="radar" id="radar" viewBox="0 0 680 500"></svg></section>
+  <section class="glass gaugec"><svg id="gauge" viewBox="0 0 240 140"></svg><b id="gaugeT"></b><small id="wLast"></small></section>
+  <section class="glass"><div id="sliders" class="sliders"></div><button type="button" class="save" id="wSave">Сохранить оценку</button></section>
+  <section class="glass"><b class="ch">Сильные сферы</b><div id="wBest"></div><b class="ch" style="margin-top:12px">Требует внимания</b><div id="wWorst"></div><p class="tip" id="wTip"></p></section>
+  <section class="glass"><b class="ch">История оценок</b><div id="wHist"></div></section>
+</div>
+
+<!-- МОИ ПОБЕДЫ -->
+<div class="wrap scr" data-s="wins" hidden>
+  <section class="glass winc"><div class="bigN" id="wsN">0</div><div><b id="wsT">дней, когда настроение было супер</b><small>за всё время, по отметкам на главной</small></div></section>
+  <section class="glass"><b class="ch">Мои победы</b><p class="note" style="margin:2px 0 8px">Даже маленькие: встал(а) вовремя, сказал(а) «нет», дошёл(дошла) до врача.</p>
+    <div class="tw"><textarea id="winIn" rows="2" maxlength="300" aria-label="Новая победа" placeholder="Сегодня я…"></textarea></div><button type="button" class="save" id="winAdd">Добавить победу</button>
+    <div id="winList"></div></section>
+</div>
+
+<!-- ПОДДЕРЖКА -->
+<div class="wrap scr" data-s="sup" hidden>
+  <section class="glass"><b class="ch">Письмо поддержки себе</b><p class="note" style="margin:2px 0 8px">Напиши себе слова, которые хочется услышать в трудный момент.</p><div class="tw"><textarea id="supL" rows="5" maxlength="4000" aria-label="Письмо поддержки себе" placeholder="Дорогой(ая) я…"></textarea></div></section>
+  <section class="glass"><b class="ch">Что меня вдохновляет</b><div id="supI"></div><div class="addr"><input id="supIIn" maxlength="200" aria-label="Что вдохновляет" placeholder="Музыка, человек, место…"><button type="button" class="ghost prim" id="supIAdd">Добавить</button></div></section>
+  <section class="glass"><b class="ch">Контакты для поддержки</b><div id="supC"></div><div class="addr"><input id="supCN" maxlength="80" aria-label="Имя" placeholder="Имя"><input id="supCP" maxlength="80" aria-label="Телефон или ник" placeholder="Телефон или ник"><button type="button" class="ghost prim" id="supCAdd">Добавить</button></div></section>
+  <section class="glass"><b class="ch">Если совсем плохо</b><p class="note" style="margin:4px 0 0">Если есть мысли причинить себе вред — позвони в экстренную службу своей страны (112) или на линию психологической помощи. Ты не один(одна).</p></section>
+  <button type="button" class="save" id="supSave">Сохранить</button>
 </div>
 
 <!-- ПОМОЩЬ -->
@@ -324,6 +386,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 <!-- НАСТРОЙКИ -->
 <div class="wrap scr" data-s="set" hidden>
   <!--NT--><div class="rep langc"><b>Язык · Мова</b><div class="seg" id="langSeg" style="margin-top:10px"><button type="button" data-lang="ru" aria-pressed="false">Русский</button><button type="button" data-lang="uk" aria-pressed="false">Українська</button></div></div><!--/NT-->
+  <div class="rep"><b>Чувство по умолчанию в новой записи</b><br><span class="note">Шкалу можно сменить в самой записи</span><div class="chips" id="defEmo" style="margin-top:8px"></div></div>
   <div class="rep"><div class="row" style="justify-content:space-between"><span><b>Напоминания</b><br><span class="note">вечером, если за день не было записей, и если запись долго «в процессе»</span></span><button class="ghost" id="remB" type="button" aria-pressed="true">Вкл</button></div>
   <div class="row" style="justify-content:space-between;margin-top:14px"><span><b>PIN-код</b><br><span class="note" id="pinTxt">не установлен</span></span><span class="row" style="gap:8px" id="pinBtns"></span></div>
   <div id="trustRow" hidden style="margin-top:14px"><b>Доверенный человек</b><br><span class="note" id="trustTxt"></span><div class="row" style="gap:8px;margin-top:8px" id="trustBtns"></div></div>
@@ -335,6 +398,11 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 </div>
 
 <div id="msg" role="status"></div>
+<div id="pick" role="dialog" aria-modal="true" aria-labelledby="pickH"><div class="fin-in">
+  <h2 id="pickH"></h2><div id="pickB"></div>
+  <div class="pickf"><small id="pickS"></small><button type="button" class="save" id="pickOk">Готово</button></div>
+</div></div>
+<div id="needM" role="dialog" aria-modal="true" aria-labelledby="needMH"><div class="fin-in"><h2 id="needMH"></h2><div id="needMB"></div><button type="button" class="ghost" id="needMX" style="width:100%;margin-top:12px">Закрыть</button></div></div>
 <div id="momM" role="dialog" aria-modal="true" aria-labelledby="momH"><div class="fin-in">
   <h2 id="momH">Отметить момент</h2>
   <textarea id="mTxt" rows="2" maxlength="500" placeholder="Что происходит? Пару слов — необязательно" style="width:100%;margin:0 0 10px"></textarea>
@@ -345,10 +413,11 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 <style>#momM{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10;align-items:flex-end;justify-content:center}#momM.on{display:flex}</style>
 
 <nav class="tabs" aria-label="Разделы"><div class="in">
-  <button type="button" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Главная</button>
-  <button type="button" data-go="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Запись</button>
-  <button type="button" data-go="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>История</button>
-  <button type="button" data-go="help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Помощь</button>
+  <button type="button" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Главная</button>
+  <button type="button" data-go="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2zM13 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5z"/></svg>Мои записи</button>
+  <button type="button" data-go="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>Моё состояние</button>
+  <button type="button" data-go="self"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Самопознание</button>
+  <button type="button" data-go="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Настройки</button>
 </div></nav>
 <div id="fin" role="dialog" aria-modal="true" aria-labelledby="finH"><div class="fin-in">
   <h2 id="finH">Подвести итог</h2><p class="note" id="finSub" style="margin:0 0 12px"></p>
@@ -541,6 +610,18 @@ const lvStr=e=>e.levelEnd!=null?`${e.level??"–"} → ${e.levelEnd}`:`${e.level
 const durStr=e=>e.open?"в процессе":e.endTs?"длилось "+fmtDur(e.endTs-e.ts):"";
 const BG={1:{s:"Нормально",t:"Нормально",c:"hsl(140 55% 40%)"},2:{s:"Есть тревога",t:"Есть фоновая тревога",c:"hsl(38 85% 46%)"},3:{s:"Тяжело весь день",t:"Тяжело, тревога весь день",c:"hsl(8 70% 46%)"}};
 const isDay=e=>e&&e.kind==="day";
+const isMain=e=>e&&(!e.kind||e.kind==="day");
+const LG=document.documentElement.lang==="uk"?"uk":"ru",LS=window.LISTS||{emo:[],trig:[],need:[],ok:{}};
+const EMO=Object.fromEntries(LS.emo.map(x=>[x.id,x]));
+const emoName=id=>(EMO[id]||EMO.anx||{})[LG]||id;
+const listName=(L,id)=>{if(typeof id!=="string")return"";if(id.startsWith("x:"))return id.slice(2);const c=L.find(g=>g.id===id[0]),it=c&&c.items[+id.slice(1)];return it?it[LG==="uk"?1:0]:""};
+const trigName=id=>listName(LS.trig,id),needName=id=>listName(LS.need,id);
+const okName=v=>LS.ok[v]?LS.ok[v][LG==="uk"?1:0]:"";
+const trigOf=e=>(e.trig||[]).map(trigName).filter(Boolean).join(", "),needOf=e=>(e.needs||[]).map(needName).filter(Boolean).join(", ")+(e.needOk&&(e.needs||[]).length?" ("+okName(e.needOk)+")":"");
+const scalesOf=e=>{const a=[];if(e.level!=null)a.push({e:e.emo||"anx",v:e.level});(e.scales||[]).forEach(x=>{if(x&&x.e&&x.v!=null)a.push({e:x.e,v:+x.v})});return a};
+const sclStr=e=>scalesOf(e).map(x=>emoName(x.e)+" "+x.v).join(", ");
+const toneOf=e=>{const a=scalesOf(e);if(!a.length)return"note";let d=-1,l=-1;a.forEach(x=>{if(EMO[x.e]&&!EMO[x.e].dark)l=Math.max(l,x.v);else d=Math.max(d,x.v)});return l>=0&&l>=d?"light":"dark"};
+let xtra=[];
 const bgStat=list=>{const c={1:0,2:0,3:0};list.filter(isDay).forEach(e=>{if(c[e.bg]!=null)c[e.bg]++});const n=c[1]+c[2]+c[3];return n?{c,n,txt:`нормально ${c[1]} · есть тревога ${c[2]} · тяжело ${c[3]}`}:null};
 const dayDate=e=>{const [y,m,d]=String(e.day||"").split("-");return d?`${d}.${m}.${y}`:fmtShort(e.ts)};
 const hm=t=>new Date(t).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
@@ -556,7 +637,7 @@ const TG=window.Telegram&&Telegram.WebApp,INIT=(TG&&TG.initData)||"";let online=
 let pinTok="";try{pinTok=sessionStorage.getItem("pinTok")||""}catch(e){}
 async function api(method,path,body,form){const r=await fetch(path,{method,headers:{"X-Telegram-Init-Data":INIT,"X-Pin-Token":pinTok,...(form||body===undefined?{}:{"Content-Type":"application/json"})},body:form?body:body===undefined?undefined:JSON.stringify(body)});if(r.status===423){showLock("unlock");throw new Error("locked")}if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;try{e.body=await r.json()}catch(_){}throw e}return r.json()}
 let bmap=new Set(),calM=null,calDay=null;
-let level=null,editId=null,editTs=null,customTs=null,entries=[],coll=null,days=7,delId=null,voices=[],assets=null;
+let histF="all",level=null,editId=null,editTs=null,customTs=null,entries=[],coll=null,days=7,delId=null,voices=[],assets=null;
 
 let quick={sit:[],body:[],th:[],help:[...HELP],note:[]},sel={sit:[],body:[],th:[],help:[],note:[]},editK=null,addK=null,qDocSeen=false;
 function renderQA(k){const el=document.querySelector(`.qa[data-k=${k}]`),q=quick[k]||[];
@@ -586,7 +667,49 @@ renderAllQA();
 
 
 $("scale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" aria-pressed="false">${i}</button>`).join("");
-function setLevel(l){level=l;$("scale").querySelectorAll(".lv").forEach(b=>{const on=+b.dataset.l===l;b.setAttribute("aria-pressed",on);b.style.background=on?col(l):""});$("lvTxt").textContent=l==null?"":l+" из 10"}
+let trig=[],needs=[],needOk=null,xsc=[],emo0="anx";
+const prefs=()=>xtra.find(x=>x.kind==="prefs")||{};
+const defEmo=()=>{const p=prefs().emo;if(p&&EMO[p])return p;try{const v=localStorage.getItem("ad_emo");if(v&&EMO[v])return v}catch(e){}return"anx"};
+const lvBtns=(cls,v)=>Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" aria-pressed="${i===v}" style="${i===v?"background:"+col(i):""}">${i}</button>`).join("");
+const emoChips=(cur,idx)=>LS.emo.map(x=>`<button type="button" class="chip${x.dark?"":" pos"}" data-emo-set="${idx}" data-e="${x.id}" aria-pressed="${x.id===cur}">${esc(x[LG])}</button>`).join("");
+function renderV2(){
+  $("emo0").textContent=emoName(emo0);$("lvH").textContent=emoName(emo0)+" (0–10)";
+  if(!$("emoPick0").hidden)$("emoPick0").innerHTML=`<div class="chips">${emoChips(emo0,0)}</div>`;
+  $("xScales").innerHTML=xsc.map((x,i)=>`<div class="xs" data-i="${i}"><div class="lab"><button type="button" class="emo" data-emo="${i+1}" aria-expanded="${!!x.open}">${esc(emoName(x.e))} ▾</button><small>${x.v==null?"":x.v+" из 10"}</small><button type="button" class="link" data-xdel="${i}">убрать</button></div>${x.open?`<div class="chips">${emoChips(x.e,i+1)}</div>`:""}<div class="scale">${lvBtns("lv",x.v)}</div></div>`).join("");
+  $("addScale").hidden=xsc.length>=2;
+  const pick=(arr,fn,k)=>arr.map((id,i)=>`<button type="button" class="chip on" data-unpick="${k}" data-i="${i}" aria-label="Убрать">${esc(fn(id))} ✕</button>`).join("");
+  $("trigSel").innerHTML=trig.length?`<div class="chips">${pick(trig,trigName,"trig")}</div>`:"";
+  $("needSel").innerHTML=needs.length?`<div class="chips">${pick(needs,needName,"need")}</div>`:"";
+  $("needOk").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===needOk));
+  const nt=[needs.map(needName).join(", "),needOk&&needs.length?okName(needOk):""].filter(Boolean).join(" · ");
+  $("needPv").textContent=nt||"Нажми, чтобы добавить";$("needPv").closest(".sec").classList.toggle("done",!!nt)}
+document.getElementById("form").addEventListener("click",ev=>{const t=ev.target;
+  const em=t.closest("button.emo");if(em){const i=+em.dataset.emo;if(i===0){const pk=$("emoPick0");pk.hidden=!pk.hidden;em.setAttribute("aria-expanded",!pk.hidden)}else{xsc[i-1].open=!xsc[i-1].open}renderV2();return}
+  const es=t.closest("[data-emo-set]");if(es){const i=+es.dataset.emoSet;if(i===0){emo0=es.dataset.e;$("emoPick0").hidden=true}else{xsc[i-1].e=es.dataset.e;xsc[i-1].open=false}renderV2();draft();return}
+  const xd=t.closest("[data-xdel]");if(xd){xsc.splice(+xd.dataset.xdel,1);renderV2();draft();return}
+  const xl=t.closest(".xs .lv");if(xl){const x=xsc[+xl.closest(".xs").dataset.i],v=+xl.dataset.l;x.v=x.v===v?null:v;renderV2();draft();return}
+  if(t.closest("#addScale")){const used=new Set([emo0,...xsc.map(x=>x.e)]);const e=(LS.emo.find(x=>!used.has(x.id))||LS.emo[0]).id;xsc.push({e,v:null,open:true});renderV2();return}
+  const up=t.closest("[data-unpick]");if(up){(up.dataset.unpick==="trig"?trig:needs).splice(+up.dataset.i,1);renderV2();updPv();draft();return}
+  const ok=t.closest("#needOk button");if(ok){needOk=needOk===ok.dataset.v?null:ok.dataset.v;renderV2();draft();return}
+  const pb=t.closest("[data-pick]");if(pb){openPick(pb.dataset.pick);return}});
+// лист выбора триггеров и потребностей
+let pickK=null;
+function renderPick(){const L=pickK==="trig"?LS.trig:LS.need,arr=pickK==="trig"?trig:needs;
+  $("pickH").textContent=pickK==="trig"?"Что меня задевает?":"Чего мне сейчас хочется?";
+  $("pickB").innerHTML=L.map(g=>`<details class="pg" open><summary>${esc(g[LG])}<span class="chev">›</span></summary><div class="chips">${g.items.map((it,i)=>{const id=g.id+i;return `<button type="button" class="chip" data-pid="${id}" aria-pressed="${arr.includes(id)}">${esc(it[LG==="uk"?1:0])}</button>`}).join("")}</div></details>`).join("")
+    +`<div class="addr"><input id="pickIn" maxlength="120" aria-label="Свой вариант" placeholder="Свой вариант"><button type="button" class="ghost prim" id="pickAdd">Добавить</button></div>`
+    +(arr.some(x=>x.startsWith("x:"))?`<div class="chips">${arr.filter(x=>x.startsWith("x:")).map(x=>`<button type="button" class="chip" data-pid="${esc(x)}" aria-pressed="true">${esc(x.slice(2))}</button>`).join("")}</div>`:"");
+  pickStat()}
+function pickStat(){const arr=pickK==="trig"?trig:needs,nm=pickK==="trig"?trigName:needName;
+  $("pickS").textContent="Выбрано: "+arr.length+(arr.length&&pickK==="need"?" · Мне сейчас хочется: "+arr.map(nm).join(", "):"")}
+function openPick(k){pickK=k;renderPick();$("pick").classList.add("on")}
+function closePick(){$("pick").classList.remove("on");renderV2();updPv();draft()}
+$("pickOk").onclick=closePick;$("pick").onclick=ev=>{if(ev.target.id==="pick")closePick()};
+$("pickB").onclick=ev=>{const c=ev.target.closest("[data-pid]");const arr=pickK==="trig"?trig:needs;
+  if(c){const id=c.dataset.pid,i=arr.indexOf(id);if(i>=0)arr.splice(i,1);else arr.push(id);c.setAttribute("aria-pressed",i<0);pickStat();return}
+  if(ev.target.closest("#pickAdd")){const v=$("pickIn").value.trim();if(v&&!arr.includes("x:"+v))arr.push("x:"+v);renderPick()}};
+$("pickB").addEventListener("keydown",ev=>{if(ev.target.id==="pickIn"&&ev.key==="Enter"){ev.preventDefault();$("pickAdd").click()}});
+function setLevel(l){level=l;$("scale").querySelectorAll(".lv").forEach(b=>{const on=+b.dataset.l===l;b.setAttribute("aria-pressed",on);b.style.background=on?col(l):""});$("lvTxt").textContent=l==null?"":l+" из 10";renderV2()}
 $("scale").onclick=e=>{const b=e.target.closest(".lv");if(b){setLevel(+b.dataset.l===level?null:+b.dataset.l);draft()}};
 
 // time: stamped automatically on save unless changed
@@ -599,11 +722,11 @@ const vdur=v=>v&&v.dur?` ${Math.floor(v.dur/60)}:${pad(v.dur%60)}`:"";
 function renderVoices(){$("vList").innerHTML=voices.map((v,i)=>`<div class="vitem"><span style="flex:1">🎤 Голосовая${esc(vdur(v))}</span><button type="button" class="ghost" data-vi="${i}">Убрать</button></div>`).join("")}
 $("vList").onclick=e=>{const b=e.target.closest("[data-vi]");if(b){voices.splice(+b.dataset.vi,1);renderVoices();draft()}};
 
-function resetForm(){["sit","bodyT","th","helpT","note"].forEach(i=>$(i).value="");sel={sit:[],body:[],th:[],help:[],note:[]};addK=null;editK=null;renderAllQA();setLevel(null);editId=null;editTs=null;customTs=null;voices=[];renderVoices();bmap=new Set();renderBM();$("dtBox").classList.remove("on");showTime();$("saveB").textContent="Сохранить и закрыть";$("openB").textContent="Ещё в процессе";try{localStorage.removeItem("ad_draft")}catch(e){}updPv();if(cur==="rec")$("hTitle").textContent=TITLES.rec}
+function resetForm(){["sit","bodyT","th","helpT","note"].forEach(i=>$(i).value="");trig=[];needs=[];needOk=null;xsc=[];emo0=defEmo();$("emoPick0").hidden=true;if($("bFold"))$("bFold").open=false;sel={sit:[],body:[],th:[],help:[],note:[]};addK=null;editK=null;renderAllQA();setLevel(null);editId=null;editTs=null;customTs=null;voices=[];renderVoices();bmap=new Set();renderBM();$("dtBox").classList.remove("on");showTime();$("saveB").textContent="Сохранить и закрыть";$("openB").textContent="Ещё в процессе";try{localStorage.removeItem("ad_draft")}catch(e){}updPv();if(cur==="rec")$("hTitle").textContent=TITLES.rec}
 $("clearB").onclick=resetForm;
 
-function readForm(){const o={level,voice:[...voices],bodyMap:[...bmap],sel:JSON.parse(JSON.stringify(sel))};for(const k in QK){o[QK[k][0]]=[...sel[k]];o[QK[k][1]]=$(TA[k]).value.trim()}return o}
-function fillForm(e,raw){for(const k in QK){const arr=ru(e[QK[k][0]]);if(raw&&e.sel){sel[k]=[...(e.sel[k]||[])];$(TA[k]).value=e[QK[k][1]]||"";continue}sel[k]=arr.filter(x=>quick[k].includes(x));$(TA[k]).value=[...arr.filter(x=>!quick[k].includes(x)),e[QK[k][1]]].filter(Boolean).join(", ")}setLevel(e.level??null);voices=[...(e.voice||[])];renderVoices();bmap=new Set((e.bodyMap||[]).filter(z=>ZN[z]));renderBM();addK=null;editK=null;renderAllQA();updPv()}
+function readForm(){const o={level,emo:emo0,scales:xsc.filter(x=>x.v!=null).map(x=>({e:x.e,v:x.v})),trig:[...trig],needs:[...needs],needOk:needs.length?needOk:null,voice:[...voices],bodyMap:[...bmap],sel:JSON.parse(JSON.stringify(sel))};for(const k in QK){o[QK[k][0]]=[...sel[k]];o[QK[k][1]]=$(TA[k]).value.trim()}return o}
+function fillForm(e,raw){for(const k in QK){const arr=ru(e[QK[k][0]]);if(raw&&e.sel){sel[k]=[...(e.sel[k]||[])];$(TA[k]).value=e[QK[k][1]]||"";continue}sel[k]=arr.filter(x=>quick[k].includes(x));$(TA[k]).value=[...arr.filter(x=>!quick[k].includes(x)),e[QK[k][1]]].filter(Boolean).join(", ")}emo0=e.emo&&EMO[e.emo]?e.emo:(e.level!=null?"anx":defEmo());xsc=(e.scales||[]).filter(x=>x&&EMO[x.e]).map(x=>({e:x.e,v:x.v}));trig=[...(e.trig||[])];needs=[...(e.needs||[])];needOk=e.needOk||null;setLevel(e.level??null);voices=[...(e.voice||[])];renderVoices();bmap=new Set((e.bodyMap||[]).filter(z=>ZN[z]));renderBM();addK=null;editK=null;renderAllQA();updPv()}
 function draft(){if(editId)return;try{localStorage.setItem("ad_draft",JSON.stringify(readForm()))}catch(e){}}
 // черновик сохраняем не на каждую букву, а через паузу; превью обновляем только у своего раздела
 let draftT=0,pvT=0;
@@ -612,20 +735,25 @@ $("form").addEventListener("input",e=>{if(e.target.id==="dt")return;draftSoon();
   const sec=e.target.closest(".sec[data-k]");cancelAnimationFrame(pvT);pvT=requestAnimationFrame(()=>updPv(sec))});
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&draftT){clearTimeout(draftT);draft()}});
 $("form").addEventListener("click",()=>setTimeout(updPv));
-try{const d=JSON.parse(localStorage.getItem("ad_draft")||"null");if(d)fillForm(d,true)}catch(e){}
-showTime();
+emo0=defEmo();try{const d=JSON.parse(localStorage.getItem("ad_draft")||"null");if(d)fillForm(d,true)}catch(e){}
+showTime();renderV2();
 
 function flash(t){$("msg").textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>$("msg").textContent="",4000)}
 const local={all(){try{return JSON.parse(localStorage.getItem("ad_entries")||"[]")}catch(e){return[]}},save(a){try{localStorage.setItem("ad_entries",JSON.stringify(a))}catch(e){}}};
 
 async function saveRec(id,rec){
   if(online){await api("PUT","/api/entries/"+encodeURIComponent(id),rec);const i=entries.findIndex(x=>x.id===id);const r={...rec,id};if(i>=0)entries[i]=r;else entries.push(r);render()}
-  else{const a=local.all();const i=a.findIndex(x=>x.id===id);const r={...rec,id};if(i>=0)a[i]=r;else a.push(r);local.save(a);entries=a;render()}}
+  else{const a=local.all();const i=a.findIndex(x=>x.id===id);const r={...rec,id};if(i>=0)a[i]=r;else a.push(r);local.save(a);entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x));render()}}
+async function saveX(id,rec){
+  if(online)await api("PUT","/api/entries/"+encodeURIComponent(id),rec);
+  else{const a=local.all();const i=a.findIndex(x=>x.id===id);if(i>=0)a[i]={...rec,id};else a.push({...rec,id});local.save(a)}
+  const i=xtra.findIndex(x=>x.id===id);if(i>=0)xtra[i]={...rec,id};else xtra.push({...rec,id});render()}
+async function delX(id){if(online)await api("DELETE","/api/entries/"+encodeURIComponent(id));else local.save(local.all().filter(x=>x.id!==id));xtra=xtra.filter(x=>x.id!==id);render()}
 $("form").onsubmit=async ev=>{
   ev.preventDefault();
   const mode=(ev.submitter&&ev.submitter.dataset.m)||"close";
   const f=readForm();
-  if(f.level==null&&!f.voice.length&&!f.bodyMap.length&&Object.keys(QK).every(k=>!f[QK[k][0]].length&&!f[QK[k][1]])){flash("Запись пустая — заполни хоть что-то");return}
+  if(f.level==null&&!f.scales.length&&!f.trig.length&&!f.needs.length&&!f.voice.length&&!f.bodyMap.length&&Object.keys(QK).every(k=>!f[QK[k][0]].length&&!f[QK[k][1]])){flash("Запись пустая — заполни хоть что-то");return}
   delete f.sel;
   const base=editId?entries.find(x=>x.id===editId):null;const keep={...(base||{})};delete keep.id;delete keep.saved;
   const finishAfter=mode==="close"&&base&&base.open;
@@ -652,12 +780,21 @@ function render(){
   const op=sorted().filter(e=>e.open);
   $("openBox").hidden=!op.length;
   $("openList").innerHTML=op.map(e=>{const sit=sitOf(e);return `<article class="op" data-id="${esc(e.id)}"><div class="top"><span class="pill">идёт ${esc(fmtDur(Date.now()-e.ts))}</span>${e.level!=null?`<span class="mini" style="background:${col(e.level)}">${e.level}</span>`:""}<span class="note">с ${esc(fmt(e.ts))}</span></div>${sit?`<div class="t">${esc(sit)}</div>`:`<div class="t nosit">Без описания — что происходит? Можно дописать сейчас или при итоге.</div>`}${(()=>{const x=[bodyOf(e)&&"тело: "+bodyOf(e),thOf(e)&&"мысли: "+thOf(e)].filter(Boolean).join(" · ");return x?`<div class="note opx">${esc(x)}</div>`:""})()}<div class="act"><button class="ghost prim" data-a="fin" type="button">Подвести итог</button><button class="ghost" data-a="edit" type="button">Дописать</button></div></article>`}).join("");
-  const v=sorted().filter(e=>!isDay(e)&&(calDay?dayKey(e.ts)===calDay:!e.open));renderCal();renderDays();
-  $("list").innerHTML=v.length?v.map(e=>{const body=bodyOf(e),help=helpOf(e),sit=sitOf(e),th=thOf(e),nt=noteOf(e);
-    return `<article class="e" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(fmt(e.ts))}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${body?`<div><dt>Что чувствую в теле: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Мысли: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Что помогло / сделал: </dt><dd>${esc(help)}</dd></div>`:""}${nt?`<div><dt>Комментарий: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Итог: </dt><dd>${esc(e.summary)}</dd></div>`:""}${window.__logHtml?window.__logHtml(e):""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосовая${esc(vdur(v))} — прислать в чат</button>`:"").join(" ")}<div class="act"><button class="ghost" data-a="edit" type="button">Изменить</button><button class="ghost" data-a="del" type="button">Удалить</button></div></div></article>`}).join(""):(calDay?`<div class="empty">В этот день записей нет.</div>`:`<div class="empty">Пока пусто. Нажми «Новая запись» на главной.</div>`);
+  const v=sorted().filter(e=>!isDay(e)&&(calDay?dayKey(e.ts)===calDay:!e.open)&&(histF==="all"||toneOf(e)===histF));renderCal();renderDays();
+  {const wk=entries.filter(e=>!isDay(e)&&e.ts>Date.now()-7*864e5),moods=xtra.filter(x=>x.kind==="mood"&&x.ts>Date.now()-7*864e5);
+   let L=wk.filter(e=>toneOf(e)==="light").length+moods.filter(m=>m.v>=4).length,D=wk.filter(e=>toneOf(e)==="dark").length+moods.filter(m=>m.v<=2).length,n=L+D;
+   const lp=n?Math.round(L/n*100):0;
+   $("ldk").innerHTML=n?`<div class="ldh"><span>Светлые <b>${lp}%</b></span><span>Тёмные <b>${100-lp}%</b></span></div><div class="ldb"><i style="width:${lp}%"></i></div><small>за 7 дней: записи и отметки настроения</small>`:`<small>Здесь появится соотношение светлых и тёмных эмоций за неделю</small>`}
+  const groups=[];v.forEach(e=>{const k=dayKey(e.ts);let g=groups[groups.length-1];if(!g||g.k!==k){g={k,a:[]};groups.push(g)}g.a.push(e)});
+  const today=dayKey(Date.now()),yest=dayKey(Date.now()-864e5);
+  const card=e=>{const body=bodyOf(e),help=helpOf(e),sit=sitOf(e),th=thOf(e),nt=noteOf(e),tg=trigOf(e),nd=needOf(e),xs=(e.scales||[]).filter(x=>x&&x.v!=null);const tone=toneOf(e);
+    return `<article class="e t-${tone}" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(hm(e.ts))}${e.level!=null||xs.length?` · <span class="emt">${esc([e.level!=null?emoName(e.emo||"anx"):"",...xs.map(x=>emoName(x.e)+" "+x.v)].filter(Boolean).join(", "))}</span>`:""}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${tg?`<div><dt>Триггер: </dt><dd>${esc(tg)}</dd></div>`:""}${body?`<div><dt>Что чувствую в теле: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Мысли: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Что помогло / сделал: </dt><dd>${esc(help)}</dd></div>`:""}${nd?`<div><dt>Потребности: </dt><dd>${esc(nd)}</dd></div>`:""}${nt?`<div><dt>Комментарий: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Итог: </dt><dd>${esc(e.summary)}</dd></div>`:""}${window.__logHtml?window.__logHtml(e):""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосовая${esc(vdur(v))} — прислать в чат</button>`:"").join(" ")}</div><details class="km"><summary aria-label="Действия">⋮</summary><div class="kmm"><button class="ghost" data-a="edit" type="button">Изменить</button><button class="ghost" data-a="del" type="button">Удалить</button></div></details></article>`};
+  $("list").innerHTML=groups.length?groups.map(g=>{const d=new Date(g.a[0].ts);const t=g.k===today?"Сегодня":g.k===yest?"Вчера":d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",weekday:"short"});
+    return `<details class="dg" open><summary><b>${esc(t)}</b><small>${g.a.length} ${plural(g.a.length)}</small><span class="chev">›</span></summary>${g.a.map(card).join("")}</details>`}).join(""):(calDay?`<div class="empty">В этот день записей нет.</div>`:histF!=="all"?`<div class="empty">Таких записей пока нет.</div>`:`<div class="empty">Пока пусто. Нажми карандаш, чтобы сделать первую запись.</div>`);
   {const nr=entries.filter(e=>!isDay(e)).length;$("histSub").textContent=nr?nr+" "+plural(nr):"пока пусто"}
+  try{window.__v2refresh&&window.__v2refresh()}catch(e){}
 }
-$("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[data-a]");if(!b)return;const id=b.closest("[data-id]").dataset.id;const e=entries.find(x=>x.id===id);if(!e)return;
+$("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[data-a]");if(!b)return;{const km=b.closest(".km");if(km)km.open=false}const id=b.closest("[data-id]").dataset.id;const e=entries.find(x=>x.id===id);if(!e)return;
   if(b.dataset.a==="fin"){openFinish(id);return}
   if(b.dataset.a==="voice"){api("POST",`/api/voice/${encodeURIComponent(id)}/${b.dataset.i}`).then(()=>{flash("Отправил голосовую в чат");try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}).catch(()=>flash("Не получилось отправить"));return}
   if(b.dataset.a==="edit"&&e.open&&window.__openEvent&&!window.__fullEdit){window.__openEvent(id);return}
@@ -665,7 +802,8 @@ $("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[d
   else{delId=id;$("confirm").classList.add("on");$("cNo").focus()}};
 $("cNo").onclick=()=>{$("confirm").classList.remove("on");delId=null};
 $("cYes").onclick=async()=>{const id=delId;$("confirm").classList.remove("on");delId=null;if(!id)return;
-  try{if(online){await api("DELETE","/api/entries/"+encodeURIComponent(id));entries=entries.filter(x=>x.id!==id);render()}else{entries=local.all().filter(x=>x.id!==id);local.save(entries);render()}flash("Удалено")}catch(e){flash("Не получилось удалить")}};
+  try{if(online){await api("DELETE","/api/entries/"+encodeURIComponent(id));entries=entries.filter(x=>x.id!==id);render()}else{const a=local.all().filter(x=>x.id!==id);local.save(a);entries=a.filter(isMain);render()}flash("Удалено")}catch(e){flash("Не получилось удалить")}};
+$("histF").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;histF=b.dataset.f;$("histF").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));render()};
 $("seg").onclick=e=>{const b=e.target.closest("button");if(!b)return;days=+b.dataset.d;$("seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
 
 // finish sheet
@@ -696,10 +834,10 @@ setInterval(()=>{if(entries.some(e=>e.open))render()},30000);
 
 // report: text
 const rangeName=()=>days?`за ${days} дней`:"за всё время";
-function asText(){const v=period();if(!v.length)return"";const bs=bgStat(v);return `Дневник тревоги (${rangeName()})\n`+(bs?`Фон дней (${bs.n}): ${bs.txt}\n`:"")+`\n`+v.slice().reverse().map(e=>isDay(e)?`${dayDate(e)} — фон дня: ${bgText(e)}`:[`${fmt(e.ts)} — уровень тревоги ${lvStr(e)}/10`+(durStr(e)?` (${durStr(e)})`:""),sitOf(e)&&`Ситуация / Триггер: ${sitOf(e)}`,bodyOf(e)&&`Что я чувствую в теле: ${bodyOf(e)}`,thOf(e)&&`Какие мысли были: ${thOf(e)}`,helpOf(e)&&`Что помогло / Что я сделал: ${helpOf(e)}`,noteOf(e)&&`Комментарий: ${noteOf(e)}`,e.summary&&`Итог: ${e.summary}`,...(window.__logLines?window.__logLines(e):[]),(e.voice||[]).length&&`(есть голосовая заметка)`].filter(Boolean).join("\n")).join("\n\n")}
+function asText(){const v=period();if(!v.length)return"";const bs=bgStat(v);return `Дневник тревоги (${rangeName()})\n`+(bs?`Фон дней (${bs.n}): ${bs.txt}\n`:"")+`\n`+v.slice().reverse().map(e=>isDay(e)?`${dayDate(e)} — фон дня: ${bgText(e)}`:[`${fmt(e.ts)} — ${e.level!=null?emoName(e.emo||"anx").toLowerCase():"уровень"} ${lvStr(e)}/10`+(durStr(e)?` (${durStr(e)})`:""),sitOf(e)&&`Ситуация: ${sitOf(e)}`,trigOf(e)&&`Триггер: ${trigOf(e)}`,(e.scales||[]).length&&`Ещё чувства: ${(e.scales||[]).map(x=>emoName(x.e)+" "+x.v).join(", ")}`,bodyOf(e)&&`Что я чувствую в теле: ${bodyOf(e)}`,thOf(e)&&`Какие мысли были: ${thOf(e)}`,helpOf(e)&&`Что помогло / Что я сделал: ${helpOf(e)}`,needOf(e)&&`Потребности: ${needOf(e)}`,noteOf(e)&&`Комментарий: ${noteOf(e)}`,e.summary&&`Итог: ${e.summary}`,...(window.__logLines?window.__logLines(e):[]),(e.voice||[]).length&&`(есть голосовая заметка)`].filter(Boolean).join("\n")).join("\n\n")}
 $("copyB").onclick=async()=>{const t=asText();if(!t){flash("Нет записей за этот период");return}try{await navigator.clipboard.writeText(t);flash("Скопировано — вставь в чат психологу")}catch(e){flash("Не получилось скопировать")}};
-function asCsv(){const q=s=>'"'+String(s??"").replace(/"/g,'""')+'"';const h=["Дата","Ситуация / Триггер","Что я чувствую в теле","Какие мысли были?","Уровень тревоги (0–10)","Что помогло / Что я сделал?","Комментарий","Уровень в конце","Длительность","Итог"];
-  return "﻿"+[h,...period().slice().reverse().map(e=>isDay(e)?[dayDate(e),"","","","","","Фон дня: "+bgText(e),"","",""]:[fmtShort(e.ts),sitOf(e),bodyOf(e),thOf(e),e.level??"",helpOf(e),noteOf(e),e.levelEnd??"",e.open?"в процессе":e.endTs?fmtDur(e.endTs-e.ts):"",e.summary||""])].map(r=>r.map(q).join(";")).join("\r\n")}
+function asCsv(){const q=s=>'"'+String(s??"").replace(/"/g,'""')+'"';const h=["Дата","Ситуация / Триггер","Что я чувствую в теле","Какие мысли были?","Уровень тревоги (0–10)","Что помогло / Что я сделал?","Комментарий","Уровень в конце","Длительность","Итог","Триггер","Потребности","Чувства"];
+  return "﻿"+[h,...period().slice().reverse().map(e=>isDay(e)?[dayDate(e),"","","","","","Фон дня: "+bgText(e),"","","","","",""]:[fmtShort(e.ts),sitOf(e),bodyOf(e),thOf(e),e.level??"",helpOf(e),noteOf(e),e.levelEnd??"",e.open?"в процессе":e.endTs?fmtDur(e.endTs-e.ts):"",e.summary||"",trigOf(e),needOf(e),sclStr(e)])].map(r=>r.map(q).join(";")).join("\r\n")}
 
 // report: image
 function wrap(ctx,text,w){const out=[];for(const para of String(text).split("\n")){let line="";for(const word of para.split(" ")){const t=line?line+" "+word:word;if(ctx.measureText(t).width>w&&line){out.push(line);line=word}else line=t}out.push(line)}return out}
@@ -839,17 +977,20 @@ $("shList").onclick=async ev=>{const b=ev.target.closest("button[data-s]");if(!b
 
 // экраны
 const plural=n=>{const a=n%10,b=n%100;return a===1&&b!==11?"запись":a>=2&&a<=4&&(b<12||b>14)?"записи":"записей"};
-const TITLES={home:"Дневник тревоги",rec:"Новая запись",hist:"История",help:"Помощь",psy:"Психологу",set:"Настройки"};
+const TITLES={home:"Психологический дневник",rec:"Новая запись",hist:"Мой дневник",help:"Самопомощь",psy:"Психологу",set:"Настройки",wheel:"Колесо баланса",state:"Моё состояние",self:"Самопознание",wins:"Мои победы",sup:"Поддержка"};
 let cur="home";
 function go(s){if(!TITLES[s])s="home";cur=s;document.querySelectorAll(".scr").forEach(x=>x.hidden=x.dataset.s!==s);
   $("hTitle").textContent=s==="rec"&&editId?"Изменить запись":TITLES[s];$("backB").hidden=s==="home";
   document.querySelectorAll("nav.tabs [data-go]").forEach(b=>{if(b.dataset.go===s)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  if(s!=="help")stopBreath();window.scrollTo(0,0);try{window.__onScreen&&window.__onScreen(s)}catch(e){}}
+  $("side").hidden=true;document.body.classList.remove("side-on");if(s!=="help")stopBreath();window.scrollTo(0,0);try{window.__v2&&window.__v2(s)}catch(e){console.error(e)}try{window.__onScreen&&window.__onScreen(s)}catch(e){}}
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-go]");if(b)go(b.dataset.go)});
 $("backB").onclick=()=>go("home");
+$("menuB").onclick=()=>{$("side").hidden=false;document.body.classList.add("side-on");document.querySelectorAll("#side [data-go]").forEach(b=>{if(b.dataset.go===cur)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})};
+$("sideX").onclick=()=>{$("side").hidden=true;document.body.classList.remove("side-on")};
+$("side").onclick=ev=>{if(ev.target.id==="side")$("sideX").onclick()};
 
 $("hDate").textContent=new Date().toLocaleDateString("ru-RU",{weekday:"short",day:"numeric",month:"long"});
-function updPv(only){(only?[only]:document.querySelectorAll(".sec[data-k]")).forEach(d=>{const k=d.dataset.k;const t=[k==="body"?[...bmap].map(z=>ZN[z]).join(", "):"",...sel[k],$(TA[k]).value.trim()].filter(Boolean).join(", ")+(k==="note"&&voices.length?" · голосовых: "+voices.length:"");
+function updPv(only){(only?[only]:document.querySelectorAll(".sec[data-k]")).forEach(d=>{const k=d.dataset.k;const t=[k==="body"?[...bmap].map(z=>ZN[z]).join(", "):"",k==="sit"?trig.map(trigName).join(", "):"",...sel[k],$(TA[k]).value.trim()].filter(Boolean).join(", ")+(k==="note"&&voices.length?" · голосовых: "+voices.length:"");
   d.querySelector(".pv").textContent=t||"Нажми, чтобы добавить";d.classList.toggle("done",!!t)})}
 // отметить момент
 $("mScale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" style="background:${col(i)};color:#fff">${i}</button>`).join("");
@@ -944,18 +1085,18 @@ updPv();go("home");
 
 // загрузка
 let pinOn=false,shares=[];
-async function load(){const st=await api("GET","/api/state");if(st.locked){showLock("unlock");return}entries=st.entries||[];pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;renderSec();renderTrust();renderRet();
+async function load(){const st=await api("GET","/api/state");if(st.locked){showLock("unlock");return}{const a=st.entries||[];entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;renderSec();renderTrust();renderRet();
   if(st.quick){quick={sit:[],body:[],th:[],help:[...HELP],note:[],...st.quick};try{localStorage.setItem("ad_quick",JSON.stringify(quick))}catch(e){}if(!editK&&!addK)renderAllQA()}
-  setRem(!!st.reminders);render();$("st").textContent=entries.length+" записей · синхронизировано"}
+  setRem(!!st.reminders);render();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронизировано"}
 (async()=>{
   if(TG){try{TG.ready();TG.expand()}catch(e){}}
-  if(!INIT){entries=local.all();render();$("st").textContent="Открой через бота, чтобы сохранялось на сервер";$("priv").textContent="Сейчас записи хранятся только в этом браузере.";return}
+  if(!INIT){{const a=local.all();entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}render();$("st").textContent="Открой через бота, чтобы сохранялось на сервер";$("priv").textContent="Сейчас записи хранятся только в этом браузере.";return}
   online=true;
   try{await load()}catch(e){$("st").textContent="Не удаётся подключиться к серверу"}
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load().catch(()=>{})});
 })();
 render();
-window.__app={get entries(){return entries},get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
+window.__app={get entries(){return entries},get xtra(){return xtra},saveX,delX,LG,LS,EMO,emoName,trigName,needName,okName,scalesOf,toneOf,trigOf,needOf,sclStr,dayKey,plural,defEmo,go,renderV2,setEmo0:v=>{emo0=v},get cur(){return cur},get editing(){return !!editId},get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
 }
 </script>
 <style>
@@ -1126,6 +1267,188 @@ body.native-btns.native-main-only #saveB{display:none}
   setInterval(()=>{if(id)paint()},30000);
 }
 </script>
+<script>
+/* редизайн v2: главная, состояние, самопознание, колесо, победы, поддержка */
+{
+const A=window.__app,$=id=>document.getElementById(id),esc=A.esc,LG=A.LG,LS=A.LS,DAY=864e5;
+const PAL=["#E98CAF","#F4B3CB","#B4577D","#F2B56B","#9FD7B3","#C9A2E0","#8FB8E8","#7E2E4C"];
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const f1=x=>x==null?"—":(Math.round(x*10)/10).toString();
+const dk=t=>A.dayKey(t);
+const X=k=>A.xtra.filter(x=>x.kind===k);
+const main=()=>A.entries.filter(e=>e.kind!=="day");
+const bars=(rows,cls)=>rows.map(r=>`<div class="bar ${r.c||cls||""}"${r.tap?` data-tap="${esc(r.tap)}" role="button" tabindex="0"`:""}><div>${esc(r.t)}</div><i><b style="width:${Math.max(2,Math.min(100,r.w))}%"></b></i><span>${esc(r.s)}</span></div>`).join("");
+function donut(parts,center,sub){const tot=parts.reduce((s,p)=>s+p.v,0)||1,R=52,C=2*Math.PI*R;let off=0;
+  const segs=parts.map(p=>{const l=p.v/tot*C,s=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${p.c}" stroke-width="16" stroke-dasharray="${l} ${C-l}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;off+=l;return s}).join("");
+  return `<svg class="donut" viewBox="0 0 140 140"><circle r="${R}" cx="70" cy="70" fill="none" stroke="rgba(255,190,210,.1)" stroke-width="16"/>${segs}<text x="70" y="72" text-anchor="middle" class="dn">${esc(center)}</text>${sub?`<text x="70" y="90" text-anchor="middle" class="ds">${esc(sub)}</text>`:""}</svg>`}
+const legend=parts=>`<div class="lgd2">${parts.map(p=>`<span><i style="background:${p.c}"></i>${esc(p.t)} <b>${p.p}%</b></span>`).join("")}</div>`;
+
+/* ---------- главная ---------- */
+const MOODS=[["Очень плохо","M8 16c1-1.3 2.4-2 4-2s3 .7 4 2"],["Плохо","M9 15.5c.8-.6 1.8-1 3-1s2.2.4 3 1"],["Нормально","M9 15h6"],["Хорошо","M8.5 14c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2"],["Супер","M8 13.5c.8 2 2.2 3 4 3s3.2-1 4-3z"]];
+const PH=["Ты справишься ♡","Шаг за шагом — этого достаточно","Ты уже делаешь много","Можно отдохнуть ♡","Это чувство пройдёт","Ты важен(а) ♡","Бережность к себе — тоже сила","Сегодня достаточно быть собой"];
+const todayMood=()=>X("mood").find(x=>x.id==="mood-"+dk(Date.now()));
+function renderHome(){const m=todayMood();
+  $("moods").innerHTML=MOODS.map(([t,p],i)=>`<button type="button" class="mood" data-m="${i+1}" aria-pressed="${!!m&&m.v===i+1}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="${p}"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.4"/></svg></i>${esc(t)}</button>`).join("");
+  $("moodTxt").textContent=m?"Отмечено сегодня: "+MOODS[m.v-1][0].toLowerCase()+" ♡":"Нажми — отметка сохранится сразу";
+  const ks=new Set([...A.entries.map(e=>dk(e.ts)),...X("mood").map(x=>dk(x.ts))]);let n=0;for(let i=0;i<7;i++)if(ks.has(dk(Date.now()-i*DAY)))n++;
+  const pc=Math.round(n/7*100),R=34,C=2*Math.PI*R;
+  $("pRing").innerHTML=`<svg viewBox="0 0 84 84"><circle r="${R}" cx="42" cy="42" fill="none" stroke="rgba(255,190,210,.12)" stroke-width="8"/><circle r="${R}" cx="42" cy="42" fill="none" stroke="var(--rose)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C*pc/100} ${C}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle">${pc}%</text></svg><small>дней с отметками: ${n} из 7</small>`;
+  const d=new Date();$("phrase").textContent=PH[(d.getDate()+d.getMonth()*31)%PH.length];
+  const w=lastWheel();$("tWheel").textContent=w?f1(avg(w.v))+" / 10 · "+balTxt(avg(w.v)).toLowerCase():"Оцени, насколько ты в ресурсе";
+  const sd=superDays();$("tWins").textContent=sd?sd+" "+dayWord(sd)+", когда настроение было супер":"Фиксируй даже маленькие"}
+const dayWord=n=>{const a=n%10,b=n%100;return a===1&&b!==11?"день":a>=2&&a<=4&&(b<12||b>14)?"дня":"дней"};
+const superDays=()=>X("mood").filter(x=>x.v===5).length;
+$("moods").onclick=async ev=>{const b=ev.target.closest(".mood");if(!b)return;const v=+b.dataset.m,id="mood-"+dk(Date.now()),old=todayMood();
+  try{await A.saveX(id,{kind:"mood",v,ts:old?old.ts:Date.now(),upd:Date.now()});A.flash("Настроение отмечено ♡");try{Telegram.WebApp.HapticFeedback.selectionChanged()}catch(e){}}catch(e){A.flash("Не получилось сохранить")}};
+
+/* ---------- моё состояние ---------- */
+let stD=7,stK="mood";
+const inRange=(t,from,to)=>t>=from&&t<to;
+function series(key,D){const now=new Date();now.setHours(24,0,0,0);const end=now.getTime();const out=[];
+  if(D===365){for(let i=11;i>=0;i--){const a=new Date();a.setDate(1);a.setHours(0,0,0,0);a.setMonth(a.getMonth()-i);const b=new Date(a);b.setMonth(b.getMonth()+1);out.push({a:a.getTime(),b:b.getTime(),l:a.toLocaleDateString("ru-RU",{month:"short"})})}}
+  else for(let i=D-1;i>=0;i--){const a=end-(i+1)*DAY;out.push({a,b:a+DAY,l:new Date(a).toLocaleDateString("ru-RU",D>7?{day:"numeric"}:{weekday:"short"})})}
+  return out.map(o=>({...o,v:avg(valsIn(key,o.a,o.b))}))}
+function valsIn(key,a,b){if(key==="mood")return X("mood").filter(x=>inRange(x.ts,a,b)).map(x=>x.v*2);
+  const out=[];main().filter(e=>inRange(e.ts,a,b)).forEach(e=>A.scalesOf(e).forEach(s=>{if(s.e===key)out.push(s.v)}));return out}
+function chart(pts){const W=340,H=170,p=22,n=pts.length,xs=i=>p+i*(W-2*p)/Math.max(1,n-1),ys=v=>H-p-(v/10)*(H-2*p);
+  const ok=pts.map((q,i)=>q.v==null?null:[xs(i),ys(q.v)]).filter(Boolean);
+  let d="";ok.forEach(([x,y],i)=>{if(!i)d=`M${x},${y}`;else{const [x0,y0]=ok[i-1],c=(x0+x)/2;d+=` C${c},${y0} ${c},${y} ${x},${y}`}});
+  const grid=[0,5,10].map(v=>`<line x1="${p}" x2="${W-6}" y1="${ys(v)}" y2="${ys(v)}" stroke="rgba(255,190,210,.1)"/><text x="2" y="${ys(v)+4}" class="ax">${v}</text>`).join("");
+  const step=n>12?Math.ceil(n/7):1;const lab=pts.map((q,i)=>i%step===0||i===n-1?`<text x="${xs(i)}" y="${H-3}" text-anchor="middle" class="ax">${esc(q.l)}</text>`:"").join("");
+  return `<defs><linearGradient id="gst" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#E98CAF" stop-opacity=".45"/><stop offset="1" stop-color="#E98CAF" stop-opacity="0"/></linearGradient></defs>${grid}${ok.length>1?`<path d="${d} L${ok[ok.length-1][0]},${H-p} L${ok[0][0]},${H-p}Z" fill="url(#gst)"/><path d="${d}" fill="none" stroke="#F4B3CB" stroke-width="2.5"/>`:""}${ok.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="#E98CAF" stroke="#13070C" stroke-width="1.5"/>`).join("")}${lab}`}
+function renderState(){const now=Date.now(),a=now-stD*DAY,pa=a-stD*DAY;
+  const mNow=avg(X("mood").filter(x=>x.ts>=a).map(x=>x.v)),mPrev=avg(X("mood").filter(x=>x.ts>=pa&&x.ts<a).map(x=>x.v));
+  const dlt=mNow!=null&&mPrev!=null?mNow-mPrev:null;
+  $("stMood").innerHTML=`<div class="gm"><div><b class="ch">Общий настрой</b><div class="bigN">${f1(mNow)}<small> / 5</small></div>${dlt!=null?`<span class="dl ${dlt>=0?"up":"dn"}">${dlt>=0?"+":""}${f1(dlt)} к прошлому периоду</span>`:`<small>${mNow==null?"Отмечай настроение на главной — здесь появится итог":"Для сравнения нужен прошлый период"}</small>`}</div></div>`;
+  const KP=[["mood","Настроение"],["anx",A.emoName("anx")],["cry",A.emoName("cry")],["anger",A.emoName("anger")],["joy",A.emoName("joy")]];
+  $("stAvg").innerHTML=KP.map(([k,t])=>{const v=avg(valsIn(k,a,now+DAY));return `<div class="kpi"><b>${v==null?"—":k==="mood"?f1(v/2)+"<small>/5</small>":f1(v)}</b><span>${esc(t)}</span></div>`}).join("");
+  const present=new Set();main().filter(e=>e.ts>=a).forEach(e=>A.scalesOf(e).forEach(s=>present.add(s.e)));
+  const keys=["mood",...LS.emo.map(x=>x.id).filter(id=>present.has(id))];if(!keys.includes(stK))stK="mood";
+  $("stTags").innerHTML=keys.map(k=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${k===stK}">${esc(k==="mood"?"Настроение":A.emoName(k))}</button>`).join("");
+  const pts=series(stK,stD);$("stChart").innerHTML=chart(pts);
+  $("stChartN").textContent=pts.some(p=>p.v!=null)?(stK==="mood"?"Настроение переведено в шкалу 0–10":"Средний уровень по дням, 0–10"):"Пока нет данных за этот период";
+  const tc={};main().filter(e=>e.ts>=a).forEach(e=>{(e.trig||[]).forEach(id=>{const n=A.trigName(id);if(n)tc[n]=(tc[n]||0)+1});(e.sitQ||[]).forEach(n=>{tc[n]=(tc[n]||0)+1})});
+  const tr=Object.entries(tc).sort((x,y)=>y[1]-x[1]).slice(0,8),tm=tr.length?tr[0][1]:1;
+  $("stTop").innerHTML=tr.length?bars(tr.map(([t,n])=>({t,w:n/tm*100,s:n}))):`<p class="note">Пока нет — выбирай триггеры и ситуации в записях</p>`;
+  const ec={};main().filter(e=>e.ts>=a).forEach(e=>A.scalesOf(e).forEach(s=>{ec[s.e]=(ec[s.e]||0)+1}));
+  const er=Object.entries(ec).sort((x,y)=>y[1]-x[1]).slice(0,8),em=er.length?er[0][1]:1;
+  $("stEmo").innerHTML=er.length?bars(er.map(([k,n])=>({t:A.emoName(k),w:n/em*100,s:n,c:A.EMO[k]&&!A.EMO[k].dark?"pos":""}))):`<p class="note">Пока нет оценок чувств</p>`}
+$("stR").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;stD=+b.dataset.d;$("stR").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderState()};
+$("stTags").onclick=ev=>{const b=ev.target.closest("[data-k]");if(!b)return;stK=b.dataset.k;renderState()};
+
+/* ---------- самопознание ---------- */
+let slT="trig",ndP="month";
+const TIPS={r:"Когда задевает общение — попробуй назвать чувство вслух: «мне обидно, когда…». Это снижает накал.",a:"Отношение других — это про них. Напомни себе одну вещь, за которую ты себя ценишь.",i:"Внутренние переживания легче, когда их выписать. Помогает 5-4-3-2-1 в «Самопомощи».",b:"Быт и усталость копятся незаметно. Запланируй короткий отдых заранее, а не «когда всё сделаю»."};
+function renderSelf(){$("slT").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.t===slT));
+  const B=$("slBody");
+  if(slT==="trig"){const es=main().filter(e=>(e.trig||[]).length);const cc={};let tot=0;
+    es.forEach(e=>e.trig.forEach(id=>{const k=id.startsWith("x:")?"x":id[0];cc[k]=(cc[k]||0)+1;tot++}));
+    if(!tot){B.innerHTML=`<section class="glass"><b class="ch">Мои триггеры</b><p class="note">Пока нет данных. В новой записи нажми «Что меня задевает?» — и здесь появится статистика.</p></section>`;return}
+    const cats=[...LS.trig.map(g=>({k:g.id,t:g[LG]})),{k:"x",t:"Другое"}].filter(c=>cc[c.k]).map((c,i)=>({...c,v:cc[c.k],p:Math.round(cc[c.k]/tot*100),c:PAL[i%PAL.length]})).sort((x,y)=>y.v-x.v);
+    const re={};es.forEach(e=>A.scalesOf(e).forEach(s=>(re[s.e]=re[s.e]||[]).push(s.v)));
+    const rr=Object.entries(re).map(([k,v])=>[k,avg(v),v.length]).sort((x,y)=>y[1]-x[1]).slice(0,6);
+    const st=[0,0,0];es.forEach(e=>{const d=A.scalesOf(e).filter(s=>!A.EMO[s.e]||A.EMO[s.e].dark).map(s=>s.v);if(!d.length)return;const m=Math.max(...d);st[m<=3?0:m<=6?1:2]++});const sn=st[0]+st[1]+st[2]||1;
+    const top=cats[0];
+    B.innerHTML=`<section class="glass"><b class="ch">Мои триггеры</b><div class="dwrap">${donut(cats,tot+"",tot===1?"раз":"раз")}${legend(cats)}</div></section>
+      <section class="glass"><b class="ch">Как я реагирую?</b>${rr.length?bars(rr.map(([k,a,n])=>({t:A.emoName(k)+" · "+n,w:a*10,s:f1(a),c:A.EMO[k]&&!A.EMO[k].dark?"pos":""}))):`<p class="note">Оценивай чувства в записях с триггером</p>`}</section>
+      <section class="glass"><b class="ch">Насколько сильно?</b>${bars([["Слабо (0–3)",st[0]],["Средне (4–6)",st[1]],["Сильно (7–10)",st[2]]].map(([t,n])=>({t,w:n/sn*100,s:Math.round(n/sn*100)+"%"})))}</section>
+      <section class="glass"><b class="ch">Советы для себя</b><p class="tip">${esc(TIPS[top.k]||"Замечай, что тебя задевает, — это уже первый шаг к спокойствию ♡")}</p></section>`;return}
+  // потребности
+  const from=ndP==="month"?(()=>{const d=new Date();d.setDate(1);d.setHours(0,0,0,0);return d.getTime()})():0;
+  const es=main().filter(e=>(e.needs||[]).length&&e.ts>=from);const cc={},ic={};let tot=0;
+  es.forEach(e=>e.needs.forEach(id=>{const k=id.startsWith("x:")?"x":id[0];cc[k]=(cc[k]||0)+1;ic[id]=(ic[id]||0)+1;tot++}));
+  const head=`<section class="glass nh"><h2 class="serif">Мои потребности</h2><p class="note">Узнай, чего тебе больше всего хочется и что поможет почувствовать себя лучше</p><div class="seg" id="ndP"><button type="button" data-p="month" aria-pressed="${ndP==="month"}">Этот месяц</button><button type="button" data-p="all" aria-pressed="${ndP==="all"}">Всё время</button></div></section>`;
+  if(!tot){B.innerHTML=head+`<section class="glass"><p class="note">Пока нет данных. В новой записи нажми «Добавить потребность».</p></section>`;return}
+  const cats=[...LS.need.map(g=>({k:g.id,t:g[LG]})),{k:"x",t:"Другое"}].filter(c=>cc[c.k]).map(c=>({...c,v:cc[c.k],p:Math.round(cc[c.k]/tot*100)})).sort((x,y)=>y.v-x.v);
+  const items=Object.entries(ic).sort((x,y)=>y[1]-x[1]).slice(0,5);
+  const top=cats[0],topI=items[0];
+  B.innerHTML=head+`<section class="glass"><b class="ch">Самая частая потребность</b><div class="bigT">${esc(top.t)}</div><div class="bigN">${top.p}%</div></section>
+    <section class="glass"><b class="ch">Статистика по категориям</b>${bars(cats.map(c=>({t:c.t,w:c.p,s:c.p+"%"})))}</section>
+    <section class="glass"><b class="ch">Что чаще всего хотелось?</b><ol class="top5">${items.map(([id,n])=>`<li data-tap="${esc(id)}" role="button" tabindex="0"><span>${esc(A.needName(id))}</span><b>${Math.round(n/tot*100)}%</b></li>`).join("")}</ol><small>Нажми на потребность — покажу подробнее</small></section>
+    <section class="glass ins"><b class="ch">Твой инсайт</b><p>${ndP==="month"?"В этом месяце":"Чаще всего"} тебе хотелось: <b>${esc(A.needName(topI[0]).toLowerCase())}</b>. Не забывай заботиться о себе ♡</p></section>`}
+$("slT").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;slT=b.dataset.t;renderSelf()};
+$("slBody").onclick=ev=>{const p=ev.target.closest("#ndP button");if(p){ndP=p.dataset.p;renderSelf();return}
+  const t=ev.target.closest("[data-tap]");if(!t)return;const id=t.dataset.tap,es=main().filter(e=>(e.needs||[]).includes(id)).sort((a,b)=>b.ts-a.ts);
+  const ok={yes:0,part:0,no:0};es.forEach(e=>{if(ok[e.needOk]!=null)ok[e.needOk]++});
+  $("needMH").textContent=A.needName(id);
+  $("needMB").innerHTML=`<p>Отмечено: <b>${es.length}</b> ${A.plural(es.length)}${es[0]?` · последний раз ${esc(A.fmt(es[0].ts))}`:""}</p>`+((ok.yes+ok.part+ok.no)?`<p>Удалось удовлетворить: ${A.okName("yes")} — <b>${ok.yes}</b>, ${A.okName("part").toLowerCase()} — <b>${ok.part}</b>, ${A.okName("no").toLowerCase()} — <b>${ok.no}</b></p>`:"")
+    +es.slice(0,5).map(e=>`<div class="mini2"><small>${esc(A.fmt(e.ts))}</small>${esc(A.sitOf(e)||A.trigOf(e)||"")}</div>`).join("");
+  $("needM").classList.add("on")};
+$("needMX").onclick=()=>$("needM").classList.remove("on");$("needM").onclick=ev=>{if(ev.target.id==="needM")$("needM").classList.remove("on")};
+
+/* ---------- колесо баланса ---------- */
+const SPH=["Эмоциональное состояние","Здоровье","Работа / учёба","Отношения","Саморазвитие","Отдых","Финансы","Социальная жизнь"];
+const WT={0:"Пять минут тишины без телефона — уже забота о себе.",1:"Стакан воды и короткая прогулка — маленький, но реальный шаг.",2:"Выбери одну маленькую задачу и закрой только её.",3:"Напиши тому, по кому скучаешь, — пары слов достаточно.",4:"Десять минут на то, что давно хотелось узнать.",5:"Запланируй отдых заранее — как встречу с собой.",6:"Посмотри на траты за неделю без оценки — просто чтобы знать.",7:"Позови кого-то на короткую прогулку или звонок."};
+const lastWheel=()=>X("wheel").sort((a,b)=>b.ts-a.ts)[0];
+const balTxt=a=>a>=8?"Отличный баланс ♡":a>=6.5?"Неплохой баланс ♡":a>=5?"Есть над чем поработать":"Сейчас непросто — будь к себе бережнее";
+let wv=null;
+function renderWheel(){const lw=lastWheel();if(!wv)wv=lw&&Array.isArray(lw.v)&&lw.v.length===8?[...lw.v]:SPH.map(()=>5);
+  if(!$("sliders").children.length)$("sliders").innerHTML=SPH.map((t,i)=>`<label><span>${esc(t)}</span><input type="range" min="1" max="10" step="0.5" value="${wv[i]}" data-i="${i}" aria-label="${esc(t)}"><b id="sv${i}">${wv[i]}</b></label>`).join("");
+  SPH.forEach((_,i)=>{const r=$("sliders").querySelector(`[data-i="${i}"]`);if(r&&+r.value!==wv[i])r.value=wv[i];$("sv"+i).textContent=wv[i]});
+  drawWheel();
+  $("wLast").textContent=lw?"последняя оценка: "+A.fmt(lw.ts):"ещё не сохраняли";
+  const hs=X("wheel").sort((a,b)=>b.ts-a.ts).slice(0,8);
+  $("wHist").innerHTML=hs.length?bars(hs.map(h=>({t:new Date(h.ts).toLocaleDateString("ru-RU",{day:"numeric",month:"short",year:"numeric"}),w:avg(h.v)*10,s:f1(avg(h.v))}))):`<p class="note">Сохрани первую оценку — здесь будет видно, как меняется баланс</p>`}
+function drawWheel(){const cx=340,cy=250,R=165,n=8,ang=i=>-Math.PI/2+i*2*Math.PI/n,pt=(i,r)=>[cx+r*Math.cos(ang(i)),cy+r*Math.sin(ang(i))];
+  let g="";for(let k=2;k<=10;k+=2)g+=`<polygon points="${SPH.map((_,i)=>pt(i,R*k/10).join(",")).join(" ")}" fill="none" stroke="rgba(255,190,210,${k===10?.35:.12})"/>`;
+  SPH.forEach((_,i)=>{const [x,y]=pt(i,R);g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(255,190,210,.12)"/>`});
+  g+=`<defs><radialGradient id="rg"><stop offset="0" stop-color="#E98CAF" stop-opacity=".15"/><stop offset="1" stop-color="#E98CAF" stop-opacity=".55"/></radialGradient></defs><polygon points="${SPH.map((_,i)=>pt(i,R*wv[i]/10).join(",")).join(" ")}" fill="url(#rg)" stroke="#F4B3CB" stroke-width="2.5" stroke-linejoin="round"/>`;
+  SPH.forEach((_,i)=>{const [x,y]=pt(i,R*wv[i]/10);g+=`<circle cx="${x}" cy="${y}" r="6" fill="#E98CAF" stroke="#13070C" stroke-width="2"/>`});
+  SPH.forEach((t,i)=>{const [x,y]=pt(i,R+40),a=Math.cos(ang(i)),anchor=Math.abs(a)<.3?"middle":a>0?"start":"end";const parts=t.length>12&&t.includes(" ")?[t.slice(0,t.indexOf(" ")),t.slice(t.indexOf(" ")+1)]:[t];
+    g+=`<text x="${x}" y="${y-(parts.length-1)*12}" text-anchor="${anchor}" class="wl">${parts.map((p,j)=>`<tspan x="${x}" dy="${j?24:0}">${esc(p)}</tspan>`).join("")}<tspan x="${x}" dy="26" class="wv">${wv[i]}</tspan></text>`});
+  $("radar").innerHTML=g;
+  const av=avg(wv),f=av/10,r=90,c=[120,125],P=a=>[c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)];
+  $("gauge").innerHTML=`<defs><linearGradient id="gg"><stop offset="0" stop-color="#7E2E4C"/><stop offset="1" stop-color="#F4B3CB"/></linearGradient></defs><path d="M${P(Math.PI)} A${r},${r} 0 0 1 ${P(2*Math.PI)}" fill="none" stroke="rgba(255,190,210,.12)" stroke-width="16" stroke-linecap="round"/><path d="M${P(Math.PI)} A${r},${r} 0 0 1 ${P(Math.PI+Math.PI*f)}" fill="none" stroke="url(#gg)" stroke-width="16" stroke-linecap="round"/><text x="120" y="112" text-anchor="middle" class="gb">${f1(av)}<tspan class="gs"> / 10</tspan></text>`;
+  $("gaugeT").textContent=balTxt(av);
+  const idx=wv.map((v,i)=>[i,v]).sort((a,b)=>b[1]-a[1]);
+  $("wBest").innerHTML=bars(idx.slice(0,3).map(([i,v])=>({t:SPH[i],w:v*10,s:v,c:"pos"})));$("wWorst").innerHTML=bars(idx.slice(-2).reverse().map(([i,v])=>({t:SPH[i],w:v*10,s:v})));
+  $("wTip").textContent=WT[idx[idx.length-1][0]]}
+$("sliders").oninput=ev=>{const i=+ev.target.dataset.i;if(isNaN(i))return;wv[i]=+ev.target.value;$("sv"+i).textContent=wv[i];drawWheel()};
+$("wSave").onclick=async()=>{try{await A.saveX("wheel-"+dk(Date.now()),{kind:"wheel",v:[...wv],ts:Date.now()});A.flash("Оценка сохранена ♡");renderWheel()}catch(e){A.flash("Не получилось сохранить")}};
+
+/* ---------- победы ---------- */
+function renderWins(){const n=superDays();$("wsN").textContent=n;$("wsT").textContent=dayWord(n)+", когда настроение было супер";
+  const ws=X("win").sort((a,b)=>b.ts-a.ts);
+  $("winList").innerHTML=ws.length?ws.map(w=>`<div class="wi" data-id="${esc(w.id)}"><span class="wst">★</span><div><div>${esc(w.t)}</div><small>${esc(A.fmt(w.ts))}</small></div><button type="button" class="ghost" data-del aria-label="Удалить">✕</button></div>`).join(""):`<p class="note" style="margin-top:12px">Здесь будут твои победы ♡</p>`}
+$("winAdd").onclick=async()=>{const t=$("winIn").value.trim();if(!t){$("winIn").focus();return}const ts=Date.now();
+  try{await A.saveX("w"+ts.toString(36),{kind:"win",t,ts});$("winIn").value="";A.flash("Победа записана ★");renderWins()}catch(e){A.flash("Не получилось сохранить")}};
+$("winList").onclick=async ev=>{const b=ev.target.closest("[data-del]");if(!b)return;const id=b.closest(".wi").dataset.id;
+  if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Точно?";setTimeout(()=>{if(b.isConnected){b.dataset.sure="";b.textContent="✕"}},3000);return}
+  try{await A.delX(id);renderWins()}catch(e){A.flash("Не получилось удалить")}};
+
+/* ---------- поддержка ---------- */
+let sup=null;
+function savePrefs(patch){const p={...(A.xtra.find(x=>x.kind==="prefs")||{}),...patch,kind:"prefs",ts:Date.now()};delete p.id;return A.saveX("prefs",p)}
+function renderSup(){const p=A.xtra.find(x=>x.kind==="prefs")||{};if(!sup)sup={letter:p.letter||"",insp:[...(p.insp||[])],cont:[...(p.cont||[])]};
+  if(document.activeElement!==$("supL"))$("supL").value=sup.letter;
+  $("supI").innerHTML=sup.insp.length?`<div class="chips">${sup.insp.map((t,i)=>`<button type="button" class="chip pos" data-di="${i}" aria-label="Убрать">${esc(t)} ✕</button>`).join("")}</div>`:`<p class="note">Музыка, люди, места, цитаты — всё, что даёт силы</p>`;
+  $("supC").innerHTML=sup.cont.map((c,i)=>`<div class="wi"><span class="wst">☏</span><div><div>${esc(c.n)}</div><small>${esc(c.p)}</small></div><button type="button" class="ghost" data-dc="${i}" aria-label="Удалить">✕</button></div>`).join("")}
+const supSave=async(msg)=>{sup.letter=$("supL").value;try{await savePrefs({letter:sup.letter,insp:sup.insp,cont:sup.cont});if(msg)A.flash(msg)}catch(e){A.flash("Не получилось сохранить")}};
+$("supIAdd").onclick=()=>{const v=$("supIIn").value.trim();if(!v)return;sup.insp.push(v);$("supIIn").value="";renderSup();supSave()};
+$("supCAdd").onclick=()=>{const n=$("supCN").value.trim(),p=$("supCP").value.trim();if(!n&&!p)return;sup.cont.push({n:n||p,p:n?p:""});$("supCN").value=$("supCP").value="";renderSup();supSave()};
+$("supI").onclick=ev=>{const b=ev.target.closest("[data-di]");if(!b)return;sup.insp.splice(+b.dataset.di,1);renderSup();supSave()};
+$("supC").onclick=ev=>{const b=ev.target.closest("[data-dc]");if(!b)return;sup.cont.splice(+b.dataset.dc,1);renderSup();supSave()};
+$("supSave").onclick=()=>supSave("Сохранено ♡");
+
+/* ---------- настройки: чувство по умолчанию ---------- */
+function renderDef(){const d=A.defEmo();$("defEmo").innerHTML=LS.emo.map(x=>`<button type="button" class="chip${x.dark?"":" pos"}" data-e="${x.id}" aria-pressed="${x.id===d}">${esc(x[LG])}</button>`).join("")}
+$("defEmo").onclick=async ev=>{const b=ev.target.closest("[data-e]");if(!b)return;const e=b.dataset.e;try{localStorage.setItem("ad_emo",e)}catch(_){}
+  if(!A.editing){A.setEmo0(e);A.renderV2()}renderDef();try{await savePrefs({emo:e});A.flash("По умолчанию: "+A.emoName(e).toLowerCase())}catch(_){A.flash("Сохранено только на этом устройстве")}};
+
+/* ---------- PDF для психолога ---------- */
+$("pdfB").onclick=async()=>{if(!A.online){A.go("psy");return}$("pdfB").disabled=true;
+  try{const r=await A.api("POST","/api/shares",{days:30,expires_days:1});const tg=window.Telegram&&Telegram.WebApp;
+    if(tg&&tg.openLink)tg.openLink(r.url);else window.open(r.url,"_blank");A.flash("Открыл таблицу — нажми там «Распечатать / PDF». Ссылка живёт сутки")}
+  catch(e){A.flash(e&&e.status===400?"Слишком много ссылок — закрой старые в разделе «Психологу»":"Не получилось — попробуй в разделе «Психологу»")}
+  $("pdfB").disabled=false};
+
+/* ---------- обновление экранов ---------- */
+const R={home:renderHome,state:renderState,self:renderSelf,wheel:renderWheel,wins:renderWins,sup:renderSup,set:renderDef};
+window.__v2=s=>{if(R[s])R[s]()};
+window.__v2refresh=()=>{try{const s=A.cur;if(s==="home"||R[s]&&s!=="sup")R[s]&&R[s]();if(s!=="home")renderHome()}catch(e){console.error(e)}};
+renderHome();renderDef();
+}
+</script>
 <style id="design">
 /* ===== Дизайн-слой «Тихая тетрадь» — правила в DESIGN.md ===== */
 :root{
@@ -1184,6 +1507,225 @@ nav.tabs button[aria-current=page] svg{background:var(--gs)}
 /* заголовки внутри экранов */
 .scr h2,.wrap h2{font-size:18px;font-weight:700;letter-spacing:-.01em}
 .note,small{color:var(--mut)}
+</style>
+<style id="v2">
+/* ===== Редизайн v2: тёмная слива, стекло, розовый акцент (docs/redesign-v2) ===== */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;
+  --bg:#13070C;--card:#1E0D15;--gs:rgba(255,214,226,.08);--line:rgba(255,190,210,.16);--ink:#F6E9EE;--mut:#BFA2AE;
+  --g:#E98CAF;--gi:#2A0E1A;--acc:#E98CAF;--acc-ink:#2A0E1A;--rose:#E98CAF;--rose2:#F4B3CB;--deep:#7E2E4C;--glass:rgba(255,214,226,.05);
+  --serif:"Cormorant Garamond","Playfair Display",Georgia,"Times New Roman",serif;
+  --hand:"Marck Script","Caveat","Segoe Script","Snell Roundhand","Dancing Script","Bradley Hand",cursive;
+  --r-lg:24px;--r-md:18px;--r-sm:14px;--lift:none}
+html{background:#13070C}
+body{background:radial-gradient(120% 60% at 80% -10%,rgba(126,46,76,.55),transparent 60%),radial-gradient(90% 50% at -10% 30%,rgba(90,25,52,.45),transparent 60%),radial-gradient(80% 50% at 110% 90%,rgba(126,46,76,.3),transparent 60%),#13070C fixed;color:var(--ink)}
+.amb{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.amb .spr{position:absolute;left:-40px;bottom:-30px;width:min(46vw,300px);opacity:.22}
+header,.wrap,nav.tabs{position:relative;z-index:1}
+header{background:transparent!important}
+header .back{background:var(--gs);color:var(--ink)}
+header h1,#hTitle,.scr h2,.wrap h2,.fin-in h2,.serif{font-family:var(--serif);font-weight:600;letter-spacing:0}
+#hTitle{font-size:24px}
+/* стекло */
+.f,.sec,.tile,.e,.rep,.op,.big,.shi,.glass,.cal.card,.stat,.dwc{background:var(--glass)!important;border:1px solid var(--line)!important;border-radius:var(--r-lg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:none}
+.glass{padding:16px;margin-top:12px;display:block}
+.glass .ch,b.ch{display:block;font-family:var(--serif);font-size:19px;font-weight:600;margin-bottom:8px}
+.fin-in{background:#1E0D15;border:1px solid var(--line);border-bottom:0}
+/* кнопки */
+.save{background:linear-gradient(135deg,#F4B3CB,#E98CAF 55%,#B4577D);color:#2A0E1A;border:0;border-radius:999px;font-weight:800;min-height:48px;width:100%;margin-top:12px;box-shadow:0 8px 24px -10px rgba(233,140,175,.6)}
+.save.alt{background:var(--gs);color:var(--rose2)}
+.ghost{background:var(--gs);color:var(--ink);border:0;min-height:40px}
+.ghost.prim,.prim{background:var(--rose)!important;color:#2A0E1A!important}
+.link{color:var(--rose2)}
+.chip{background:var(--gs);color:var(--ink);border:1px solid var(--line)}
+.chip[aria-pressed=true],.chip.on{background:rgba(233,140,175,.22);border-color:var(--rose);color:#fff}
+.chip.pos[aria-pressed=true]{background:rgba(159,215,179,.18);border-color:#9FD7B3}
+.seg{background:var(--gs);border-radius:999px;padding:4px;display:flex;gap:4px;flex-wrap:wrap}
+.seg button{flex:1;border:0;background:transparent;border-radius:999px;color:var(--mut);min-height:40px;font-weight:600;font-size:13.5px;padding:0 10px}
+.seg button[aria-pressed=true]{background:rgba(233,140,175,.25);color:#fff;box-shadow:inset 0 0 0 1px var(--rose)}
+textarea,input[type=text],input[type=datetime-local],input:not([type]){background:rgba(0,0,0,.25)!important;color:var(--ink);border:1px solid var(--line)!important;border-radius:var(--r-sm)}
+textarea:focus,input:focus{border-color:var(--rose)!important;box-shadow:0 0 0 3px rgba(233,140,175,.18)!important;outline:none}
+.lv{background:var(--gs);color:var(--ink)}
+.sec.done .si{background:var(--rose);color:#2A0E1A}
+.sec .si{background:var(--gs);color:var(--rose2)}
+/* шапка с меню */
+#menuB{flex:none}
+/* главная */
+.hello{position:relative;padding:8px 0 4px;min-height:96px}
+.hello .candle{position:absolute;right:4px;top:-6px;width:56px;height:104px;opacity:.95}
+.hi{font-family:var(--hand);font-size:40px;line-height:1.1;color:var(--rose2)}
+.hi .hrt{color:var(--rose)}
+.hisub{margin:6px 70px 0 0;color:var(--mut);font-size:14.5px}
+.moodc{text-align:center}
+.moodc b{font-family:var(--serif);font-size:19px;font-weight:600}
+.moods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 6px}
+.mood{border:0;background:transparent;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;min-height:76px;padding:4px 0;border-radius:16px}
+.mood i{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--gs);border:1px solid var(--line);color:var(--rose2)}
+.mood i svg{width:32px;height:32px}
+.mood[aria-pressed=true]{color:#fff}
+.mood[aria-pressed=true] i{background:linear-gradient(135deg,#F4B3CB,#E98CAF);color:#2A0E1A;border-color:transparent;box-shadow:0 0 18px rgba(233,140,175,.5)}
+.quick{width:100%;display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border-radius:var(--r-md);border:1px dashed var(--line);background:transparent;color:var(--ink);text-align:left;min-height:56px}
+.quick svg{width:24px;height:24px;color:var(--rose)}
+.quick b{display:block;font-size:15px}
+.tile{position:relative;min-height:118px;padding:14px;color:var(--ink)}
+.tile .tic{width:30px;height:30px;color:var(--rose)}
+.tile b{display:block;font-family:var(--serif);font-size:18px;font-weight:600;line-height:1.15}
+.tile small{display:block;margin-top:2px;font-size:12.5px;line-height:1.3}
+.tile .arr,.progh .arr{font-style:normal;color:var(--rose);position:absolute;right:14px;top:12px;font-size:18px}
+.prog{cursor:pointer;position:relative}
+.progh{display:flex;justify-content:space-between;align-items:center}
+.progh b{font-family:var(--serif);font-size:19px;font-weight:600}
+.progb{display:flex;align-items:center;gap:16px;margin-top:10px}
+.ring{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;width:104px}
+.ring svg{width:84px;height:84px}
+.ring text{fill:var(--ink);font:700 17px system-ui,sans-serif}
+.ring small{font-size:11px;text-align:center}
+.phrase{font-family:var(--hand);font-size:26px;line-height:1.2;color:var(--rose2)}
+.stat .stt{display:block;font-size:13px;color:var(--mut);font-weight:600;margin-bottom:6px}
+.stat{padding:14px;margin-top:12px}
+/* боковое меню */
+#side{position:fixed;inset:0;z-index:30;background:rgba(8,2,5,.6);display:flex}
+#side[hidden]{display:none}
+.sd-in{width:min(86vw,340px);height:100%;overflow:auto;background:linear-gradient(180deg,#24101A,#16080F);border-right:1px solid var(--line);padding:16px 14px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
+.sd-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sd-h b{flex:1;font-family:var(--serif);font-size:19px;font-weight:600}
+.sd-h .logo{color:var(--rose);font-size:24px}
+#side nav{display:grid;gap:6px}
+#side nav button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:16px;padding:8px;color:var(--ink);min-height:54px}
+#side nav button[aria-current=page]{background:var(--gs);border-color:var(--line)}
+#side nav i{width:38px;height:38px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--gs);border:1px solid var(--line);color:var(--rose)}
+#side nav i svg{width:21px;height:21px}
+#side nav span{flex:1;min-width:0}
+#side nav b{display:block;font-size:15px}
+#side nav small{display:block;font-size:12px}
+#side nav em{font-style:normal;color:var(--mut);font-size:20px}
+.sd-f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.sd-f button{display:flex;align-items:center;gap:8px;justify-content:center;background:var(--gs);border:0;border-radius:14px;color:var(--ink);min-height:44px;font-weight:600}
+.sd-f svg{width:18px;height:18px;color:var(--rose)}
+body.side-on{overflow:hidden}
+/* нижнее меню: 5 пунктов */
+nav.tabs{background:rgba(22,8,14,.92)!important;border-top:1px solid var(--line)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+nav.tabs .in{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+nav.tabs button{font-size:10.5px!important;line-height:1.15;text-align:center;padding:0 2px;color:var(--mut)}
+nav.tabs button svg{width:22px;height:22px;padding:3px 12px!important}
+nav.tabs button[aria-current=page]{color:var(--rose2)!important}
+nav.tabs button[aria-current=page] svg{background:rgba(233,140,175,.2)!important}
+/* запись */
+.pickb{width:100%;text-align:left;border:1px dashed var(--rose);background:rgba(233,140,175,.08);color:var(--rose2);border-radius:14px;min-height:46px;padding:8px 12px;font-weight:700;margin-bottom:8px}
+.pickb small{color:var(--mut);font-weight:500}
+.picked .chips{margin:0 0 10px}
+.emo{border:1px solid var(--line);background:var(--gs);color:var(--rose2);border-radius:999px;min-height:38px;padding:0 14px;font-weight:700;margin:4px 0 10px}
+.emopick .chips,.xs .chips{margin-bottom:10px}
+.xs{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.xs .lab{display:flex;align-items:center;gap:10px}
+.xs .lab small{flex:1}
+.lvc .sc-l{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:6px}
+#addScale{margin-top:12px;min-height:40px}
+.fold summary,.pg summary,.dg summary,.calf2 summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:40px}
+.fold summary::-webkit-details-marker,.pg summary::-webkit-details-marker,.dg summary::-webkit-details-marker,.km summary::-webkit-details-marker{display:none}
+.fold .chev,.pg .chev,.dg .chev,.calf2 .chev{margin-left:auto;transition:transform .2s;color:var(--mut)}
+.fold[open]>summary .chev,.pg[open]>summary .chev,.dg[open]>summary .chev,.calf2[open]>summary .chev{transform:rotate(90deg)}
+#bFold{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:4px 12px}
+#bFold small{color:var(--mut)}
+/* листы */
+#pick,#needM{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:20;align-items:flex-end;justify-content:center}
+#pick.on,#needM.on{display:flex}
+.pg{border-bottom:1px solid var(--line);padding:4px 0}
+.pg summary{font-weight:700;color:var(--rose2)}
+.pg .chips{padding:4px 0 8px}
+.pickf{position:sticky;bottom:-22px;background:#1E0D15;padding:10px 0 4px;margin-top:8px;border-top:1px solid var(--line)}
+.pickf small{display:block;min-height:18px}
+.addr{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.addr input{flex:1 1 140px;min-height:44px;padding:0 12px;font-size:15px;min-width:0}
+.addr button{min-height:44px;padding:0 16px}
+/* мой дневник */
+.hf{margin-bottom:4px}
+.hf button{flex:1 1 40%}
+.ldk{padding:14px}
+.ldh{display:flex;justify-content:space-between;font-size:14px}
+.ldh b{font-size:18px}
+.ldh span:first-child b{color:#9FD7B3}.ldh span:last-child b{color:var(--rose)}
+.ldb{height:10px;border-radius:999px;background:var(--rose);overflow:hidden;margin:8px 0 4px}
+.ldb i{display:block;height:100%;background:#9FD7B3}
+.calf2{margin-top:12px;border:1px solid var(--line);border-radius:var(--r-lg);padding:4px 14px;background:var(--glass)}
+.calf2 .cal.card{border:0!important;background:transparent!important;padding:0;margin:4px 0 10px}
+.dg{margin-top:14px}
+.dg>summary{padding:4px 2px}
+.dg>summary b{font-family:var(--serif);font-size:19px;font-weight:600}
+.dg>summary small{color:var(--mut)}
+.e{position:relative;grid-template-columns:44px 1fr 36px!important;border-radius:var(--r-md)!important}
+.e.t-light{border-left:3px solid #9FD7B3!important}
+.e.t-dark{border-left:3px solid var(--rose)!important}
+.e .emt{color:var(--rose2)}
+.km{position:relative}
+.km summary{list-style:none;width:36px;height:36px;display:grid;place-items:center;border-radius:12px;cursor:pointer;color:var(--mut);font-size:20px;font-weight:800}
+.km[open] summary{background:var(--gs)}
+.kmm{position:absolute;right:0;top:40px;z-index:5;background:#2A1420;border:1px solid var(--line);border-radius:14px;padding:6px;display:grid;gap:6px;min-width:140px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.fab{position:fixed;right:max(18px,calc(50vw - 340px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:7;width:58px;height:58px;border-radius:50%;border:0;background:linear-gradient(135deg,#F4B3CB,#E98CAF 55%,#B4577D);color:#2A0E1A;display:grid;place-items:center;box-shadow:0 10px 28px -6px rgba(233,140,175,.7)}
+.fab svg{width:26px;height:26px}
+body.kb-open .fab{display:none}
+/* аналитика */
+.bar{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 42px;align-items:center;gap:10px;margin:8px 0;font-size:13.5px}
+.bar>div{overflow:hidden;text-overflow:ellipsis}
+.bar i{height:8px;border-radius:999px;background:var(--gs);overflow:hidden;display:block}
+.bar i b{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7E2E4C,#E98CAF)}
+.bar.pos i b{background:linear-gradient(90deg,#3d7a57,#9FD7B3)}
+.bar span{text-align:right;font-weight:700}
+.bar[data-tap]{cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.kpi{background:var(--gs);border-radius:16px;padding:10px;text-align:center}
+.kpi b{display:block;font-size:22px;font-family:var(--serif)}
+.kpi b small{font-size:12px;color:var(--mut)}
+.kpi span{font-size:12px;color:var(--mut)}
+.bigN{font-family:var(--serif);font-size:42px;font-weight:600;color:var(--rose2);line-height:1.1}
+.bigN small{font-size:16px;color:var(--mut)}
+.bigT{font-size:17px;font-weight:700}
+.dl{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.dl.up{background:rgba(159,215,179,.15);color:#9FD7B3}.dl.dn{background:rgba(233,140,175,.15);color:var(--rose)}
+.chart{width:100%;height:180px;display:block;margin-top:6px}
+.chart .ax{fill:var(--mut);font-size:10px}
+#stTags{margin-top:4px}
+.dwrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.donut{width:140px;height:140px;flex:none}
+.donut .dn{fill:var(--ink);font:700 24px system-ui,sans-serif}.donut .ds{fill:var(--mut);font-size:11px}
+.lgd2{display:grid;gap:6px;flex:1;min-width:160px;font-size:13.5px}
+.lgd2 span{display:flex;align-items:center;gap:8px}
+.lgd2 i{width:10px;height:10px;border-radius:50%;flex:none}
+.lgd2 b{margin-left:auto}
+.tip{margin:10px 0 0;padding:12px;border-radius:14px;background:rgba(233,140,175,.08);border:1px solid var(--line);font-size:14px}
+.top5{margin:0;padding:0;list-style:none;counter-reset:t}
+.top5 li{counter-increment:t;display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer;min-height:24px}
+.top5 li::before{content:counter(t);width:24px;height:24px;border-radius:50%;background:var(--gs);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--rose2);flex:none}
+.top5 li span{flex:1}
+.top5 li b{color:var(--rose2)}
+.ins p{margin:0;font-size:14.5px}
+.nh h2{margin:0 0 4px;font-size:26px}
+.nh .seg{margin-top:10px}
+.mini2{padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.mini2 small{display:block}
+/* колесо */
+.radar{width:100%;height:auto;display:block}
+.radar .wl{fill:var(--ink);font-size:20px}
+.radar .wv{fill:var(--rose);font-weight:800}
+.gaugec{text-align:center}
+.gaugec svg{width:220px;max-width:100%;height:auto}
+.gaugec .gb{fill:var(--ink);font:600 38px Georgia,serif}.gaugec .gs{fill:var(--mut);font-size:16px}
+.gaugec b{display:block;font-family:var(--serif);font-size:20px}
+.sliders{display:grid;gap:10px}
+.sliders label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 34px;align-items:center;gap:10px;font-size:14px}
+.sliders b{text-align:right;color:var(--rose2)}
+input[type=range]{accent-color:var(--rose);width:100%;min-height:36px}
+/* победы и поддержка */
+.winc{display:flex;align-items:center;gap:16px}
+.winc .bigN{font-size:56px}
+.winc b{display:block;font-size:16px}
+.wi{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.wi>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.wi small{display:block}
+.wst{width:34px;height:34px;border-radius:50%;background:rgba(233,140,175,.15);color:var(--rose);display:grid;place-items:center;flex:none}
+.wi .ghost{min-width:40px}
+#supL,#winIn{width:100%;box-sizing:border-box;padding:10px 12px;font:inherit}
+.note,small{color:var(--mut)}
+.pdfb{margin:12px 0 0}
 </style>
 </body>
 </html>
