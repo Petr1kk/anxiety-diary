@@ -665,7 +665,39 @@ def day_key(e: dict) -> str:
     return datetime.fromtimestamp(e.get("ts", 0) / 1000, TZ).strftime("%Y-%m-%d")
 
 
-def entry_cells(e: dict, esc) -> str:
+def _load_lists() -> dict:
+    try:
+        t = (STATIC / "lists.js").read_text(encoding="utf-8")
+        return json.loads(t[t.index("{"):t.rindex("}") + 1])
+    except Exception:
+        log.warning("lists.js not loaded")
+        return {"emo": [], "trig": [], "need": [], "ok": {}}
+
+
+LISTS = _load_lists()
+
+
+def list_name(kind: str, pid, lang: str = "ru") -> str:
+    """Название пункта из lists.js: "r3" → текст; "x:свой" → свой текст."""
+    if not isinstance(pid, str):
+        return ""
+    if pid.startswith("x:"):
+        return pid[2:]
+    li = 1 if lang == "uk" else 0
+    for c in LISTS.get(kind, []):
+        if pid[:1] == c.get("id") and pid[1:].isdigit() and int(pid[1:]) < len(c.get("items", [])):
+            return c["items"][int(pid[1:])][li]
+    return ""
+
+
+def emo_name(eid, lang: str = "ru") -> str:
+    for x in LISTS.get("emo", []):
+        if x.get("id") == eid:
+            return x.get("uk" if lang == "uk" else "ru", "")
+    return ""
+
+
+def entry_cells(e: dict, esc, lang: str = "ru") -> str:
     """Строка таблицы как в листке психолога. Слова пользователя — в ячейках class="u" (их не переводим)."""
     if e.get("kind") == "day":
         b = DAY_BG.get(e.get("bg")) or ("Фон не отмечен", "#9aa79f")
@@ -679,7 +711,7 @@ def entry_cells(e: dict, esc) -> str:
             lab = BG_SHORT.get(n.get("bg"), "")
             items.append(f'<span class="t">{tm}</span> {esc(lab)}' + (f': <span class="u">{esc(str(n.get("x")))}</span>' if n.get("x") else ""))
         y, mo, d = (day_key(e).split("-") + ["", "", ""])[:3]
-        return (f'<tr class="dayrow"><td class="dt">{esc(f"{d}.{mo}")}</td><td colspan="6"><span class="bgdot" style="background:{b[1]}"></span>'
+        return (f'<tr class="dayrow"><td class="dt">{esc(f"{d}.{mo}")}</td><td colspan="8"><span class="bgdot" style="background:{b[1]}"></span>'
                 f'<b>Фон дня:</b> {esc(b[0])}' + ("<br>" + "<br>".join(items) if items else "") + "</td></tr>")
     dt = datetime.fromtimestamp(e.get("ts", 0) / 1000, TZ)
     when = f'{dt:%d.%m}<br><span class="t">{dt:%H:%M}</span>'
@@ -702,13 +734,29 @@ def entry_cells(e: dict, esc) -> str:
     if any(isinstance(v, dict) for v in e.get("voice", [])):
         note.append('<span class="t">есть голосовая (в дневнике владельца)</span>')
     cell = lambda v: f'<td class="u">{esc(v)}</td>'  # noqa: E731
-    return (f'<tr><td class="dt">{when}</td>{cell(val(e, "sitQ", "sit"))}{cell(body_val(e))}{cell(val(e, "thQ", "th"))}'
-            f'<td class="lv"><span style="background:{lc}">{esc(lvl)}</span></td>{cell(val(e, "help", "helpT"))}'
+    names = lambda kind, ids: ", ".join(n for n in (list_name(kind, i, lang) for i in (ids if isinstance(ids, list) else [])) if n)  # noqa: E731
+    trig = names("trig", e.get("trig"))
+    need = names("need", e.get("needs"))
+    ok = LISTS.get("ok", {}).get(e.get("needOk")) if need else None
+    if ok:
+        need += f" ({ok[1 if lang == 'uk' else 0]})"
+    emo = e.get("emo")
+    lv_html = f'<span style="background:{lc}">{esc(lvl)}</span>'
+    if emo and emo != "anx" and emo_name(emo, lang):
+        lv_html = f'<span class="u">{esc(emo_name(emo, lang))}</span><br>' + lv_html
+    extra = []
+    for sc in (e.get("scales") if isinstance(e.get("scales"), list) else []):
+        if isinstance(sc, dict) and emo_name(sc.get("e"), lang) and isinstance(sc.get("v"), (int, float)):
+            extra.append(f'{emo_name(sc["e"], lang)} {sc["v"]}')
+    if extra:
+        lv_html += '<br><span class="u">' + esc(", ".join(extra)) + '</span>'
+    return (f'<tr><td class="dt">{when}</td>{cell(val(e, "sitQ", "sit"))}{cell(trig)}{cell(body_val(e))}{cell(val(e, "thQ", "th"))}'
+            f'<td class="lv">{lv_html}</td>{cell(val(e, "help", "helpT"))}{cell(need)}'
             f'<td class="u">{"<br>".join(note)}</td></tr>')
 
 
-TABLE_HEAD = ('<table class="sheet"><thead><tr><th>Дата</th><th>Ситуация / Триггер</th><th>Что я чувствую в теле</th>'
-              '<th>Какие мысли были?</th><th>Уровень тревоги (0–10)</th><th>Что помогло / Что я сделал?</th>'
+TABLE_HEAD = ('<table class="sheet"><thead><tr><th>Дата</th><th>Ситуация</th><th>Триггер</th><th>Что я чувствую в теле</th>'
+              '<th>Какие мысли были?</th><th>Уровень тревоги (0–10)</th><th>Что помогло / Что я сделал?</th><th>Потребности</th>'
               '<th>Комментарий</th></tr></thead><tbody>')
 
 
@@ -750,8 +798,9 @@ async def share_page(request):
             await bot.send_message(s["uid"], "👀 Ссылку для психолога только что открыли впервые.")
         except Exception:
             pass
+    lang = db.get_lang(s["uid"]) or "ru"
     rows = [e for e in db.list_entries(s["uid"])
-            if not s["days"] or e.get("ts", 0) >= (time.time() - s["days"] * 86400) * 1000]
+            if e.get("kind") in (None, "", "day") and (not s["days"] or e.get("ts", 0) >= (time.time() - s["days"] * 86400) * 1000)]
     rows.sort(key=lambda e: (day_key(e), 0 if e.get("kind") == "day" else 1, e.get("ts", 0)))
     esc = html.escape
     lv = [e["level"] for e in rows if isinstance(e.get("level"), int)]
@@ -765,11 +814,11 @@ async def share_page(request):
         by_day: dict[str, list] = {}
         for e in rows:
             by_day.setdefault(day_key(e), []).append(e)
-        table = TABLE_HEAD + "".join(entry_cells(e, esc) for e in rows) + "</tbody></table>"
+        table = TABLE_HEAD + "".join(entry_cells(e, esc, lang) for e in rows) + "</tbody></table>"
         months = sorted({k[:7] for k in by_day} | {datetime.now(TZ).strftime("%Y-%m")})
         cal = "".join(month_grid(int(k[:4]), int(k[5:]), by_day) for k in months)
         days = "".join(f'<section class="dayv" data-d="{k}" hidden><h3>{k[8:]}.{k[5:7]}.{k[:4]}</h3><div class="tw">'
-                       + TABLE_HEAD + "".join(entry_cells(e, esc) for e in v) + "</tbody></table></div></section>"
+                       + TABLE_HEAD + "".join(entry_cells(e, esc, lang) for e in v) + "</tbody></table></div></section>"
                        for k, v in by_day.items())
         body = (f'<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">Таблица</button>'
                 f'<button type="button" role="tab" data-v="cal" aria-selected="false">Календарь</button>'
@@ -797,7 +846,7 @@ main{padding:10px max(4vw,14px) 40px}
 .tabs [aria-selected=true]{background:var(--g);color:light-dark(#fff,#0E1714)}
 .pr{margin-left:auto;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
 .tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
-table.sheet{border-collapse:collapse;width:100%;min-width:900px;font-size:14px}
+table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 .sheet th{background:var(--gs);text-align:left;font-weight:700;padding:10px;border-bottom:1px solid var(--line);vertical-align:bottom;font-size:13px}
 .sheet td{padding:10px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 .sheet td+td,.sheet th+th{border-left:1px solid var(--line)}
@@ -880,6 +929,12 @@ async def index(request):
     return resp
 
 
+async def lists_js(request):
+    resp = web.FileResponse(STATIC / "lists.js", headers={"Content-Type": "application/javascript; charset=utf-8"})
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 REPO_URL = "https://github.com/Petr1kk/anxiety-diary"
 GIT_COMMIT = "".join(ch for ch in os.environ.get("GIT_COMMIT", "") if ch.isalnum())[:12]
 
@@ -900,6 +955,7 @@ def make_app() -> web.Application:
     app = web.Application(middlewares=[auth_mw], client_max_size=16 * 1024 * 1024)
     app.router.add_get("/", index)
     app.router.add_get("/uk", index_uk)
+    app.router.add_get("/lists.js", lists_js)
     app.router.add_get("/api/lang", api_lang_get)
     app.router.add_put("/api/lang", api_lang_set)
     app.router.add_get("/health", health)
