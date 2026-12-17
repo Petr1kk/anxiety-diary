@@ -19,13 +19,14 @@ from zoneinfo import ZoneInfo
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
-                           MenuButtonWebApp, Message, WebAppInfo)
+                           ChatMemberUpdated, MenuButtonWebApp, Message, WebAppInfo)
 from aiohttp import web
 
 from auth import validate_init_data
 from db import DB
 import transcribe
 import uk_bot
+import patchnote
 from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -244,6 +245,83 @@ def stats_text(now: datetime, today: bool = False) -> str:
             f"Активных за 7 дней: {s['wau']}\n"
             f"Записей за день: {s['entries']}\n"
             f"Записей всего: {s['entries_total']} (в процессе: {s['open']})")
+
+
+# ---------------------------------------------------------------- патчноуты в канал
+
+PATCH_DIR = Path(DB_PATH).parent / "patchnote"
+
+
+def patch_stats() -> dict:
+    now = datetime.now(TZ)
+    day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return db.stats(day0.strftime("%Y-%m-%d"), (day0 - timedelta(days=6)).strftime("%Y-%m-%d"),
+                    int(day0.timestamp() * 1000), int((day0 + timedelta(days=1)).timestamp() * 1000), ADMINS)
+
+
+async def patch_send(force: bool = False) -> str:
+    try:
+        return await patchnote.send(bot, db, PATCH_DIR, patch_stats, force)
+    except Exception as e:
+        log.warning("patchnote failed: %s", e)
+        return "ошибка отправки: " + type(e).__name__
+
+
+async def patch_connect(chat_id: int) -> None:
+    db.set_meta("patch_chat", str(chat_id))
+    db.set_meta("patch_last", "")
+    try:
+        await bot.send_message(chat_id, "✅ Канал подключён. Сюда будут приходить патчноуты после каждого обновления.")
+    except Exception:
+        log.warning("patch channel hello failed")
+    await patch_send()
+
+
+@dp.my_chat_member()
+async def on_my_member(u: ChatMemberUpdated):
+    """Разработчик добавил бота админом в канал — подключаем его для патчноутов."""
+    if (u.chat.type == "channel" and u.from_user and u.from_user.id in ADMINS
+            and u.new_chat_member.status == "administrator"):
+        await patch_connect(u.chat.id)
+
+
+@dp.channel_post(F.text.startswith("/patchnotes"))
+async def on_patch_cmd(m: Message):
+    """Команда в канале: подключить канал (если разработчик в нём админ)."""
+    try:
+        admins = {a.user.id for a in await bot.get_chat_administrators(m.chat.id)}
+    except Exception:
+        return
+    if not admins & ADMINS:
+        return
+    try:
+        await m.delete()
+    except Exception:
+        pass
+    await patch_connect(m.chat.id)
+
+
+@dp.message(Command("patchnote"))
+async def cmd_patchnote(m: Message):
+    """Разработчику: отправить последний патчноут в канал ещё раз."""
+    if m.from_user.id not in ADMINS:
+        return
+    await m.answer("Патчноут: " + await patch_send(force=True))
+
+
+async def patch_on_start() -> None:
+    await asyncio.sleep(5)
+    res = await patch_send()
+    if res == "канал не подключён" and (PATCH_DIR / "patchnote.json").exists() \
+            and db.get_meta("patch_hint") != "1":
+        db.set_meta("patch_hint", "1")
+        for a in ADMINS:
+            try:
+                await bot.send_message(a, "🛠 Патчноут готов, но канал ещё не подключён.\n"
+                                          "Напиши в своём канале (где бот админ) команду /patchnotes — "
+                                          "бот подключит канал и пришлёт туда сводку.")
+            except Exception:
+                log.warning("patch hint failed")
 
 
 @dp.message(Command("reminders"))
@@ -1065,6 +1143,7 @@ async def main():
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
     log.info("web on :%s, webapp url %s", PORT, WEBAPP_URL or "(не задан)")
     asyncio.create_task(reminders_loop())
+    asyncio.create_task(patch_on_start())
     await dp.start_polling(bot)
 
 
