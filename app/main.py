@@ -891,13 +891,26 @@ async def share_page(request):
             if e.get("kind") in (None, "", "day") and (not s["days"] or e.get("ts", 0) >= (time.time() - s["days"] * 86400) * 1000)]
     rows.sort(key=lambda e: (day_key(e), 0 if e.get("kind") == "day" else 1, e.get("ts", 0)))
     esc = html.escape
+    since = (time.time() - s["days"] * 86400) * 1000 if s["days"] else 0
+    xtra = [e for e in db.list_entries(s["uid"]) if e.get("ts", 0) >= since]
+    wins = sorted((e for e in xtra if e.get("kind") == "win" and str(e.get("t", "")).strip()), key=lambda e: -e.get("ts", 0))
+    super_days = len({day_key(e) for e in xtra if e.get("kind") == "mood" and e.get("v") == 5})
+    wins_html = (f'<p class="wsum"><b>{len(wins)}</b> побед · <b>{super_days}</b> дней, когда настроение было супер</p>'
+                 + (('<ul class="wins">' + "".join(
+                     f'<li><span class="wd">{datetime.fromtimestamp(e["ts"] / 1000, TZ).strftime("%d.%m.%Y %H:%M")}</span>'
+                     f'<span class="u">{esc(str(e["t"]))}</span></li>' for e in wins) + '</ul>')
+                    if wins else '<p class="empty">За этот период побед не записано.</p>'))
     lv = [e["level"] for e in rows if isinstance(e.get("level"), int)]
     sub = (f"{'Последние ' + str(s['days']) + ' дней' if s['days'] else 'Все записи'} · записей: {sum(1 for e in rows if e.get('kind') != 'day')}"
            + (f" · средний уровень: {sum(lv) / len(lv):.1f}" if lv else "")
            + (lambda c: f" · фон дней: нормально {c[1]}, есть тревога {c[2]}, тяжело {c[3]}" if sum(c.values()) else "")(
                {k: sum(1 for e in rows if e.get("kind") == "day" and e.get("bg") == k) for k in (1, 2, 3)}))
+    wins_tab = (f'<button type="button" role="tab" data-v="wins" aria-selected="false">Победы ({len(wins)})</button>')
+    wins_view = f'<div class="view" data-v="wins" hidden><h2 class="ph">Победы</h2>{wins_html}</div>'
     if not rows:
-        body = '<p class="empty">За этот период записей нет.</p>'
+        body = (f'<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">Записи</button>'
+                f'{wins_tab}<button type="button" class="pr" onclick="window.print()">Распечатать / PDF</button></div>'
+                f'<div class="view" data-v="table"><p class="empty">За этот период записей нет.</p></div>{wins_view}')
     else:
         by_day: dict[str, list] = {}
         for e in rows:
@@ -909,12 +922,12 @@ async def share_page(request):
                        + TABLE_HEAD + "".join(entry_cells(e, esc, lang) for e in v) + "</tbody></table></div></section>"
                        for k, v in by_day.items())
         body = (f'<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">Таблица</button>'
-                f'<button type="button" role="tab" data-v="cal" aria-selected="false">Календарь</button>'
+                f'<button type="button" role="tab" data-v="cal" aria-selected="false">Календарь</button>{wins_tab}'
                 f'<button type="button" class="pr" onclick="window.print()">Распечатать / PDF</button></div>'
                 f'<div class="view" data-v="table"><div class="tw">{table}</div></div>'
                 f'<div class="view" data-v="cal" hidden><div class="cal">{cal}</div>'
                 f'<p class="hint" id="calHint">Нажми на день с записями, чтобы их увидеть.</p>{days}'
-                f'<p class="legend"><span class="lg"></span> 0 → 10 уровень · полоска снизу — фон дня</p></div>')
+                f'<p class="legend"><span class="lg"></span> 0 → 10 уровень · полоска снизу — фон дня</p></div>{wins_view}')
     page = SHARE_HTML.replace("{SUB}", esc(sub)).replace("{BODY}", body)
     if db.get_lang(s["uid"]) == "uk":
         page = uk_bot.tr_html(page).replace('<html lang="ru">', '<html lang="uk">')
@@ -952,10 +965,15 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 .cd.sel{outline:3px solid var(--g);outline-offset:1px}
 .dayv{margin-top:14px}.dayv h3{margin:0 0 8px}.hint,.legend{color:var(--mut);font-size:13px}
 .lg{display:inline-block;width:90px;height:8px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,hsl(140 55% 40%),hsl(75 65% 40%),hsl(38 85% 46%),hsl(8 70% 46%))}
-.empty{color:var(--mut);text-align:center;padding:30px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
+.empty{color:var(--mut);text-align:center;padding:30px}
+.ph{display:none;margin:18px 0 8px;font-size:18px}.wsum{color:var(--mut);margin:0 0 12px}.wsum b{color:var(--ink);font-size:18px}
+.wins{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.wins li{display:flex;gap:14px;padding:12px 14px;border-top:1px solid var(--line)}.wins li:first-child{border-top:0}
+.wins .wd{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13px;min-width:118px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
 :focus-visible{outline:3px solid var(--g);outline-offset:2px}
 @media print{@page{size:A4 landscape;margin:10mm}:root{color-scheme:light}body{background:#fff;color:#000;font-size:11px}
- .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table]{display:block!important}.tw{border:0;overflow:visible}
+ .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table],.view[data-v=wins]{display:block!important}.ph{display:block}
+ .wins{border:0}.wins li{border-top:1px solid #999;break-inside:avoid}.tw{border:0;overflow:visible}
  table.sheet{min-width:0}.sheet th{background:#eee}.sheet td,.sheet th{border:1px solid #999!important;padding:5px}tr{break-inside:avoid}
  .sheet td.lv span{color:#000;border:1px solid #999;background:none!important}}
 </style></head><body><header><div><h1>Дневник тревоги</h1><p>{SUB}</p></div></header>
