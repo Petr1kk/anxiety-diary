@@ -46,3 +46,6 @@ cd /opt/anxiety-diary && sudo docker compose exec -T app python announce.py /dat
 - Что будет сделано: …
 - Когда ждать: …
 ```
+
+## Журналы ошибок
+Где лежат журналы ошибок (сервер, мини-приложение, 502) и как их смотреть по SSH — `docs/ERRORS.md`.

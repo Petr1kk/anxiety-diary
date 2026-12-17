@@ -26,6 +26,7 @@ services:
       DOMAIN: ${DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/logs:/logs        # журнал ошибок прокси (data/logs/caddy-errors.log)
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
