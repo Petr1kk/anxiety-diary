@@ -402,7 +402,8 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
     <div class="seg" id="retSeg" style="margin-top:8px"><button type="button" data-v="0" aria-pressed="true">Завжди</button><button type="button" data-v="365" aria-pressed="false">Рік</button><button type="button" data-v="90" aria-pressed="false">90 днів</button><button type="button" data-v="30" aria-pressed="false">30 днів</button></div></div>
   <div style="margin-top:14px"><label class="ghost" for="impF" style="display:inline-flex;align-items:center">Імпорт зі старої версії (.json)</label><input type="file" id="impF" accept=".json,application/json" hidden></div></div>
   <div class="rep" style="margin-top:12px"><b>Видалити всі мої дані</b><br><span class="note">Записи, швидкі відповіді, посилання, PIN і довірена людина. Відновити буде неможливо.</span><br><button class="ghost" type="button" id="wipeB" style="margin-top:10px;color:#b3261e;border-color:#b3261e">Видалити все</button></div>
-  <p class="note" id="priv" style="text-align:center">Записи бачиш лише ти. Зберігаються на твоєму сервері.</p>
+  <div class="rep" style="margin-top:12px"><b>Конфіденційність</b><br><span class="note">Записи зберігаються на сервері в зашифрованому вигляді. Як влаштоване шифрування, хто і як може отримати доступ — у політиці.</span><br><a href="/help#privacy" id="privL" class="ghost" style="display:inline-flex;align-items:center;margin-top:10px;text-decoration:none">Політика конфіденційності</a></div>
+  <p class="note" id="priv" style="text-align:center">Записи зашифровані на сервері. Посилання для психолога бачить лише той, кому ти його дав(ла).</p>
 </div>
 
 <div id="msg" role="status"></div>
@@ -961,6 +962,7 @@ $("wipeB").onclick=async()=>{if(!online)return;
     quick={sit:[],body:[],th:[],help:[...HELP],note:[]};resetForm();await load();flash("Усі дані видалено")}
   catch(e){flash("Не вдалося видалити")}$("wipeB").disabled=false;$("wipeB").textContent="Видалити все"};
 $("helpL").onclick=ev=>{if(TG&&TG.openLink){ev.preventDefault();TG.openLink(location.origin+"/help?lang=uk")}};
+$("privL").onclick=ev=>{if(TG&&TG.openLink){ev.preventDefault();TG.openLink(location.origin+"/help?lang=uk"+(document.documentElement.lang==="uk"?"?lang=uk":"")+"#privacy")}};
 function renderSec(){
   $("pinTxt").textContent=pinOn?"увімкнено — щоденник відкривається лише за PIN":"не встановлено";
   $("pinBtns").innerHTML=pinOn?`<button class="ghost" type="button" data-p="set">Змінити</button><button class="ghost" type="button" data-p="off">Прибрати</button>`:`<button class="ghost prim" type="button" data-p="set">Встановити</button>`;
