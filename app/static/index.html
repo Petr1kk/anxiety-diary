@@ -1723,6 +1723,20 @@ textarea:focus,input:focus{border-color:var(--rose)!important;box-shadow:0 0 0 3
 .tile b{display:block;font-family:var(--serif);font-size:18px;font-weight:600;line-height:1.15}
 .tile small{display:block;margin-top:2px;font-size:12.5px;line-height:1.3}
 .tile .arr,.progh .arr{font-style:normal;color:var(--rose);position:absolute;right:14px;top:12px;font-size:18px}
+/* главная: заголовки карточек на одной высоте, стрелка в кружке (отзыв 17.12) */
+.tiles{align-items:stretch}
+.tile{justify-content:flex-start;gap:12px}
+.tile>span{display:block;width:100%;min-width:0}
+.tile b{overflow-wrap:normal;hyphens:manual}
+@media (max-width:380px){.tile{padding-left:12px;padding-right:10px}}
+.tile .arr,.progh .arr{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(233,140,175,.3);color:#FFF4F8;font-size:0;line-height:0;top:14px;right:12px;box-shadow:inset 0 0 0 1px rgba(244,179,203,.35)}
+.tile .arr::before,.progh .arr::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h13M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h13M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
+.progh{padding-right:40px;min-height:30px}
+/* шапка: больше воздуха вокруг даты, названия и статуса */
+header{padding:18px max(5vw,18px) 14px}
+header .in{gap:14px}
+header .in>div{min-width:0;padding:4px 2px}
+#hTitle{overflow-wrap:break-word;margin:2px 0 4px}
 .prog{cursor:pointer;position:relative}
 .progh{display:flex;justify-content:space-between;align-items:center}
 .progh b{font-family:var(--serif);font-size:19px;font-weight:600}
