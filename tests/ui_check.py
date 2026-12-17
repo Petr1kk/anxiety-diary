@@ -192,8 +192,11 @@ def run(quick: bool) -> int:
                             ru = pg.evaluate("""() => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
                               while (w.nextNode()) { const n = w.currentNode, el = n.parentElement;
                                 if (!el || !el.offsetParent || el.closest('textarea,#langM,.langc')) continue;
-                                if (/[ыэъёЫЭЪЁ]/.test(n.textContent)) out.push(n.textContent.trim().slice(0, 60)); }
+                                if (/[А-Яа-я]/.test(n.textContent)) out.push(n.textContent.trim().slice(0, 60)); }
                               return [...new Set(out)]; }""")
+                            sys.path.insert(0, str(ROOT / "tools"))
+                            from build_uk import RU_ONLY, RU_WORDS, WORD
+                            ru = [t for t in ru if RU_ONLY.search(t) or any(w.lower() in RU_WORDS for w in WORD.findall(t))]
                             for t in ru:
                                 problems.append(f"[{tag} · {s}] не переведено: «{t}»")
                         mb = pg.evaluate("Telegram.WebApp.MainButton.isVisible")
