@@ -402,7 +402,8 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
     <div class="seg" id="retSeg" style="margin-top:8px"><button type="button" data-v="0" aria-pressed="true">Всегда</button><button type="button" data-v="365" aria-pressed="false">Год</button><button type="button" data-v="90" aria-pressed="false">90 дней</button><button type="button" data-v="30" aria-pressed="false">30 дней</button></div></div>
   <div style="margin-top:14px"><label class="ghost" for="impF" style="display:inline-flex;align-items:center">Импорт из старой версии (.json)</label><input type="file" id="impF" accept=".json,application/json" hidden></div></div>
   <div class="rep" style="margin-top:12px"><b>Удалить все мои данные</b><br><span class="note">Записи, быстрые ответы, ссылки, PIN и доверенный человек. Восстановить будет нельзя.</span><br><button class="ghost" type="button" id="wipeB" style="margin-top:10px;color:#b3261e;border-color:#b3261e">Удалить всё</button></div>
-  <p class="note" id="priv" style="text-align:center">Записи видишь только ты. Хранятся на твоём сервере.</p>
+  <div class="rep" style="margin-top:12px"><b>Конфиденциальность</b><br><span class="note">Записи хранятся на сервере в зашифрованном виде. Как устроено шифрование, кто и как может получить доступ — в политике.</span><br><a href="/help#privacy" id="privL" class="ghost" style="display:inline-flex;align-items:center;margin-top:10px;text-decoration:none">Политика конфиденциальности</a></div>
+  <p class="note" id="priv" style="text-align:center">Записи зашифрованы на сервере. Ссылку для психолога видит только тот, кому ты её дал(а).</p>
 </div>
 
 <div id="msg" role="status"></div>
@@ -961,6 +962,7 @@ $("wipeB").onclick=async()=>{if(!online)return;
     quick={sit:[],body:[],th:[],help:[...HELP],note:[]};resetForm();await load();flash("Все данные удалены")}
   catch(e){flash("Не получилось удалить")}$("wipeB").disabled=false;$("wipeB").textContent="Удалить всё"};
 $("helpL").onclick=ev=>{if(TG&&TG.openLink){ev.preventDefault();TG.openLink(location.origin+"/help")}};
+$("privL").onclick=ev=>{if(TG&&TG.openLink){ev.preventDefault();TG.openLink(location.origin+"/help"+(document.documentElement.lang==="uk"?"?lang=uk":"")+"#privacy")}};
 function renderSec(){
   $("pinTxt").textContent=pinOn?"включён — дневник открывается только по PIN":"не установлен";
   $("pinBtns").innerHTML=pinOn?`<button class="ghost" type="button" data-p="set">Сменить</button><button class="ghost" type="button" data-p="off">Убрать</button>`:`<button class="ghost prim" type="button" data-p="set">Поставить</button>`;
