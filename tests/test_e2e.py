@@ -281,7 +281,23 @@ def main() -> int:
             st, body = call(base, ia, "GET", "/api/state")
             ok(st == 200 and body.get("e2e") is True, "дневник открыт, e2e=True")
 
-            print("8. Страница психолога и откат")
+            print("8. Журнал ошибок (clientlog) вместе с E2E")
+            ctx, pg, errs = page(ia)
+            pg.fill("#e2eIn", code2)
+            pg.click("#e2eOpen")
+            pg.wait_for_function("!document.querySelector('#e2eM.on')", timeout=30000)
+            ok(SECRET in pg.content() and not errs, "E2E-страница с журналом ошибок открывается кодом, ошибок JS нет")
+            pg.evaluate("setTimeout(()=>{throw new Error('e2e-test-boom')},0)")
+            pg.wait_for_timeout(1200)
+            ctx.close()
+            logs = Path(tmp) / "logs"
+            cl = (logs / "client.log").read_text(encoding="utf-8") if (logs / "client.log").exists() else ""
+            ok("e2e-test-boom" in cl, "ошибка JS со страницы E2E дошла в client.log")
+            alltxt = "".join(f.read_text(encoding="utf-8", errors="replace") for f in logs.glob("*.log*")) if logs.exists() else ""
+            ok(not any(c in alltxt for c in _codes) and SECRET not in alltxt, "в журналах нет кода восстановления и текста записей")
+            ok(not (logs / "errors.log").exists() or not (logs / "errors.log").read_text(encoding="utf-8").strip(),
+               "errors.log сервера пуст")
+            print("9. Страница психолога и откат")
             with urllib.request.urlopen(share_url) as r:
                 page_txt = r.read().decode()
                 ok(SECRET not in page_txt and "Попросите у него новую ссылку" in page_txt,
