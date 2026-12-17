@@ -285,19 +285,24 @@ async def on_my_member(u: ChatMemberUpdated):
         await patch_connect(u.chat.id)
 
 
-@dp.channel_post(F.text.startswith("/patchnotes"))
+@dp.channel_post()
 async def on_patch_cmd(m: Message):
-    """Команда в канале: подключить канал (если разработчик в нём админ)."""
+    """Подключить канал: команда /patchnotes или, пока канал не подключён, любое сообщение в нём
+    (только если разработчик — админ этого канала)."""
+    is_cmd = (m.text or "").startswith("/patchnotes")
+    if not is_cmd and db.get_meta("patch_chat"):
+        return
     try:
         admins = {a.user.id for a in await bot.get_chat_administrators(m.chat.id)}
     except Exception:
         return
     if not admins & ADMINS:
         return
-    try:
-        await m.delete()
-    except Exception:
-        pass
+    if is_cmd:
+        try:
+            await m.delete()
+        except Exception:
+            pass
     await patch_connect(m.chat.id)
 
 
