@@ -42,7 +42,7 @@ DEVICES = [
     ("landscape", 851, 393),
 ]
 THEMES = ["dark", "light"]
-SCREENS = ["home", "rec", "hist", "help", "psy", "set", "wheel", "state", "self", "wins", "sup"]
+SCREENS = ["home", "rec", "hist", "help", "psy", "set", "wheel", "state", "self", "wins", "sup", "grat"]
 MIN_TAP = 36
 
 
