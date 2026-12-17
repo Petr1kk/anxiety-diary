@@ -15,6 +15,7 @@ addEventListener("error",function(e){if(!e||e.target&&e.target!==window&&!e.mess
 addEventListener("unhandledrejection",function(e){var r=e&&e.reason;send("promise",r&&r.message||r,r&&r.stack?(String(r.stack).split("\n")[1]||"").replace(/[?#][^\s):]*/g,"").trim().slice(0,120):"")})})()</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/lists.js"></script>
+<script src="/e2e.js"></script>
 <script>(function(){var P=document.documentElement.lang==="uk"?"uk":"ru",L=null;try{L=localStorage.getItem("lang")}catch(e){}
 if(L&&L!==P){location.replace((L==="uk"?"/uk":"/")+location.search+location.hash)}})()</script>
 <script>try{const t=window.Telegram&&Telegram.WebApp;if(t&&t.colorScheme)document.documentElement.dataset.theme=t.colorScheme}catch(e){}</script>
@@ -407,6 +408,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   <div class="rep"><div class="row" style="justify-content:space-between"><span><b>Напоминания</b><br><span class="note">вечером, если за день не было записей, и если запись долго «в процессе»</span></span><button class="ghost" id="remB" type="button" aria-pressed="true">Вкл</button></div>
   <div class="row" style="justify-content:space-between;margin-top:14px"><span><b>PIN-код</b><br><span class="note" id="pinTxt">не установлен</span></span><span class="row" style="gap:8px" id="pinBtns"></span></div>
   <div id="trustRow" hidden style="margin-top:14px"><b>Доверенный человек</b><br><span class="note" id="trustTxt"></span><div class="row" style="gap:8px;margin-top:8px" id="trustBtns"></div></div>
+  <div id="e2eRow" hidden style="margin-top:14px"><b>Шифрование на устройстве</b><br><span class="note">Включено: записи шифруются на этом устройстве, ключ есть только у тебя и в коде восстановления.</span><div class="row" style="gap:8px;margin-top:8px"><button class="ghost" type="button" id="e2eNewCode">Сменить код восстановления</button></div></div>
   <div style="margin-top:16px"><b>Хранить записи</b><br><span class="note">Более старые удаляются автоматически раз в день</span>
     <div class="seg" id="retSeg" style="margin-top:8px"><button type="button" data-v="0" aria-pressed="true">Всегда</button><button type="button" data-v="365" aria-pressed="false">Год</button><button type="button" data-v="90" aria-pressed="false">90 дней</button><button type="button" data-v="30" aria-pressed="false">30 дней</button></div></div>
   <div style="margin-top:14px"><label class="ghost" for="impF" style="display:inline-flex;align-items:center">Импорт из старой версии (.json)</label><input type="file" id="impF" accept=".json,application/json" hidden></div></div>
@@ -476,6 +478,35 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   <p class="note">Можно добавить доверенного человека — у него будет копия кода (не записей). Это в настройках.</p>
   <button class="save" type="button" id="codeOk" style="width:100%;margin-top:6px">Я сохранил код</button>
 </div></div>
+<div id="e2eM" role="dialog" aria-modal="true" aria-labelledby="e2eH"><div class="fin-in" style="border-radius:22px">
+  <h2 id="e2eH">Новая защита дневника</h2>
+  <div id="e2eIntro">
+    <p>Записи будут шифроваться прямо на этом устройстве. На сервер попадёт только зашифрованное — у владельца бота доступа к записям не будет.</p>
+    <p>Сейчас появится <b>код восстановления</b>. Он нужен, чтобы открыть дневник на новом телефоне. Если потерять и телефон, и код, записи не восстановит никто.</p>
+    <p class="note">Ссылки для психолога на новой защите заработают в следующем обновлении. Старые ссылки перестанут показывать записи.</p>
+    <button class="save" type="button" id="e2eGo" style="width:100%">Включить</button>
+    <button class="ghost" type="button" id="e2eLater" style="width:100%;margin-top:8px">Позже</button>
+  </div>
+  <div id="e2eCode" hidden>
+    <p>Сохрани код вне этого телефона: менеджер паролей, бумажка дома. Он показывается <b>один раз</b>.</p>
+    <div id="e2eV" style="font:800 20px/1.35 ui-monospace,Menlo,monospace;letter-spacing:.04em;text-align:center;background:var(--card);border:2px dashed var(--g);border-radius:14px;padding:14px;margin:12px 0;user-select:all;overflow-wrap:anywhere"></div>
+    <div class="row" style="gap:8px"><button class="ghost" type="button" id="e2eCopy" style="flex:1">Скопировать</button><button class="ghost" type="button" id="e2eSend" style="flex:1">Отправить доверенному</button></div>
+    <label class="note" for="e2eChk" style="display:block;margin-top:12px">Для проверки введи последние 4 символа кода</label>
+    <input id="e2eChk" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:18px;text-align:center;letter-spacing:.1em;margin-top:6px">
+    <button class="save" type="button" id="e2eSaved" style="width:100%;margin-top:10px">Я сохранил код</button>
+  </div>
+  <div id="e2eAsk" hidden>
+    <p id="e2eAskT">Дневник защищён кодом восстановления. Введи его, чтобы открыть записи на этом устройстве.</p>
+    <input id="e2eIn" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Код восстановления" style="width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px;text-align:center;letter-spacing:.04em">
+    <label id="e2eRemW" class="note" style="display:flex;gap:10px;align-items:center;margin-top:10px;min-height:40px"><input type="checkbox" id="e2eRem" style="width:22px;height:22px">Запомнить на этом устройстве</label>
+    <p class="note" id="e2eRemN" style="margin-top:0">Тогда дневник откроет любой, у кого есть доступ к этому компьютеру и Telegram. Поставь PIN-код.</p>
+    <button class="save" type="button" id="e2eOpen" style="width:100%;margin-top:6px">Открыть</button>
+    <button class="ghost" type="button" id="e2eAskNo" style="width:100%;margin-top:8px" hidden>Отмена</button>
+    <p class="note">Нет кода? Попроси его у доверенного человека — голосом или лично.</p>
+  </div>
+  <p class="note" id="e2eMsg" role="status">&nbsp;</p>
+</div></div>
+<style>#e2eM{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:22;display:none;align-items:center;justify-content:center;padding:14px}#e2eM.on{display:flex}</style>
 <style>#codeM{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:25;display:none;align-items:center;justify-content:center;padding:14px}#codeM.on{display:flex}</style>
 <div id="evt" role="dialog" aria-modal="true" aria-labelledby="evH"><div class="fin-in">
   <div class="evtop"><div><h2 id="evH">Событие</h2><p class="note" id="evSub"></p></div><span class="evlv" id="evLv"></span></div>
@@ -653,8 +684,13 @@ const bodyOf=e=>[zonesOf(e),valOf(e,"body")].filter(Boolean).join(" — "),helpO
 
 const TG=window.Telegram&&Telegram.WebApp,INIT=(TG&&TG.initData)||"";let online=false;
 let pinTok="";try{pinTok=sessionStorage.getItem("pinTok")||""}catch(e){}
-async function api(method,path,body,form){const r=await fetch(path,{method,headers:{"X-Telegram-Init-Data":INIT,"X-Pin-Token":pinTok,...(form||body===undefined?{}:{"Content-Type":"application/json"})},body:form?body:body===undefined?undefined:JSON.stringify(body)});if(r.status===423){showLock("unlock");throw new Error("locked")}if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;try{e.body=await r.json()}catch(_){}throw e}return r.json()}
+async function api(method,path,body,form){if(e2eOn&&method==="PUT"&&(path==="/api/quick"||path.startsWith("/api/entries/"))){if(!dek)throw new Error("nokey");body=await e2ePack(path,body)}const r=await fetch(path,{method,headers:{"X-Telegram-Init-Data":INIT,"X-Pin-Token":pinTok,...(form||body===undefined?{}:{"Content-Type":"application/json"})},body:form?body:body===undefined?undefined:JSON.stringify(body)});if(r.status===423){showLock("unlock");throw new Error("locked")}if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;try{e.body=await r.json()}catch(_){}throw e}return r.json()}
 let bmap=new Set(),calM=null,calDay=null;
+// шифрование на устройстве (E2E, этап 1): ключ dek только в памяти/SecureStorage, на сервер — шифротекст
+const E=window.E2E;let dek=null,e2eOn=false,e2eLater=false,e2ePend=null;
+async function e2ePack(path,body){if(path==="/api/quick")return{blob:await E.enc(dek,body,E.QUICK)};
+  const id=decodeURIComponent(path.slice(13)),o={...body};delete o.id;if(!o.ts)o.ts=Date.now();
+  return{ts:o.ts,open:!!o.open,blob:await E.enc(dek,o,E.entryAad(id))}}
 let histF="all",level=null,editId=null,editTs=null,customTs=null,entries=[],coll=null,days=7,delId=null,voices=[],assets=null;
 
 let quick={sit:[],body:[],th:[],help:[...HELP],note:[]},sel={sit:[],body:[],th:[],help:[],note:[]},editK=null,addK=null,qDocSeen=false;
@@ -815,7 +851,7 @@ function render(){
 }
 $("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[data-a]");if(!b)return;{const km=b.closest(".km");if(km)km.open=false}const id=b.closest("[data-id]").dataset.id;const e=entries.find(x=>x.id===id);if(!e)return;
   if(b.dataset.a==="fin"){openFinish(id);return}
-  if(b.dataset.a==="voice"){api("POST",`/api/voice/${encodeURIComponent(id)}/${b.dataset.i}`).then(()=>{flash("Отправил голосовую в чат");try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}).catch(()=>flash("Не получилось отправить"));return}
+  if(b.dataset.a==="voice"){const v=(e.voice||[])[+b.dataset.i]||{};api("POST",`/api/voice/${encodeURIComponent(id)}/${b.dataset.i}`,e2eOn?{tg:v.tg,kind:v.kind,ts:e.ts}:undefined).then(()=>{flash("Отправил голосовую в чат");try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}).catch(()=>flash("Не получилось отправить"));return}
   if(b.dataset.a==="edit"&&e.open&&window.__openEvent&&!window.__fullEdit){window.__openEvent(id);return}
   if(b.dataset.a==="edit"){fillForm(e);editId=id;editTs=e.ts;showTime();$("saveB").textContent=e.open?"Сохранить и подвести итог":"Сохранить изменения";$("openB").textContent=e.open?"Сохранить, ещё идёт":"Вернуть в процесс";go("rec")}
   else{delId=id;$("confirm").classList.add("on");$("cNo").focus()}};
@@ -911,7 +947,11 @@ $("csvB").onclick=async()=>{if(!period().length){flash("Нет записей з
 function setRem(on){$("remB").setAttribute("aria-pressed",on);$("remB").textContent=on?"Вкл":"Выкл";$("remB").classList.toggle("prim",on)}
 $("remB").onclick=async()=>{const on=$("remB").getAttribute("aria-pressed")!=="true";setRem(on);try{await api("PUT","/api/settings",{reminders:on})}catch(e){setRem(!on);flash("Не получилось сохранить")}};
 $("impF").onchange=async()=>{const f=$("impF").files[0];$("impF").value="";if(!f)return;
-  try{const data=JSON.parse(await f.text());const r=await api("POST","/api/import",data);await load();flash(`Перенесено записей: ${r.imported}`)}catch(e){flash("Не получилось импортировать файл")}};
+  try{const data=JSON.parse(await f.text());if(e2eOn){flash("Шифрую и переношу…");let n=0;
+      for(const x of (Array.isArray(data.entries)?data.entries:[]).slice(0,5000)){if(!x||typeof x!=="object")continue;const id=/^[\w-]{1,64}$/.test(String(x.id||""))?String(x.id):"e"+Math.random().toString(16).slice(2,14);
+        const o={...x};delete o.id;delete o.saved;o.voice=(Array.isArray(o.voice)?o.voice:[]).filter(v=>v&&typeof v==="object");await api("PUT","/api/entries/"+encodeURIComponent(id),o);n++}
+      await load();flash(`Перенесено записей: ${n}`);return}
+    const r=await api("POST","/api/import",data);await load();flash(`Перенесено записей: ${r.imported}`)}catch(e){flash("Не получилось импортировать файл")}};
 // PIN
 let lockMode="unlock",pinBuf="",pinFirst="";
 $("pad").innerHTML=["1","2","3","4","5","6","7","8","9","","0","⌫"].map(k=>k?`<button type="button" data-k="${k}" aria-label="${k==="⌫"?"Стереть":k}">${k}</button>`:"<span></span>").join("");
@@ -921,7 +961,8 @@ function showLock(mode){lockMode=mode;pinBuf="";pinFirst="";dots();$("lock").cla
   $("forgotB").hidden=mode!=="unlock";$("recBox").hidden=true;$("lockCancel").hidden=mode==="unlock"}
 $("forgotB").onclick=()=>{$("recBox").hidden=false;$("forgotB").hidden=true;$("recIn").focus()};
 $("recB").onclick=async()=>{const code=$("recIn").value.trim();if(code.length<12){$("lockMsg").textContent="Код — 12 символов";return}$("recB").disabled=true;
-  try{await api("POST","/api/pin/recover",{code});pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}$("recIn").value="";hideLock();await load();flash("PIN сброшен. Поставь новый в настройках.")}
+  const c28=E&&E.codeNorm(code);  // новый код (28 символов): на сервер уходит не код, а reset-токен
+  try{await api("POST","/api/pin/recover",c28?{reset:await E.resetToken(c28)}:{code});if(c28)e2ePend=c28;pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}$("recIn").value="";hideLock();await load();flash("PIN сброшен. Поставь новый в настройках.")}
   catch(e){$("lockMsg").textContent=e.body&&e.body.wait?`Слишком много попыток. Подожди ${Math.ceil(e.body.wait/60)} мин`:"Код не подошёл"}$("recB").disabled=false};
 function hideLock(){$("lock").classList.remove("on")}
 let padWait=0;
@@ -939,7 +980,7 @@ $("pad").onclick=async ev=>{const b=ev.target.closest("button");if(!b||b.disable
   }else if(lockMode==="set1"){pinFirst=pin;pinBuf="";dots();lockMode="set2";$("lockH").textContent="Повтори PIN-код"}
   else if(lockMode==="set2"){
     if(pin!==pinFirst){pinBuf="";pinFirst="";dots(true);lockMode="set1";$("lockH").textContent="Придумай PIN-код";$("lockMsg").textContent="Не совпало, попробуй ещё раз";return}
-    try{const r=await api("PUT","/api/pin",{pin});pinTok=r.token;try{sessionStorage.setItem("pinTok",pinTok)}catch(e){}pinOn=true;hideLock();renderSec();showCode(r.code)}
+    try{const r=await api("PUT","/api/pin",{pin});pinTok=r.token;try{sessionStorage.setItem("pinTok",pinTok)}catch(e){}pinOn=true;hideLock();renderSec();if(r.code)showCode(r.code);else flash("PIN-код установлен ✓")}
     catch(e){hideLock();flash("Не получилось сохранить PIN")}}
 };
 $("lockCancel").onclick=hideLock;
@@ -948,8 +989,8 @@ $("codeCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("codeV
 $("codeOk").onclick=()=>{$("codeM").classList.remove("on");$("codeV").textContent="";$("codeCopy").textContent="Скопировать";load().catch(()=>{});flash("PIN-код установлен ✓")};
 // доверенный человек, срок хранения, помощь
 let trusted=null,invitePending=false,retain=0;
-function renderTrust(){$("trustRow").hidden=!pinOn;if(!pinOn)return;
-  $("trustTxt").textContent=trusted?`${trusted} хранит копию кода восстановления. Записи ему недоступны.`:invitePending?"Приглашение отправлено, ждём, когда человек согласится.":"Хранит копию кода восстановления (не записи). Если забудешь PIN и потеряешь код — позвонишь ему.";
+function renderTrust(){$("trustRow").hidden=!(pinOn||e2eOn);$("e2eRow").hidden=!e2eOn;if(!(pinOn||e2eOn))return;
+  $("trustTxt").textContent=e2eOn?(trusted?`${trusted} — доверенный человек. Код восстановления ему отправляешь ты сам. Записи ему недоступны.`:invitePending?"Приглашение отправлено, ждём, когда человек согласится.":"Хранит копию кода восстановления (не записи). Код ему отправишь ты сам — бот его не знает."):trusted?`${trusted} хранит копию кода восстановления. Записи ему недоступны.`:invitePending?"Приглашение отправлено, ждём, когда человек согласится.":"Хранит копию кода восстановления (не записи). Если забудешь PIN и потеряешь код — позвонишь ему.";
   $("trustBtns").innerHTML=trusted?`<button class="ghost" type="button" data-t="del">Убрать</button>`:`<button class="ghost prim" type="button" data-t="inv">${invitePending?"Новое приглашение":"Пригласить"}</button>`}
 $("trustBtns").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
   if(b.dataset.t==="del"){try{await api("DELETE","/api/trust");trusted=null;renderTrust();flash("Доверенный человек убран, ему пришло уведомление")}catch(e){flash("Не получилось")}return}
@@ -967,7 +1008,7 @@ let wipeStep=0;
 $("wipeB").onclick=async()=>{if(!online)return;
   if(wipeStep===0){wipeStep=1;$("wipeB").textContent="Точно удалить всё? Нажми ещё раз";setTimeout(()=>{if(wipeStep===1){wipeStep=0;$("wipeB").textContent="Удалить всё"}},5000);return}
   wipeStep=0;$("wipeB").disabled=true;
-  try{await api("DELETE","/api/me");try{localStorage.removeItem("ad_draft");localStorage.removeItem("ad_quick")}catch(e){}pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}
+  try{await api("DELETE","/api/me");try{localStorage.removeItem("ad_draft");localStorage.removeItem("ad_quick")}catch(e){}if(E){await E.store.clear();dek=null;e2eOn=false}pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}
     quick={sit:[],body:[],th:[],help:[...HELP],note:[]};resetForm();await load();flash("Все данные удалены")}
   catch(e){flash("Не получилось удалить")}$("wipeB").disabled=false;$("wipeB").textContent="Удалить всё"};
 $("helpL").onclick=ev=>{if(TG&&TG.openLink){ev.preventDefault();TG.openLink(location.origin+"/help")}};
@@ -981,13 +1022,13 @@ function renderSec(){
   $("shList").innerHTML=shares.map(x=>`<div class="shi" data-id="${esc(x.id)}"><b>Психолог · ${esc(per(x.days))}</b><span class="note">${esc(exp(x))} · ${esc(seen(x))}</span><div class="row"><button class="ghost" type="button" data-s="copy">Скопировать</button><button class="ghost" type="button" data-s="send">В чат</button><button class="ghost" type="button" data-s="del">Закрыть доступ</button></div></div>`).join("")}
 $("pinBtns").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
   if(b.dataset.p==="set"){showLock("set1");return}
-  try{await api("DELETE","/api/pin");pinOn=false;trusted=null;invitePending=false;renderTrust();pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}renderSec();flash("PIN-код убран")}catch(e){flash("Не получилось")}};
+  try{await api("DELETE","/api/pin");pinOn=false;if(!e2eOn){trusted=null;invitePending=false}renderTrust();pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}renderSec();flash("PIN-код убран")}catch(e){flash("Не получилось")}};
 const segVal=id=>+$(id).querySelector('[aria-pressed=true]').dataset.v;
 ["shDays","shExp"].forEach(id=>$(id).onclick=ev=>{const b=ev.target.closest("button");if(!b)return;$(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
 $("shNew").onclick=async()=>{if(!online){flash("Открой дневник через бота");return}$("shNew").disabled=true;
   try{const r=await api("POST","/api/shares",{days:segVal("shDays"),expires_days:segVal("shExp")});await load();
     try{await navigator.clipboard.writeText(r.url);flash("Ссылка создана и скопирована ✓")}catch(e){flash("Ссылка создана ✓")}}
-  catch(e){flash(e.status===400?"Слишком много ссылок — закрой ненужные":"Не получилось создать ссылку")}$("shNew").disabled=false};
+  catch(e){flash(e.status===400?"Слишком много ссылок — закрой ненужные":e.status===409?"Ссылки для психолога на новой защите появятся в следующем обновлении":"Не получилось создать ссылку")}$("shNew").disabled=false};
 let delShare=null;
 $("shList").onclick=async ev=>{const b=ev.target.closest("button[data-s]");if(!b)return;const id=b.closest(".shi").dataset.id;const x=shares.find(s=>s.id===id);if(!x)return;
   if(b.dataset.s==="copy"){try{await navigator.clipboard.writeText(x.url);flash("Ссылка скопирована")}catch(e){flash("Не получилось скопировать")}}
@@ -1105,9 +1146,77 @@ updPv();go("home");
 
 // загрузка
 let pinOn=false,shares=[];
-async function load(){const st=await api("GET","/api/state");if(st.locked){showLock("unlock");return}{const a=st.entries||[];entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;renderSec();renderTrust();renderRet();
+async function load(){const st=await api("GET","/api/state");if(st.locked){showLock("unlock");return}
+  if(st.e2e){e2eOn=true;if(!(await e2eOpen(st)))return}else e2eOn=false;
+  {const a=st.entries||[];entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;renderSec();renderTrust();renderRet();
   if(st.quick){quick={sit:[],body:[],th:[],help:[...HELP],note:[],...st.quick};try{localStorage.setItem("ad_quick",JSON.stringify(quick))}catch(e){}if(!editK&&!addK)renderAllQA()}
-  setRem(!!st.reminders);render();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронизировано"}
+  setRem(!!st.reminders);render();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронизировано"
+  if(st.e2e_offer&&!e2eLater&&E&&!$("e2eM").classList.contains("on"))e2eShow("e2eIntro","Новая защита дневника");
+  if(st.e2e&&(st.legacy||[]).length)e2eUpgrade(st.legacy)}
+// --- E2E: экраны и переход
+function e2eShow(part,title){["e2eIntro","e2eCode","e2eAsk"].forEach(x=>$(x).hidden=x!==part);$("e2eH").textContent=title;$("e2eMsg").innerHTML="&nbsp;";$("e2eM").classList.add("on")}
+function e2eHide(){$("e2eM").classList.remove("on");$("e2eV").textContent="";$("e2eIn").value="";$("e2eChk").value="";$("e2eSend").dataset.c=""}
+const e2eMsg=t=>{$("e2eMsg").textContent=t};
+// расшифровать состояние; нет ключа — спросить код (false)
+async function e2eOpen(st){
+  if(!dek&&e2ePend){try{const raw=await E.unwrap(st.wrapped_dek,st.kdf,e2ePend);await E.store.put(raw,false);dek=await E.importDek(raw);raw.fill(0)}catch(e){}e2ePend=null}
+  if(!dek){const k=await E.store.get();if(k){try{await E.check(k,st.priv_enc);dek=k}catch(e){}}}
+  if(!dek){if(!$("e2eM").classList.contains("on"))e2eAskCode("open",st);return false}
+  const out=[];let bad=0;
+  for(const x of st.entries||[]){try{out.push({...await E.dec(dek,x.blob,E.entryAad(x.id)),id:x.id})}catch(e){bad++}}
+  st.entries=[...out,...(st.legacy||[])];
+  try{st.quick=st.quick?await E.dec(dek,st.quick,E.QUICK):null}catch(e){st.quick=null;bad++}
+  if(bad)flash(`Не получилось открыть: ${bad}`);
+  return true}
+// то, что бот записал по-старому, — перешифровать (сервер переложит старую копию в резерв)
+let upgrading=false;
+async function e2eUpgrade(list){if(upgrading)return;upgrading=true;
+  for(const l of list){const o={...l};delete o.id;try{await api("PUT","/api/entries/"+encodeURIComponent(l.id),o)}catch(e){}}upgrading=false}
+let e2eCodeOk=null,e2eAskOk=null;
+function e2eShowCode(code,title){e2eShow("e2eCode",title);$("e2eV").innerHTML=E.codeFmt(code).split("-").join("-<wbr>");$("e2eSend").dataset.c=E.codeFmt(code);
+  return new Promise(r=>e2eCodeOk=r)}
+const last4=s=>String(s).toUpperCase().replace(/[\s-]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");
+$("e2eSaved").onclick=()=>{const v=$("e2eV").textContent.replace(/-/g,"");
+  if(last4($("e2eChk").value)!==v.slice(-4)){e2eMsg("Последние 4 символа не совпали. Проверь, что код сохранён без ошибок.");return}
+  const r=e2eCodeOk;e2eCodeOk=null;r&&r()};
+$("e2eCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("e2eV").textContent);e2eMsg("Скопировано — вставь в надёжное место")}catch(e){e2eMsg("Не получилось — перепиши вручную")}};
+$("e2eSend").onclick=()=>{const c=$("e2eSend").dataset.c;if(!c)return;
+  const text="Код восстановления моего дневника. Храни его. Не отправляй никому в ответ на сообщение — только после звонка мне:";
+  const u=`https://t.me/share/url?url=${encodeURIComponent(c)}&text=${encodeURIComponent(text)}`;if(TG&&TG.openTelegramLink)TG.openTelegramLink(u);else window.open(u,"_blank")};
+$("e2eLater").onclick=()=>{e2eLater=true;e2eHide()};
+// ввод кода: open — открыть дневник на этом устройстве; rewrap — получить ключ для смены кода
+let askMode="open",askSt=null;
+function e2eAskCode(mode,st){askMode=mode;askSt=st;e2eShow("e2eAsk",mode==="open"?"Введи код восстановления":"Введи текущий код");
+  $("e2eRemW").hidden=$("e2eRemN").hidden=mode!=="open"||E.store.secure;$("e2eAskNo").hidden=mode==="open";
+  $("e2eAskT").textContent=mode==="open"?"Дневник защищён кодом восстановления. Введи его, чтобы открыть записи на этом устройстве.":"Чтобы сменить код, нужен текущий.";
+  return new Promise(r=>e2eAskOk=r)}
+$("e2eAskNo").onclick=()=>{const r=e2eAskOk;e2eAskOk=null;e2eHide();r&&r(null)};
+$("e2eOpen").onclick=async()=>{const c=E.codeNorm($("e2eIn").value);if(!c){e2eMsg("Код — 28 букв и цифр (дефисы можно не вводить)");return}
+  $("e2eOpen").disabled=true;e2eMsg("Открываю…");
+  try{const raw=await E.unwrap(askSt.wrapped_dek,askSt.kdf,c),key=await E.importDek(raw);await E.check(key,askSt.priv_enc);
+    if(askMode==="open"){await E.store.put(raw,$("e2eRem").checked);raw.fill(0);dek=key;e2eHide();await load()}
+    else{const r=e2eAskOk;e2eAskOk=null;r&&r(raw)}}
+  catch(e){e2eMsg(e instanceof E.BadCode?"Код не подошёл":"Не получилось открыть — попробуй ещё раз")}
+  $("e2eOpen").disabled=false};
+// включить новую защиту: код → ключ → всё шифруется здесь → сервер получает одним запросом
+$("e2eGo").onclick=async()=>{const code=E.codeGen();await e2eShowCode(code,"Твой код восстановления");
+  e2eShow("e2eIntro","Шифрую записи…");$("e2eGo").disabled=$("e2eLater").disabled=true;e2eMsg("Шифрую записи… Не закрывай приложение.");
+  try{const raw=E.rnd(32),key=await E.importDek(raw);
+    const w=await E.wrap(raw,code),lock=await E.newLock(key),reset=await E.resetToken(code);let done=false;
+    for(let i=0;i<3&&!done;i++){const st=await api("GET","/api/state");if(st.e2e)throw new Error("already");
+      const ents=[];for(const x of st.entries||[]){const o={...x};delete o.id;if(!o.ts)o.ts=Date.now();ents.push({id:x.id,ts:o.ts,open:!!o.open,blob:await E.enc(key,o,E.entryAad(x.id))})}
+      try{await api("POST","/api/e2e/setup",{...w,...lock,reset,quick:st.quick?await E.enc(key,st.quick,E.QUICK):null,entries:ents});done=true}
+      catch(e){if(e.status!==409||!e.body||e.body.error!=="mismatch")throw e}}  // пока шифровали, бот добавил запись — ещё раз
+    if(!done)throw new Error("mismatch");
+    await E.store.put(raw,false);raw.fill(0);dek=key;e2eOn=true;e2eHide();await load();flash("Новая защита включена ✓")}
+  catch(e){e2eShow("e2eIntro","Новая защита дневника");e2eMsg("Не получилось включить — записи не тронуты. Попробуй ещё раз.")}
+  $("e2eGo").disabled=$("e2eLater").disabled=false};
+// сменить код: нужен ключ (из SecureStorage или текущим кодом)
+$("e2eNewCode").onclick=async()=>{if(!e2eOn)return;
+  try{let raw=await E.store.raw();if(!raw){const st=await api("GET","/api/state");raw=await e2eAskCode("rewrap",st);if(!raw)return}
+    const code=E.codeGen();await e2eShowCode(code,"Новый код восстановления");e2eMsg("Сохраняю…");
+    const w=await E.wrap(raw,code);raw.fill(0);await api("PUT","/api/e2e/rewrap",{...w,reset:await E.resetToken(code)});e2eHide();flash("Код сменён. Старый больше не работает")}
+  catch(e){e2eHide();flash("Не получилось сменить код")}};
 (async()=>{
   if(TG){try{TG.ready();TG.expand()}catch(e){}}
   if(!INIT){{const a=local.all();entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}render();$("st").textContent="Открой через бота, чтобы сохранялось на сервер";$("priv").textContent="Сейчас записи хранятся только в этом браузере.";return}
@@ -1184,7 +1293,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
     document.body.classList.add("native-btns");
     if(!sb)document.body.classList.add("native-main-only");
     let screen="home";
-    const OVERLAYS=["#recM","#codeM","#fin","#momM","#confirm","#evt"];
+    const OVERLAYS=["#recM","#codeM","#e2eM","#fin","#momM","#confirm","#evt"];
     const openOverlay=()=>OVERLAYS.map(q=>document.querySelector(q)).find(el=>el&&el.classList.contains("on"));
     const locked=()=>{const l=document.getElementById("lock");return l&&l.classList.contains("on")};
     const breathing=()=>{const b=document.getElementById("breath");return b&&(b.classList.contains("on")||b.open)};
@@ -1200,6 +1309,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
     if(tg.BackButton)tg.BackButton.onClick(()=>{
       const ov=openOverlay();
       if(ov){if(ov.id==="codeM"){document.getElementById("codeOk").click()}
+        else if(ov.id==="e2eM"){const x=[...ov.querySelectorAll("#e2eLater,#e2eAskNo")].find(b=>b.offsetParent);if(x)x.click()}
         else{const close=ov.querySelector("#recNo,#fNo,#mNo,#cNo,#evClose");if(close)close.click();else ov.classList.remove("on")}
         setTimeout(sync,0);return}
       if(typeof go==="function")go("home")});
@@ -1468,7 +1578,7 @@ document.querySelector(".psyl").addEventListener("click",()=>setTimeout(()=>{con
 $("pdfB").onclick=async()=>{if(!A.online){A.go("psy");return}$("pdfB").disabled=true;
   try{const r=await A.api("POST","/api/shares",{days:30,expires_days:1});const tg=window.Telegram&&Telegram.WebApp;
     if(tg&&tg.openLink)tg.openLink(r.url);else window.open(r.url,"_blank");A.flash("Открыл таблицу — нажми там «Распечатать / PDF». Ссылка живёт сутки")}
-  catch(e){A.flash(e&&e.status===400?"Слишком много ссылок — закрой старые в разделе «Психологу»":"Не получилось — попробуй в разделе «Психологу»")}
+  catch(e){A.flash(e&&e.status===400?"Слишком много ссылок — закрой старые в разделе «Психологу»":e&&e.status===409?"Ссылки для психолога на новой защите появятся в следующем обновлении":"Не получилось — попробуй в разделе «Психологу»")}
   $("pdfB").disabled=false};
 
 /* ---------- дневник благодарности ---------- */

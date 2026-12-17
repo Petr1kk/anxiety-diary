@@ -14,6 +14,11 @@
 
 Секрет — MASTER_KEY в .env. Он НЕ хранится в базе и не попадает в бэкапы.
 Потеряешь MASTER_KEY — данные не расшифровать. Храни копию в менеджере паролей.
+
+Новая защита (E2E, docs/E2E_PLAN.md, этап 1): у перешедших пользователей (users.e2e=1) записи
+(entries.fmt=2) и быстрые ответы шифрует сам браузер ключом, которого у сервера нет. Сервер хранит
+их как есть и расшифровать не может. Старые строки (MASTER_KEY) при переходе копируются в e2e_backup
+и лежат там, пока владелец не удалит их командой `python e2e_backup.py purge`.
 """
 import base64
 import hashlib
@@ -60,6 +65,18 @@ CREATE TABLE IF NOT EXISTS shares (
     views    INTEGER NOT NULL DEFAULT 0,
     last_view INTEGER
 );
+CREATE TABLE IF NOT EXISTS e2e_backup (     -- старые (MASTER_KEY) данные перешедших на E2E, до подтверждения владельца
+    h      TEXT NOT NULL,
+    kind   TEXT NOT NULL,                  -- entry | quick | rec
+    id     TEXT NOT NULL,
+    ts     INTEGER,
+    open   INTEGER,
+    nudged INTEGER,
+    data   TEXT,
+    updated INTEGER,
+    saved  INTEGER NOT NULL,
+    PRIMARY KEY (h, kind, id)
+);
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT
@@ -84,11 +101,16 @@ class DB:
         self.conn.executescript(SCHEMA)
         for col in ("pin TEXT", "pin_fails INTEGER NOT NULL DEFAULT 0", "pin_until INTEGER NOT NULL DEFAULT 0",
                     "rec TEXT", "rec_enc TEXT", "retain INTEGER NOT NULL DEFAULT 0",
-                    "trust_chat TEXT", "trust_name TEXT", "invite TEXT", "invite_exp INTEGER", "lang TEXT"):
+                    "trust_chat TEXT", "trust_name TEXT", "invite TEXT", "invite_exp INTEGER", "lang TEXT",
+                    "e2e INTEGER NOT NULL DEFAULT 0", "wrapped_dek TEXT", "kdf TEXT", "pubkey TEXT", "priv_enc TEXT"):
             try:
                 self.conn.execute(f"ALTER TABLE users ADD COLUMN {col}")
             except sqlite3.OperationalError:
                 pass  # колонка уже есть
+        try:
+            self.conn.execute("ALTER TABLE entries ADD COLUMN fmt INTEGER NOT NULL DEFAULT 1")  # 1 = MASTER_KEY, 2 = E2E
+        except sqlite3.OperationalError:
+            pass
         self.conn.commit()
         self._check_key()
 
@@ -147,8 +169,8 @@ class DB:
 
     def get_quick(self, uid: int) -> dict | None:
         h = self.h(uid)
-        r = self.conn.execute("SELECT quick FROM users WHERE h=?", (h,)).fetchone()
-        return self._dec(r["quick"], "quick:" + h) if r and r["quick"] else None
+        r = self.conn.execute("SELECT quick, e2e FROM users WHERE h=?", (h,)).fetchone()
+        return self._dec(r["quick"], "quick:" + h) if r and r["quick"] and not r["e2e"] else None
 
     def set_quick(self, uid: int, quick: dict) -> None:
         self.ensure_user(uid)
@@ -172,7 +194,7 @@ class DB:
     def list_entries(self, uid: int) -> list[dict]:
         h = self.h(uid)
         out = []
-        for r in self.conn.execute("SELECT id, data FROM entries WHERE h=? ORDER BY ts DESC", (h,)).fetchall():
+        for r in self.conn.execute("SELECT id, data FROM entries WHERE h=? AND fmt=1 ORDER BY ts DESC", (h,)).fetchall():
             try:
                 out.append({**self._dec(r["data"], self._aad(h, r["id"])), "id": r["id"]})
             except Exception:
@@ -181,7 +203,7 @@ class DB:
 
     def get_entry(self, uid: int, eid: str) -> dict | None:
         h = self.h(uid)
-        r = self.conn.execute("SELECT data FROM entries WHERE h=? AND id=?", (h, eid)).fetchone()
+        r = self.conn.execute("SELECT data FROM entries WHERE h=? AND id=? AND fmt=1", (h, eid)).fetchone()
         return {**self._dec(r["data"], self._aad(h, eid)), "id": eid} if r else None
 
     def put_entry(self, uid: int, eid: str, data: dict) -> None:
@@ -205,20 +227,20 @@ class DB:
 
     def latest_open(self, uid: int) -> dict | None:
         h = self.h(uid)
-        r = self.conn.execute("SELECT id, data FROM entries WHERE h=? AND open=1 ORDER BY ts DESC LIMIT 1",
+        r = self.conn.execute("SELECT id, data FROM entries WHERE h=? AND open=1 AND fmt=1 ORDER BY ts DESC LIMIT 1",
                               (h,)).fetchone()
         return {**self._dec(r["data"], self._aad(h, r["id"])), "id": r["id"]} if r else None
 
     def open_to_nudge(self, older_than_ms: int) -> list[dict]:
         rows = self.conn.execute(
-            "SELECT e.h, e.id, e.data, u.chat, u.reminders FROM entries e JOIN users u ON u.h=e.h "
+            "SELECT e.h, e.id, e.data, e.fmt, u.chat, u.reminders FROM entries e JOIN users u ON u.h=e.h "
             "WHERE e.open=1 AND e.nudged=0 AND e.ts<?", (older_than_ms,)
         ).fetchall()
         out = []
         for r in rows:
             try:
                 out.append({"uid": self._dec(r["chat"], "chat:" + r["h"]), "id": r["id"], "reminders": r["reminders"],
-                            "data": self._dec(r["data"], self._aad(r["h"], r["id"]))})
+                            "data": self._dec(r["data"], self._aad(r["h"], r["id"])) if r["fmt"] == 1 else None})
             except Exception:
                 continue
         return out
@@ -269,10 +291,18 @@ class DB:
         return "".join(ch for ch in code.upper() if ch.isalnum())
 
     def set_pin(self, uid: int, pin: str | None) -> str | None:
-        """Ставит/снимает PIN. При установке возвращает новый код восстановления (показать один раз)."""
+        """Ставит/снимает PIN. При установке возвращает новый код восстановления (показать один раз).
+        У E2E-пользователя код живёт отдельно от PIN: PIN его не создаёт и не стирает."""
         self.ensure_user(uid)
         h = self.h(uid)
         pin_val = rec_val = rec_enc = code = None
+        if self.is_e2e(uid):
+            if pin:
+                salt = os.urandom(16)
+                pin_val = salt.hex() + ":" + self._kdf(pin, salt)
+            self.conn.execute("UPDATE users SET pin=?, pin_fails=0, pin_until=0 WHERE h=?", (pin_val, h))
+            self.conn.commit()
+            return None
         if pin:
             salt = os.urandom(16)
             pin_val = salt.hex() + ":" + self._kdf(pin, salt)
@@ -313,6 +343,10 @@ class DB:
 
     def check_recovery(self, uid: int, code: str) -> tuple[bool, int]:
         return self._attempt(uid, "rec", self.norm_code(code))
+
+    def check_reset(self, uid: int, reset: str) -> tuple[bool, int]:
+        """E2E: сброс PIN токеном reset = HKDF(код). Сам код на сервер не приходит."""
+        return self._attempt(uid, "rec", reset.lower())
 
     def check_pin(self, uid: int, pin: str) -> tuple[bool, int]:
         """(верно?, сколько секунд ждать). После 5 ошибок — пауза, каждая следующая ошибка её удваивает."""
@@ -407,7 +441,7 @@ class DB:
     def delete_user(self, uid: int) -> None:
         """Полное удаление: записи, ссылки, активность, настройки."""
         h = self.h(uid)
-        for t in ("entries", "shares", "activity", "users"):
+        for t in ("entries", "shares", "activity", "e2e_backup", "users"):
             self.conn.execute(f"DELETE FROM {t} WHERE h=?", (h,))
         self.conn.commit()
 
@@ -420,3 +454,108 @@ class DB:
         self.ensure_user(uid)
         self.conn.execute("UPDATE users SET lang=? WHERE h=?", (lang, self.h(uid)))
         self.conn.commit()
+
+    # --- E2E (этап 1): сервер хранит шифротекст клиента как есть, ключа у него нет
+    def is_e2e(self, uid: int) -> bool:
+        r = self.conn.execute("SELECT e2e FROM users WHERE h=?", (self.h(uid),)).fetchone()
+        return bool(r and r["e2e"])
+
+    def e2e_keys(self, uid: int) -> dict:
+        r = self.conn.execute("SELECT wrapped_dek, kdf, pubkey, priv_enc, quick FROM users WHERE h=?",
+                              (self.h(uid),)).fetchone()
+        return {"wrapped_dek": r["wrapped_dek"], "kdf": json.loads(r["kdf"] or "null"), "pubkey": r["pubkey"],
+                "priv_enc": r["priv_enc"], "quick": r["quick"]}
+
+    def list_blobs(self, uid: int) -> list[dict]:
+        return [{"id": r["id"], "ts": r["ts"], "open": bool(r["open"]), "blob": r["data"]} for r in self.conn.execute(
+            "SELECT id, ts, open, data FROM entries WHERE h=? AND fmt=2 ORDER BY ts DESC", (self.h(uid),)).fetchall()]
+
+    def _backup_entry(self, h: str, eid: str) -> None:
+        """Старая (MASTER_KEY) строка записи → e2e_backup. Первая копия не перезаписывается."""
+        self.conn.execute(
+            "INSERT OR IGNORE INTO e2e_backup(h, kind, id, ts, open, nudged, data, updated, saved) "
+            "SELECT h, 'entry', id, ts, open, nudged, data, updated, ? FROM entries WHERE h=? AND id=? AND fmt=1",
+            (int(time.time()), h, eid))
+
+    def _put_blob_row(self, h: str, eid: str, ts: int, is_open: bool, blob: str) -> None:
+        old = self.conn.execute("SELECT open, nudged FROM entries WHERE h=? AND id=?", (h, eid)).fetchone()
+        nudged = old["nudged"] if old and old["open"] and is_open else 0
+        self.conn.execute(
+            "INSERT OR REPLACE INTO entries(h, id, ts, open, nudged, data, updated, fmt) VALUES(?,?,?,?,?,?,?,2)",
+            (h, eid, int(ts), 1 if is_open else 0, nudged, blob, int(time.time())))
+
+    def put_blob(self, uid: int, eid: str, ts: int, is_open: bool, blob: str) -> None:
+        h = self.h(uid)
+        with self.conn:
+            self._backup_entry(h, eid)  # запись, которую бот добавил по-старому, клиент перешифровал
+            self._put_blob_row(h, eid, ts, is_open, blob)
+
+    def set_quick_blob(self, uid: int, blob: str) -> None:
+        self.conn.execute("UPDATE users SET quick=? WHERE h=?", (blob, self.h(uid)))
+        self.conn.commit()
+
+    def e2e_setup(self, uid: int, keys: dict, reset: str, quick: str | None, entries: list[dict]) -> int:
+        """Переход на E2E одной транзакцией. Старые строки уходят в e2e_backup (не стираются).
+        ValueError, если набор записей на сервере не совпал с присланным (тогда ничего не меняется)."""
+        h = self.h(uid)
+        with self.conn:
+            u = self.conn.execute("SELECT e2e, quick, rec, rec_enc FROM users WHERE h=?", (h,)).fetchone()
+            if not u or u["e2e"]:
+                raise ValueError("already")
+            have = {r["id"] for r in self.conn.execute("SELECT id FROM entries WHERE h=? AND fmt=1", (h,))}
+            if have != {e["id"] for e in entries} or len(entries) != len(have):
+                raise ValueError("mismatch")
+            now = int(time.time())
+            for e in entries:
+                self._backup_entry(h, e["id"])
+                self._put_blob_row(h, e["id"], e["ts"], e["open"], e["blob"])
+            self.conn.execute("INSERT OR IGNORE INTO e2e_backup(h, kind, id, data, saved) VALUES(?, 'quick', '', ?, ?)",
+                              (h, u["quick"], now))
+            self.conn.execute("INSERT OR IGNORE INTO e2e_backup(h, kind, id, data, saved) VALUES(?, 'rec', '', ?, ?)",
+                              (h, json.dumps({"rec": u["rec"], "rec_enc": u["rec_enc"]}), now))
+            salt = os.urandom(16)
+            self.conn.execute(
+                "UPDATE users SET e2e=1, wrapped_dek=?, kdf=?, pubkey=?, priv_enc=?, quick=?, rec=?, rec_enc=NULL, "
+                "pin_fails=0, pin_until=0 WHERE h=?",
+                (keys["wrapped_dek"], json.dumps(keys["kdf"]), keys["pubkey"], keys["priv_enc"], quick,
+                 salt.hex() + ":" + self._kdf(reset.lower(), salt), h))
+        return len(entries)
+
+    def e2e_rewrap(self, uid: int, wrapped_dek: str, kdf: dict, reset: str) -> None:
+        """«Сменить код»: новая обёртка ключа и новый reset; старые затираются."""
+        salt = os.urandom(16)
+        self.conn.execute("UPDATE users SET wrapped_dek=?, kdf=?, rec=?, pin_fails=0, pin_until=0 WHERE h=? AND e2e=1",
+                          (wrapped_dek, json.dumps(kdf), salt.hex() + ":" + self._kdf(reset.lower(), salt), self.h(uid)))
+        self.conn.commit()
+
+    # --- старые копии после перехода (только для владельца сервера, через e2e_backup.py)
+    def backup_status(self) -> list[dict]:
+        return [dict(r) for r in self.conn.execute(
+            "SELECT b.h, SUM(b.kind='entry') AS entries, MIN(b.saved) AS since, u.e2e AS e2e FROM e2e_backup b "
+            "LEFT JOIN users u ON u.h=b.h GROUP BY b.h").fetchall()]
+
+    def backup_purge(self, h: str | None = None) -> int:
+        n = self.conn.execute("DELETE FROM e2e_backup" + (" WHERE h=?" if h else ""), (h,) if h else ()).rowcount
+        self.conn.commit()
+        self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # чтобы удалённые страницы не остались в -wal
+        return n
+
+    def backup_restore(self, h: str) -> int:
+        """Аварийный откат пользователя на старый формат: вернуть строки из копии, e2e=0.
+        Записи, созданные уже в новом формате (их нет в копии), остаются в базе, но старый формат их не покажет."""
+        with self.conn:
+            rows = self.conn.execute("SELECT * FROM e2e_backup WHERE h=?", (h,)).fetchall()
+            n = 0
+            for r in rows:
+                if r["kind"] == "entry":
+                    self.conn.execute(
+                        "INSERT OR REPLACE INTO entries(h, id, ts, open, nudged, data, updated, fmt) VALUES(?,?,?,?,?,?,?,1)",
+                        (h, r["id"], r["ts"], r["open"], r["nudged"], r["data"], r["updated"]))
+                    n += 1
+                elif r["kind"] == "quick":
+                    self.conn.execute("UPDATE users SET quick=? WHERE h=?", (r["data"], h))
+                elif r["kind"] == "rec":
+                    old = json.loads(r["data"])
+                    self.conn.execute("UPDATE users SET rec=?, rec_enc=? WHERE h=?", (old["rec"], old["rec_enc"], h))
+            self.conn.execute("UPDATE users SET e2e=0 WHERE h=?", (h,))
+        return n
