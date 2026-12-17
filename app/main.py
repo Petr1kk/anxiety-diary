@@ -313,15 +313,15 @@ async def patch_on_start() -> None:
     await asyncio.sleep(5)
     res = await patch_send()
     if res == "канал не подключён" and (PATCH_DIR / "patchnote.json").exists() \
-            and db.get_meta("patch_hint") != "1":
-        db.set_meta("patch_hint", "1")
+            and db.get_meta("patch_hint2") != "1":
         for a in ADMINS:
             try:
                 await bot.send_message(a, "🛠 Патчноут готов, но канал ещё не подключён.\n"
                                           "Напиши в своём канале (где бот админ) команду /patchnotes — "
                                           "бот подключит канал и пришлёт туда сводку.")
-            except Exception:
-                log.warning("patch hint failed")
+                db.set_meta("patch_hint2", "1")
+            except Exception as e:
+                log.warning("patch hint failed (разработчик нажал Start в боте?): %s", type(e).__name__)
 
 
 @dp.message(Command("reminders"))
