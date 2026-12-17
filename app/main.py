@@ -280,7 +280,7 @@ async def patch_connect(chat_id: int) -> None:
 @dp.my_chat_member()
 async def on_my_member(u: ChatMemberUpdated):
     """Разработчик добавил бота админом в канал — подключаем его для патчноутов."""
-    if (u.chat.type == "channel" and u.from_user and u.from_user.id in ADMINS
+    if (u.chat.type == "channel" and u.from_user and u.from_user.id in (ADMINS | ALLOWED)
             and u.new_chat_member.status == "administrator"):
         await patch_connect(u.chat.id)
 
@@ -292,11 +292,16 @@ async def on_patch_cmd(m: Message):
     is_cmd = (m.text or "").startswith("/patchnotes")
     if not is_cmd and db.get_meta("patch_chat"):
         return
+    if not db.get_meta("patch_chat"):
+        db.set_meta("patch_candidate", str(m.chat.id))  # чтобы подключить вручную с сервера
     try:
         admins = {a.user.id for a in await bot.get_chat_administrators(m.chat.id)}
-    except Exception:
+    except Exception as e:
+        log.warning("patch channel: не получил админов канала: %s", type(e).__name__)
         return
-    if not admins & ADMINS:
+    if not admins & (ADMINS | ALLOWED):
+        log.warning("patch channel: среди админов канала нет никого из ADMIN_IDS/ALLOWED_USERS "
+                    "(админов %d, ADMIN_IDS %d, ALLOWED %d)", len(admins), len(ADMINS), len(ALLOWED))
         return
     if is_cmd:
         try:
