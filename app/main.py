@@ -48,6 +48,11 @@ PORT = int(os.environ.get("PORT", "8080"))
 STATIC = Path(__file__).parent / "static"
 MAX_BODY = 512 * 1024
 errlog.setup(Path(DB_PATH).parent / "logs")   # data/logs/errors.log — переживает пересоздание контейнера
+# Кому предлагать переход на шифрование на устройстве (E2E): admins — только ADMIN_IDS, all — всем, off — никому.
+# Кто уже перешёл, остаётся на E2E при любом значении.
+E2E_USERS = os.environ.get("E2E_USERS", "admins").strip().lower()
+E2E_MAX_BODY = 16 * 1024 * 1024
+BLOB_MAX = 200_000
 
 class UkMiddleware(BaseRequestMiddleware):
     """Все исходящие сообщения бота — на языке получателя (если он выбрал украинский)."""
@@ -102,6 +107,10 @@ def help_url() -> str:
 
 def allowed(uid: int) -> bool:
     return not ALLOWED or uid in ALLOWED
+
+
+def e2e_allowed(uid: int) -> bool:
+    return E2E_USERS == "all" or (E2E_USERS == "admins" and uid in ADMINS)
 
 
 def open_kb(text: str = "Открыть дневник") -> InlineKeyboardMarkup | None:
@@ -165,7 +174,9 @@ async def cb_trust(c: CallbackQuery):
     name = (c.from_user.first_name or "Без имени")[:64]
     db.set_trusted(inv["uid"], c.from_user.id, name)
     code = db.recovery_code(inv["uid"])
-    await c.message.edit_text("Готово, ты доверенный человек. Код восстановления — в следующем сообщении.")
+    await c.message.edit_text("Готово, ты доверенный человек. Код восстановления — в следующем сообщении." if code else
+                              "Готово, ты доверенный человек. Код восстановления пришлёт сам владелец дневника — "
+                              "бот его не знает и не хранит.")
     if code:
         await bot.send_message(c.from_user.id, f"🔐 Код восстановления: <code>{code}</code>\n\n" + TRUST_RULES,
                                parse_mode="HTML")
@@ -545,9 +556,9 @@ async def auth_mw(request: web.Request, handler):
     return await handler(request)
 
 
-async def read_json(request: web.Request):
-    if request.content_length and request.content_length > MAX_BODY:
-        raise web.HTTPRequestEntityTooLarge(max_size=MAX_BODY, actual_size=request.content_length)
+async def read_json(request: web.Request, max_body: int = MAX_BODY):
+    if request.content_length and request.content_length > max_body:
+        raise web.HTTPRequestEntityTooLarge(max_size=max_body, actual_size=request.content_length)
     try:
         return await request.json()
     except json.JSONDecodeError:
@@ -579,11 +590,70 @@ async def api_state(request):
     if request["locked"]:
         return web.json_response({"locked": True})
     u = db.get_user(uid)
-    return web.json_response({"entries": db.list_entries(uid), "quick": db.get_quick(uid),
-                              "reminders": bool(u["reminders"]), "pin": bool(u["pin"]), "retain": u["retain"],
-                              "trusted": (db.get_trusted(uid) or {}).get("name"),
-                              "invite": bool(u["invite"] and (u["invite_exp"] or 0) > time.time()),
-                              "shares": [share_view(x) for x in db.list_shares(uid)]})
+    st = {"entries": db.list_entries(uid), "quick": db.get_quick(uid),
+          "reminders": bool(u["reminders"]), "pin": bool(u["pin"]), "retain": u["retain"],
+          "trusted": (db.get_trusted(uid) or {}).get("name"),
+          "invite": bool(u["invite"] and (u["invite_exp"] or 0) > time.time()),
+          "shares": [share_view(x) for x in db.list_shares(uid)]}
+    if u["e2e"]:
+        # записи — шифротекст клиента; legacy — то, что бот успел записать по-старому (клиент перешифрует)
+        st.update(db.e2e_keys(uid), e2e=True, legacy=st["entries"], entries=db.list_blobs(uid))
+    elif e2e_allowed(uid):
+        st["e2e_offer"] = True
+    return web.json_response(st)
+
+
+def _blob(v, n: int = BLOB_MAX) -> str:
+    if not isinstance(v, str) or not v or len(v) > n:
+        raise web.HTTPBadRequest(text="bad blob")
+    return v
+
+
+def _reset(v) -> str:
+    if not isinstance(v, str) or len(v) != 64 or any(c not in "0123456789abcdef" for c in v.lower()):
+        raise web.HTTPBadRequest(text="bad reset")
+    return v.lower()
+
+
+def _kdf(v) -> dict:
+    if (not isinstance(v, dict) or v.get("alg") != "PBKDF2-SHA256" or not isinstance(v.get("iter"), int)
+            or not 100_000 <= v["iter"] <= 10_000_000):
+        raise web.HTTPBadRequest(text="bad kdf")
+    return {"alg": v["alg"], "iter": v["iter"], "salt": _blob(v.get("salt"), 100)}
+
+
+def _blob_entry(e) -> dict:
+    if not isinstance(e, dict) or not isinstance(e.get("ts"), int):
+        raise web.HTTPBadRequest(text="bad entry")
+    return {"id": valid_id(str(e.get("id", ""))), "ts": e["ts"], "open": bool(e.get("open")), "blob": _blob(e.get("blob"))}
+
+
+async def api_e2e_setup(request):
+    """Переход на шифрование на устройстве: всё уже зашифровано в браузере, сервер только сохраняет."""
+    uid = request["uid"]
+    if not e2e_allowed(uid):
+        raise web.HTTPForbidden(text="e2e off")
+    body = await read_json(request, E2E_MAX_BODY)
+    keys = {"wrapped_dek": _blob(body.get("wrapped_dek"), 1000), "kdf": _kdf(body.get("kdf")),
+            "pubkey": _blob(body.get("pubkey"), 300), "priv_enc": _blob(body.get("priv_enc"), 2000)}
+    quick = _blob(body["quick"]) if body.get("quick") is not None else None
+    entries = [_blob_entry(e) for e in (body.get("entries") or [])[:20000]]
+    try:
+        n = db.e2e_setup(uid, keys, _reset(body.get("reset")), quick, entries)
+    except ValueError as e:
+        return web.json_response({"error": str(e)}, status=409)
+    log.info("e2e setup done (%d entries)", n)
+    return web.json_response({"ok": True, "entries": n})
+
+
+async def api_e2e_rewrap(request):
+    """«Сменить код»: новая обёртка ключа. Старый код перестаёт работать."""
+    uid = request["uid"]
+    if not db.is_e2e(uid):
+        raise web.HTTPConflict(text="not e2e")
+    body = await read_json(request)
+    db.e2e_rewrap(uid, _blob(body.get("wrapped_dek"), 1000), _kdf(body.get("kdf")), _reset(body.get("reset")))
+    return web.json_response({"ok": True})
 
 
 async def api_pin_unlock(request):
@@ -605,6 +675,8 @@ async def api_pin_set(request):
     drop_sessions(db.h(uid))
     tok = secrets.token_urlsafe(24)
     SESSIONS[tok] = (db.h(uid), time.time() + SESSION_IDLE)
+    if code is None:  # E2E: код восстановления не зависит от PIN
+        return web.json_response({"ok": True, "token": tok})
     await notify_trusted(uid, f"🔐 Код восстановления обновился. Новый код: <code>{code}</code>\n"
                               "Старый больше не работает.\n\n" + TRUST_RULES)
     return web.json_response({"ok": True, "token": tok, "code": code})
@@ -614,6 +686,8 @@ async def api_pin_delete(request):
     uid = request["uid"]
     db.set_pin(uid, None)
     drop_sessions(db.h(uid))
+    if db.is_e2e(uid):  # код восстановления нужен и без PIN — доверенный остаётся
+        return web.json_response({"ok": True})
     await notify_trusted(uid, "PIN-код в дневнике выключен — код восстановления больше не нужен, его можно удалить. "
                               "Ты больше не доверенный человек.")
     db.clear_trusted(uid)
@@ -622,12 +696,25 @@ async def api_pin_delete(request):
 
 async def api_pin_recover(request):
     uid = request["uid"]
-    code = str((await read_json(request)).get("code", ""))[:40]
-    ok, wait = db.check_recovery(uid, code)
+    body = await read_json(request)
+    e2e = db.is_e2e(uid)
+    if e2e:  # E2E: приходит не код, а reset = HKDF(код); из него код не восстановить
+        reset = str(body.get("reset", ""))[:64]
+        ok, wait = db.check_reset(uid, reset) if len(reset) == 64 else (False, 0)
+    else:
+        ok, wait = db.check_recovery(uid, str(body.get("code", ""))[:40])
     if not ok:
         return web.json_response({"error": "wrong", "wait": wait}, status=403)
     db.set_pin(uid, None)
     drop_sessions(db.h(uid))
+    if e2e:
+        await notify_trusted(uid, "ℹ️ PIN-код в дневнике сбросили кодом восстановления.")
+        try:
+            await bot.send_message(uid, "🔓 PIN-код сброшен кодом восстановления. Если это был не ты — "
+                                        "срочно поставь новый PIN в настройках дневника.")
+        except Exception:
+            pass
+        return web.json_response({"ok": True})
     await notify_trusted(uid, "ℹ️ PIN-код в дневнике сбросили кодом восстановления. Если тебе позвонят и попросят код — "
                               "старый уже не работает, новый придёт, когда PIN поставят снова.")
     db.clear_trusted(uid)
@@ -649,7 +736,7 @@ async def api_delete_me(request):
 
 async def api_trust_invite(request):
     uid = request["uid"]
-    if not db.has_pin(uid):
+    if not db.has_pin(uid) and not db.is_e2e(uid):
         raise web.HTTPBadRequest(text="Сначала включи PIN")
     if not BOT_USERNAME:
         raise web.HTTPServiceUnavailable(text="bot username unknown")
@@ -668,6 +755,8 @@ async def api_trust_delete(request):
 async def api_share_create(request):
     if not WEBAPP_URL:
         raise web.HTTPServiceUnavailable(text="WEBAPP_URL не задан")
+    if db.is_e2e(request["uid"]):  # сервер не может показать зашифрованные записи; ссылки — этап 3
+        raise web.HTTPConflict(text="e2e: links later")
     body = await read_json(request)
     days = int(body.get("days", 30))
     exp_days = int(body.get("expires_days", 30))
@@ -698,7 +787,15 @@ async def api_share_send(request):
 
 
 async def api_put_entry(request):
-    db.put_entry(request["uid"], valid_id(request.match_info["id"]), clean_entry(await read_json(request)))
+    uid, eid, body = request["uid"], valid_id(request.match_info["id"]), await read_json(request)
+    has_blob = isinstance(body, dict) and "blob" in body
+    if db.is_e2e(uid) != has_blob:
+        return web.json_response({"error": "format"}, status=409)  # старый формат у E2E (или наоборот)
+    if has_blob:
+        e = _blob_entry({**body, "id": eid})
+        db.put_blob(uid, eid, e["ts"], e["open"], e["blob"])
+    else:
+        db.put_entry(uid, eid, clean_entry(body))
     return web.json_response({"ok": True})
 
 
@@ -711,6 +808,11 @@ async def api_put_quick(request):
     q = await read_json(request)
     if not isinstance(q, dict):
         raise web.HTTPBadRequest(text="quick must be object")
+    if db.is_e2e(request["uid"]) != ("blob" in q):
+        return web.json_response({"error": "format"}, status=409)
+    if "blob" in q:
+        db.set_quick_blob(request["uid"], _blob(q["blob"]))
+        return web.json_response({"ok": True})
     db.set_quick(request["uid"], q)
     return web.json_response({"ok": True})
 
@@ -730,6 +832,8 @@ async def api_settings(request):
 async def api_import(request):
     """Перенос из старой (веб) версии: JSON с entries и quick."""
     uid = request["uid"]
+    if db.is_e2e(uid):  # импорт делает сам браузер (шифрует и шлёт обычными PUT)
+        return web.json_response({"error": "format"}, status=409)
     body = await read_json(request)
     n = 0
     for e in body.get("entries", [])[:5000]:
@@ -768,11 +872,16 @@ async def api_send_report(request):
 
 async def api_send_voice(request):
     uid = request["uid"]
-    entry = db.get_entry(uid, valid_id(request.match_info["id"]))
-    try:
-        v = (entry or {}).get("voice", [])[int(request.match_info["idx"])]
-    except (IndexError, ValueError):
-        raise web.HTTPNotFound()
+    if db.is_e2e(uid):  # сервер не читает запись: file_id и время присылает приложение
+        body = await read_json(request)
+        v = {"tg": str(body.get("tg", ""))[:300], "kind": body.get("kind")}
+        entry = {"ts": body["ts"] if isinstance(body.get("ts"), int) else now_ms()}
+    else:
+        entry = db.get_entry(uid, valid_id(request.match_info["id"]))
+        try:
+            v = (entry or {}).get("voice", [])[int(request.match_info["idx"])]
+        except (IndexError, ValueError):
+            raise web.HTTPNotFound()
     if not isinstance(v, dict) or not v.get("tg"):
         raise web.HTTPNotFound()
     when = datetime.fromtimestamp(entry["ts"] / 1000, TZ).strftime("%d.%m %H:%M")
@@ -971,6 +1080,12 @@ async def share_page(request):
             await bot.send_message(s["uid"], "👀 Ссылку для психолога только что открыли впервые.")
         except Exception:
             pass
+    if db.is_e2e(s["uid"]):  # записи зашифрованы на устройстве владельца — сервер их показать не может (этап 3)
+        page = SHARE_HTML.replace("{BODY}", '<p class="empty">Владелец дневника включил шифрование на устройстве. '
+                                            'Попросите у него новую ссылку.</p>').replace("{SUB}", "")
+        if db.get_lang(s["uid"]) == "uk":
+            page = uk_bot.tr_html(page).replace('<html lang="ru">', '<html lang="uk">')
+        return web.Response(text=page, content_type="text/html", headers=headers)
     lang = db.get_lang(s["uid"]) or "ru"
     rows = [e for e in db.list_entries(s["uid"])
             if e.get("kind") in (None, "", "day") and (not s["days"] or e.get("ts", 0) >= (time.time() - s["days"] * 86400) * 1000)]
@@ -1122,6 +1237,12 @@ async def index(request):
     return page("index.html")
 
 
+async def e2e_js(request):
+    resp = web.FileResponse(STATIC / "e2e.js", headers={"Content-Type": "application/javascript; charset=utf-8"})
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 async def lists_js(request):
     resp = web.FileResponse(STATIC / "lists.js", headers={"Content-Type": "application/javascript; charset=utf-8"})
     resp.headers["Cache-Control"] = "no-cache"
@@ -1149,6 +1270,9 @@ def make_app() -> web.Application:
     app.router.add_get("/", index)
     app.router.add_get("/uk", index_uk)
     app.router.add_get("/lists.js", lists_js)
+    app.router.add_get("/e2e.js", e2e_js)
+    app.router.add_post("/api/e2e/setup", api_e2e_setup)
+    app.router.add_put("/api/e2e/rewrap", api_e2e_rewrap)
     app.router.add_get("/api/lang", api_lang_get)
     app.router.add_put("/api/lang", api_lang_set)
     app.router.add_get("/health", health)
@@ -1195,10 +1319,12 @@ async def check_reminders():
         if not r["reminders"]:
             db.mark_nudged(uid, r["id"])
             continue
-        sit = short(r["data"].get("sit") or "без названия")
         try:
-            await bot.send_message(uid, f"Запись «{sit}» всё ещё «в процессе». Отпустило? Можно подвести итог.",
-                                   reply_markup=open_kb("Подвести итог"))
+            if r["data"] is None:  # E2E: сервер не знает текст записи
+                text = "Запись всё ещё «в процессе». Отпустило? Можно подвести итог."
+            else:
+                text = f"Запись «{short(r['data'].get('sit') or 'без названия')}» всё ещё «в процессе». Отпустило? Можно подвести итог."
+            await bot.send_message(uid, text, reply_markup=open_kb("Подвести итог"))
         except Exception:
             log.warning("nudge failed")
         db.mark_nudged(uid, r["id"])
