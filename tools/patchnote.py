@@ -11,12 +11,14 @@
 Берутся только папки, которые изменились в этом обновлении.
 """
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 AREAS = [  # (начало пути, название раздела) — первое совпадение
     ("app/static/", "Мини-апп (экраны)"),
@@ -89,7 +91,7 @@ def main(old: str, new: str, out: Path) -> None:
         text = re.sub(r"!\[[^\]]*\]\([^)]+\)\s*", "", text).strip()
         if text:
             notes.append(text)
-    data = {"old": old, "new": new, "date": datetime.now().strftime("%d.%m.%Y %H:%M"),
+    data = {"old": old, "new": new, "date": datetime.now(ZoneInfo(os.environ.get("TZ_NAME", "Europe/Kyiv"))).strftime("%d.%m.%Y %H:%M"),
             "commits": commits, "files": files, "ins": ins, "dels": dels,
             "areas": sorted(areas.values(), key=lambda x: -(x["ins"] + x["dels"])),
             "notes": notes, "images": images}
