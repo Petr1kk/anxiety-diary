@@ -280,7 +280,7 @@ async def patch_connect(chat_id: int) -> None:
 @dp.my_chat_member()
 async def on_my_member(u: ChatMemberUpdated):
     """Разработчик добавил бота админом в канал — подключаем его для патчноутов."""
-    if (u.chat.type == "channel" and u.from_user and u.from_user.id in (ADMINS | ALLOWED)
+    if (u.chat.type == "channel" and u.from_user and u.from_user.id in ADMINS
             and u.new_chat_member.status == "administrator"):
         await patch_connect(u.chat.id)
 
@@ -299,8 +299,8 @@ async def on_patch_cmd(m: Message):
     except Exception as e:
         log.warning("patch channel: не получил админов канала: %s", type(e).__name__)
         return
-    if not admins & (ADMINS | ALLOWED):
-        log.warning("patch channel: среди админов канала нет никого из ADMIN_IDS/ALLOWED_USERS "
+    if not admins & ADMINS:
+        log.warning("patch channel: среди админов канала нет никого из ADMIN_IDS "
                     "(админов %d, ADMIN_IDS %d, ALLOWED %d)", len(admins), len(ADMINS), len(ALLOWED))
         return
     if is_cmd:
