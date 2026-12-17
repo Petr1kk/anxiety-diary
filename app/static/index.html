@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Психологический дневник</title>
+<script>/* журнал ошибок: сообщение, файл:строка, версия, платформа, экран — без данных пользователя */
+(function(){var n=0,seen={};function send(kind,msg,src){try{msg=String(msg||"").slice(0,300);var k=kind+msg+src;if(n>=5||seen[k])return;seen[k]=1;n++;
+var t=window.Telegram&&Telegram.WebApp,v=document.querySelector(".scr:not([hidden])");
+var b=JSON.stringify({kind:kind,msg:msg,src:src,ver:"__APP_VER__",plat:t&&t.platform||"",tgv:t&&t.version||"",scr:v&&v.dataset.s||""});
+if(navigator.sendBeacon&&navigator.sendBeacon("/api/clientlog",new Blob([b],{type:"text/plain"})))return;
+fetch("/api/clientlog",{method:"POST",body:b,keepalive:true}).catch(function(){})}catch(e){}}
+function file(u){try{return new URL(u,location.href).pathname}catch(e){return ""}}
+addEventListener("error",function(e){if(!e||e.target&&e.target!==window&&!e.message)return;send("error",e.message,file(e.filename)+":"+(e.lineno||0)+":"+(e.colno||0))});
+addEventListener("unhandledrejection",function(e){var r=e&&e.reason;send("promise",r&&r.message||r,r&&r.stack?(String(r.stack).split("\n")[1]||"").replace(/[?#][^\s):]*/g,"").trim().slice(0,120):"")})})()</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/lists.js"></script>
 <script>(function(){var P=document.documentElement.lang==="uk"?"uk":"ru",L=null;try{L=localStorage.getItem("lang")}catch(e){}

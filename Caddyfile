@@ -1,10 +1,52 @@
 # Caddy сам получает и продлевает HTTPS-сертификат Let's Encrypt для DOMAIN
+{
+	# Журнал ошибок прокси (502/503/504 и т.п.) — в файл на томе data/logs, с ротацией.
+	# Заголовки, IP и токены ссылок психолога не пишем.
+	log errors {
+		output file /logs/caddy-errors.log {
+			roll_size 5MiB
+			roll_keep 5
+			roll_keep_for 720h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>tls delete
+				# /s/<токен>… → /s/***, остальное — без строки запроса (?…)
+				request>uri regexp "^(/s/)[^/?#]+.*$|[?].*$" "$1***"
+			}
+		}
+		include http.log.error
+		# ошибки, которые закрыла страница «Обновляемся», Caddy пишет на уровне DEBUG
+		level DEBUG
+	}
+}
+
 {$DOMAIN} {
 	encode gzip
-	reverse_proxy app:8080
+	reverse_proxy app:8080 {
+		# Пока app перезапускается (обновление), ждём его до 30 с вместо мгновенной ошибки 502
+		lb_try_duration 30s
+		lb_try_interval 500ms
+	}
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
+	}
+	# Если app так и не ответил — понятная страница вместо «HTTP ERROR 502»
+	handle_errors 502 503 504 {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control no-store
+		header Retry-After 60
+		respond <<HTML
+			<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Обновляемся</title>
+			<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font:17px/1.5 system-ui,sans-serif;background:#f4f7f3;color:#14201a;text-align:center;padding:20px;box-sizing:border-box}@media(prefers-color-scheme:dark){body{background:#0c1510;color:#e6efe8}}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 18px}</style></head>
+			<body><div><h1>Обновляемся</h1><p>Открой ещё раз через минуту. Твои записи на месте.</p><h1 lang="uk">Оновлюємося</h1><p lang="uk">Відкрий ще раз за хвилину. Твої записи на місці.</p></div></body></html>
+			HTML 503
 	}
 }

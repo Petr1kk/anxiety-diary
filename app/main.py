@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
-from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
+from aiogram.types import (ErrorEvent, BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
                            ChatMemberUpdated, MenuButtonWebApp, Message, WebAppInfo)
 from aiohttp import web
 
@@ -27,6 +27,7 @@ from db import DB
 import transcribe
 import uk_bot
 import patchnote
+import errlog
 from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -46,6 +47,7 @@ NUDGE_AFTER_MIN = int(os.environ.get("NUDGE_AFTER_MIN", "120"))
 PORT = int(os.environ.get("PORT", "8080"))
 STATIC = Path(__file__).parent / "static"
 MAX_BODY = 512 * 1024
+errlog.setup(Path(DB_PATH).parent / "logs")   # data/logs/errors.log — переживает пересоздание контейнера
 
 class UkMiddleware(BaseRequestMiddleware):
     """Все исходящие сообщения бота — на языке получателя (если он выбрал украинский)."""
@@ -244,7 +246,18 @@ def stats_text(now: datetime, today: bool = False) -> str:
             f"Активных за день: {s['dau']}\n"
             f"Активных за 7 дней: {s['wau']}\n"
             f"Записей за день: {s['entries']}\n"
-            f"Записей всего: {s['entries_total']} (в процессе: {s['open']})")
+            f"Записей всего: {s['entries_total']} (в процессе: {s['open']})\n"
+            f"{errors_line(day0.timestamp(), day1.timestamp())}")
+
+
+def errors_line(t0: float, t1: float) -> str:
+    try:
+        c = errlog.counts(t0, t1)
+    except Exception:
+        log.exception("error counts failed")
+        return "Ошибок за сутки: не удалось посчитать"
+    return (f"Ошибок за сутки: {c['server'] + c['client'] + c['proxy']} "
+            f"(сервер {c['server']} / приложение {c['client']} / 502 {c['proxy']})")
 
 
 # ---------------------------------------------------------------- патчноуты в канал
@@ -420,6 +433,21 @@ async def on_text(m: Message):
     await m.reply(text, reply_markup=open_kb())
 
 
+@dp.errors()
+async def on_bot_error(event: ErrorEvent):
+    """Падение обработчика бота → errors.log: только команда/тип события, без текста и ID."""
+    u = event.update
+    if u.message:
+        t = u.message.text or ""
+        what = t.split()[0].split("@")[0][:32] if t.startswith("/") else f"message:{u.message.content_type}"
+    elif u.callback_query:
+        what = "callback:" + (u.callback_query.data or "").split(":")[0][:20]
+    else:
+        what = u.event_type
+    log.error("bot %s: %s", what, type(event.exception).__name__, exc_info=event.exception)
+    return True
+
+
 # ---------------------------------------------------------------- API
 
 # Разблокировка PIN-кодом: токен сессии живёт в памяти 15 минут с последнего действия.
@@ -442,9 +470,66 @@ def drop_sessions(h: str) -> None:
         SESSIONS.pop(k, None)
 
 
+def route_name(request: web.Request) -> str:
+    """Шаблон пути без данных: /api/entries/{id}, /s/{token}."""
+    try:
+        return request.match_info.route.resource.canonical
+    except Exception:
+        return errlog.scrub(request.path)
+
+
+@web.middleware
+async def errors_mw(request: web.Request, handler):
+    """Необработанное исключение в обработчике → errors.log (метод и шаблон пути) и ответ 500."""
+    try:
+        return await handler(request)
+    except (web.HTTPException, asyncio.CancelledError):
+        raise
+    except Exception as e:
+        log.error("web %s %s: %s", request.method, route_name(request), type(e).__name__, exc_info=True)
+        if request.path.startswith("/api/"):
+            return web.json_response({"error": "server"}, status=500)
+        return web.Response(text="Ошибка сервера. Попробуй ещё раз.", status=500)
+
+
+# Ошибки JavaScript из мини-приложения: без авторизации, с лимитами размера и частоты.
+CLIENTLOG_MAX = 4096
+CLIENTLOG_RATE: dict[str, list[float]] = {}   # ключ — IP, только в памяти, в журнал не пишется
+CLIENTLOG_FIELDS = {"msg": 300, "src": 120, "ver": 20, "plat": 20, "tgv": 10, "scr": 20, "kind": 12}
+
+
+def clientlog_allowed(key: str) -> bool:
+    now = time.time()
+    if len(CLIENTLOG_RATE) > 5000:
+        CLIENTLOG_RATE.clear()
+    for k, per, lim in ((key, 600, 20), ("*", 3600, 300)):
+        q = [t for t in CLIENTLOG_RATE.get(k, []) if t > now - per]
+        if len(q) >= lim:
+            CLIENTLOG_RATE[k] = q
+            return False
+        CLIENTLOG_RATE[k] = q + [now]
+    return True
+
+
+async def api_clientlog(request):
+    if request.content_length is None or request.content_length > CLIENTLOG_MAX:
+        return web.Response(status=413)
+    ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote or "?")
+    if not clientlog_allowed(ip):
+        return web.Response(status=429)
+    try:
+        d = json.loads(await request.text())
+    except Exception:
+        return web.Response(status=400)
+    if not isinstance(d, dict):
+        return web.Response(status=400)
+    errlog.client_error({k: str(d.get(k) or "")[:n] for k, n in CLIENTLOG_FIELDS.items()} | {"srv": GIT_COMMIT})
+    return web.Response(status=204)
+
+
 @web.middleware
 async def auth_mw(request: web.Request, handler):
-    if not request.path.startswith("/api/"):
+    if not request.path.startswith("/api/") or request.path == "/api/clientlog":
         return await handler(request)
     user = validate_init_data(request.headers.get("X-Telegram-Init-Data", ""), BOT_TOKEN)
     if not user:
@@ -1023,16 +1108,18 @@ async def api_lang_set(request):
     return web.json_response({"ok": True, "lang": lang})
 
 
+def page(name: str) -> web.Response:
+    """Страница мини-аппа с подставленной версией (её шлёт журнал ошибок JavaScript)."""
+    text = (STATIC / name).read_text(encoding="utf-8").replace("__APP_VER__", GIT_COMMIT or "dev")
+    return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
 async def index_uk(request):
-    resp = web.FileResponse(STATIC / "index.uk.html")
-    resp.headers["Cache-Control"] = "no-cache"
-    return resp
+    return page("index.uk.html")
 
 
 async def index(request):
-    resp = web.FileResponse(STATIC / "index.html")
-    resp.headers["Cache-Control"] = "no-cache"
-    return resp
+    return page("index.html")
 
 
 async def lists_js(request):
@@ -1058,13 +1145,14 @@ async def health(request):
 
 
 def make_app() -> web.Application:
-    app = web.Application(middlewares=[auth_mw], client_max_size=16 * 1024 * 1024)
+    app = web.Application(middlewares=[errors_mw, auth_mw], client_max_size=16 * 1024 * 1024)
     app.router.add_get("/", index)
     app.router.add_get("/uk", index_uk)
     app.router.add_get("/lists.js", lists_js)
     app.router.add_get("/api/lang", api_lang_get)
     app.router.add_put("/api/lang", api_lang_set)
     app.router.add_get("/health", health)
+    app.router.add_post("/api/clientlog", api_clientlog)
     app.router.add_get("/api/state", api_state)
     app.router.add_put("/api/entries/{id}", api_put_entry)
     app.router.add_delete("/api/entries/{id}", api_delete_entry)
