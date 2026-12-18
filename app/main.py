@@ -44,6 +44,7 @@ DB_PATH = os.environ.get("DB_PATH", "/data/diary.db")
 TZ = ZoneInfo(os.environ.get("TZ_NAME", "Europe/Kyiv"))
 REMIND_HOUR = int(os.environ.get("REMIND_HOUR", "21"))
 NUDGE_AFTER_MIN = int(os.environ.get("NUDGE_AFTER_MIN", "120"))
+INBOX_NUDGE_H = int(os.environ.get("INBOX_NUDGE_H", "6"))  # E2E: входящие из бота ждут открытия дневника
 PORT = int(os.environ.get("PORT", "8080"))
 STATIC = Path(__file__).parent / "static"
 MAX_BODY = 512 * 1024
@@ -368,8 +369,18 @@ async def cmd_reminders(m: Message):
     await m.answer("Напоминания включены 🔔" if on else "Напоминания выключены 🔕")
 
 
+E2E_SAVED = "Сохранил под замок. Появится в записи, когда откроешь дневник."
+E2E_NO_LOCK = "Не получилось сохранить: открой дневник и попробуй ещё раз."
+
+
+def to_inbox(uid: int, obj: dict) -> bool:
+    """E2E (этап 2): запечатать «замком» пользователя во входящие. Открытый текст не сохраняется нигде."""
+    touch(uid)
+    return db.inbox_put(uid, {**obj, "t": now_ms()}) is not None
+
+
 async def attach_to_open(uid: int, field: str, value) -> tuple[dict, bool]:
-    """Добавляет голос/текст к последней открытой записи или создаёт новую открытую."""
+    """Добавляет голос/текст к последней открытой записи или создаёт новую открытую (только старый формат)."""
     touch(uid)
     entry = db.latest_open(uid)
     created = entry is None
@@ -392,6 +403,15 @@ async def on_voice(m: Message):
         return
     media = m.voice or m.audio or m.video_note
     kind = "voice" if m.voice else "audio" if m.audio else "video_note"
+    dur = int(getattr(media, "duration", 0) or 0)
+    if db.is_e2e(m.from_user.id):  # сервер не читает записи: голосовую — во входящие, вливает приложение
+        if not to_inbox(m.from_user.id, {"k": "voice", "tg": media.file_id, "kind": kind, "dur": dur}):
+            await m.reply(E2E_NO_LOCK)
+            return
+        if transcribe.enabled():
+            asyncio.create_task(voice_to_text(m, "", media.file_id, dur, False, e2e=True))
+        await m.reply(E2E_SAVED, reply_markup=open_kb())
+        return
     entry, created = await attach_to_open(
         m.from_user.id, "voice", {"tg": media.file_id, "kind": kind, "dur": getattr(media, "duration", 0) or 0}
     )
@@ -404,8 +424,9 @@ async def on_voice(m: Message):
     await m.reply(text, reply_markup=open_kb())
 
 
-async def voice_to_text(m: Message, eid: str, file_id: str, dur: int, created: bool) -> None:
-    """Скачивает голосовую, расшифровывает на сервере и дописывает текст в запись (в ленту события)."""
+async def voice_to_text(m: Message, eid: str, file_id: str, dur: int, created: bool, e2e: bool = False) -> None:
+    """Скачивает голосовую, расшифровывает на сервере и дописывает текст в запись (в ленту события).
+    E2E: звук и текст только в памяти; текст сразу запечатывается во входящие (приложение само прикрепит)."""
     uid = m.from_user.id
     status = None
     try:
@@ -419,6 +440,15 @@ async def voice_to_text(m: Message, eid: str, file_id: str, dur: int, created: b
     if not text:
         if status:
             await status.edit_text("Не получилось расшифровать голосовое — оно всё равно прикреплено к записи.")
+        return
+    if e2e:
+        saved = to_inbox(uid, {"k": "voice_text", "tg": file_id, "v": text, "dur": dur})
+        text_out = text[:3500]
+        del text
+        if status:
+            await status.edit_text(f"{transcribe.label(dur)}:\n«{text_out}»\n\n"
+                                   + ("Сохранил под замок — добавится в запись, когда откроешь дневник." if saved else E2E_NO_LOCK),
+                                   reply_markup=open_kb())
         return
     e = db.get_entry(uid, eid)
     if e:
@@ -437,6 +467,10 @@ async def voice_to_text(m: Message, eid: str, file_id: str, dur: int, created: b
 @dp.message(F.text & ~F.text.startswith("/"))
 async def on_text(m: Message):
     if not allowed(m.from_user.id):
+        return
+    if db.is_e2e(m.from_user.id):
+        ok = to_inbox(m.from_user.id, {"k": "text", "v": m.text.strip()[:4000]})
+        await m.reply(E2E_SAVED if ok else E2E_NO_LOCK, reply_markup=open_kb() if ok else None)
         return
     entry, created = await attach_to_open(m.from_user.id, "text", m.text.strip()[:4000])
     text = ("Записал как новую запись «в процессе» (в «Ситуацию»)." if created
@@ -597,7 +631,7 @@ async def api_state(request):
           "shares": [share_view(x) for x in db.list_shares(uid)]}
     if u["e2e"]:
         # записи — шифротекст клиента; legacy — то, что бот успел записать по-старому (клиент перешифрует)
-        st.update(db.e2e_keys(uid), e2e=True, legacy=st["entries"], entries=db.list_blobs(uid))
+        st.update(db.e2e_keys(uid), e2e=True, legacy=st["entries"], entries=db.list_blobs(uid), inbox=db.inbox_list(uid))
     elif e2e_allowed(uid):
         st["e2e_offer"] = True
     return web.json_response(st)
@@ -654,6 +688,15 @@ async def api_e2e_rewrap(request):
     body = await read_json(request)
     db.e2e_rewrap(uid, _blob(body.get("wrapped_dek"), 1000), _kdf(body.get("kdf")), _reset(body.get("reset")))
     return web.json_response({"ok": True})
+
+
+async def api_inbox_delete(request):
+    """Приложение влило входящие в записи (уже перешифрованы ключом пользователя) — удалить запечатанные."""
+    body = await read_json(request)
+    ids = body.get("ids") if isinstance(body, dict) else None
+    if not isinstance(ids, list) or len(ids) > 500 or not all(isinstance(i, str) and 0 < len(i) <= 40 for i in ids):
+        raise web.HTTPBadRequest(text="bad ids")
+    return web.json_response({"ok": True, "deleted": db.inbox_delete(request["uid"], ids)})
 
 
 async def api_pin_unlock(request):
@@ -1301,6 +1344,7 @@ def make_app() -> web.Application:
     app.router.add_get("/e2e.js", e2e_js)
     app.router.add_post("/api/e2e/setup", api_e2e_setup)
     app.router.add_put("/api/e2e/rewrap", api_e2e_rewrap)
+    app.router.add_delete("/api/inbox", api_inbox_delete)
     app.router.add_get("/api/lang", api_lang_get)
     app.router.add_put("/api/lang", api_lang_set)
     app.router.add_get("/health", health)
@@ -1356,6 +1400,16 @@ async def check_reminders():
         except Exception:
             log.warning("nudge failed")
         db.mark_nudged(uid, r["id"])
+
+    # 1б) E2E: входящие из бота давно ждут — без текста, только «открой дневник»
+    for r in db.inbox_to_nudge(now_ms() - INBOX_NUDGE_H * 3600_000):
+        if r["reminders"] and allowed(r["uid"]):
+            try:
+                await bot.send_message(r["uid"], "Сообщения из чата ждут под замком. Открой дневник, чтобы они попали в записи.",
+                                       reply_markup=open_kb())
+            except Exception:
+                log.warning("inbox nudge failed")
+        db.inbox_mark_nudged(r["h"])
 
     now = datetime.now(TZ)
 
