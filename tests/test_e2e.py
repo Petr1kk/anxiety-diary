@@ -1,4 +1,5 @@
-"""Проверка этапа 1 шифрования на устройстве (E2E): ключи, код восстановления, переход, «новый телефон».
+"""Проверка шифрования на устройстве (E2E): этап 1 (ключи, код восстановления, переход, «новый телефон»)
+и этап 2 (сообщения боту запечатываются «замком» во входящие, приложение вливает их в запись).
 
 Запуск (из корня репозитория):   PYTHONIOENCODING=utf-8 python tests/test_e2e.py
 Нужно то же, что для tests/ui_check.py (aiohttp, aiogram, cryptography, playwright + chromium).
@@ -297,7 +298,162 @@ def main() -> int:
             ok(not any(c in alltxt for c in _codes) and SECRET not in alltxt, "в журналах нет кода восстановления и текста записей")
             ok(not (logs / "errors.log").exists() or not (logs / "errors.log").read_text(encoding="utf-8").strip(),
                "errors.log сервера пуст")
-            print("9. Страница психолога и откат")
+            print("10. Этап 2: «замок» — Python запечатывает, браузер открывает")
+            vec = json.loads((ROOT / "tests/e2e_inbox_vector.json").read_text(encoding="utf-8"))
+            from db import seal, inbox_aad
+            fresh = seal(vec["pubkey"], {"k": "voice_text", "v": "свежий " + SECRET}, inbox_aad("i42"))
+            ctx, pg, errs = page(iu)
+            r = pg.evaluate("""async ([v, fresh]) => { const E = window.E2E, out = {};
+              const k = await E.importDek(E.unb64(v.dek)), priv = await E.lockKey(k, v.priv_enc);
+              out.vec = await E.openSealed(priv, v.blob, v.aad);
+              out.fresh = await E.openSealed(priv, fresh, E.inboxAad('i42'));
+              try { await E.openSealed(priv, fresh, E.inboxAad('i43')); out.aad = false } catch (e) { out.aad = true }
+              return out }""", [vec, fresh])
+            ok(r["vec"] == vec["plain"], "фиксированный вектор (tests/e2e_inbox_vector.json) открывается в браузере")
+            ok(r["fresh"].get("v") == "свежий " + SECRET, "свежий seal() из Python открывается в браузере (ECDH+HKDF+AES-GCM совпадают)")
+            ok(r["aad"], "запечатанное под другим id не открывается (AAD)")
+            ctx.close()
+
+            print("11. Этап 2: бот → входящие (шифротекст), обычный пользователь — по-старому")
+            os.environ.update({"BOT_TOKEN": TOKEN, "DB_PATH": db_path, "MASTER_KEY": MK, "ADMIN_IDS": str(ADMIN),
+                               "WEBAPP_URL": base})
+            os.environ.pop("E2E_USERS", None)
+            import asyncio
+            import io
+            import types
+            import main as M
+            from concurrent.futures import ThreadPoolExecutor
+
+            def arun(co):  # у Playwright (sync) свой цикл событий в этом потоке — корутины бота гоняем в отдельном
+                with ThreadPoolExecutor(1) as ex:
+                    return ex.submit(asyncio.run, co).result()
+            sent: list[tuple[int, str]] = []
+
+            class FakeBot:
+                async def send_message(self, chat, text, **kw):
+                    sent.append((chat, text))
+
+                async def get_file(self, fid):
+                    return types.SimpleNamespace(file_path="voice.ogg")
+
+                async def download_file(self, path):
+                    return io.BytesIO(b"OggS-fake")
+
+            async def fake_tr(data, lang):
+                return "голосом " + SECRET
+
+            M.bot = FakeBot()
+            M.transcribe.transcribe = fake_tr
+            replies: list[str] = []
+
+            class Status:
+                async def edit_text(self, text, **kw):
+                    replies.append(text)
+
+            def msg(uid, text=None, voice=None):
+                async def reply(t, **kw):
+                    replies.append(t)
+
+                async def answer(t, **kw):
+                    replies.append(t)
+                    return Status()
+                return types.SimpleNamespace(from_user=types.SimpleNamespace(id=uid), text=text, voice=voice, audio=None,
+                                             video_note=None, reply=reply, answer=answer)
+
+            ent_before = con.execute("SELECT COUNT(*) FROM entries WHERE h=?", (ha,)).fetchone()[0]
+            arun(M.on_text(msg(ADMIN, "  текстом " + SECRET + "  ")))
+            ok(replies[-1] == M.E2E_SAVED, "бот отвечает «Сохранил под замок…» (без ситуации записи)")
+            vo = types.SimpleNamespace(file_id="FILEID-voice-1", duration=7)
+            M.transcribe.enabled = lambda: False  # расшифровку вызываем сами, чтобы дождаться
+            arun(M.on_voice(msg(ADMIN, voice=vo)))
+            arun(M.voice_to_text(msg(ADMIN), "", "FILEID-voice-1", 7, False, e2e=True))
+            ok("голосом " + SECRET in replies[-1] and "под замок" in replies[-1], "расшифровка голоса показана в чате, текст ушёл под замок")
+            rows = con.execute("SELECT id, data FROM inbox WHERE h=?", (ha,)).fetchall()
+            ok(len(rows) == 3, "во входящих 3 элемента: текст, голосовая, расшифровка")
+            ok(all(SECRET not in x["data"] and "FILEID" not in x["data"] and json.loads(x["data"]).get("e") for x in rows),
+               "во входящих только шифротекст {v,e,n,c}: ни текста, ни file_id")
+            ok(con.execute("SELECT COUNT(*) FROM entries WHERE h=?", (ha,)).fetchone()[0] == ent_before,
+               "бот не создал и не изменил записи E2E-пользователя (fmt=1 не появилось)")
+            u_before = con.execute("SELECT COUNT(*) FROM entries WHERE h=?", (hu,)).fetchone()[0]
+            arun(M.on_text(msg(USER, "обычный " + SECRET)))
+            e0u = d.get_entry(USER, "e0")
+            ok("Добавил в комментарий" in replies[-1] and e0u and "обычный " + SECRET in e0u.get("note", ""),
+               "обычный пользователь: текст дописан в запись «в процессе», как раньше")
+            ok(con.execute("SELECT COUNT(*) FROM inbox WHERE h=?", (hu,)).fetchone()[0] == 0
+               and con.execute("SELECT COUNT(*) FROM entries WHERE h=?", (hu,)).fetchone()[0] == u_before,
+               "у обычного пользователя входящих нет, записей столько же")
+            _, su3 = call(base, iu, "GET", "/api/state")
+            ok("inbox" not in su3 and "e2e" not in su3, "/api/state обычного пользователя — без новых полей")
+
+            print("12. Этап 2: напоминания без текста")
+            M.NUDGE_AFTER_MIN, M.INBOX_NUDGE_H = -1, -1
+            sent.clear()
+            arun(M.check_reminders())
+            mine = [t for c, t in sent if c == ADMIN]
+            ok(any("Запись всё ещё «в процессе»" in t for t in mine), "E2E: «Запись всё ещё в процессе» без ситуации")
+            ok(any("ждут под замком" in t for t in mine), "E2E: «Сообщения из чата ждут под замком» — без текста")
+            ok(not any(SECRET in t for t in mine), "в напоминаниях E2E-пользователю нет текста записей и сообщений")
+            ok(any(c == USER and SECRET in t for c, t in sent), "обычному — напоминание с ситуацией, как раньше")
+            sent.clear()
+            arun(M.check_reminders())
+            ok(not any("ждут под замком" in t for c, t in sent), "про входящие напоминает один раз")
+
+            print("13. Этап 2: приложение открывает входящие, вливает в запись «в процессе», входящие пусты")
+            ctx, pg, errs = page(ia, ss=True)  # ключ уже в SecureStorage-заглушке? — нет, новый контекст: вводим код
+            if pg.is_visible("#e2eAsk"):
+                pg.fill("#e2eIn", code2)
+                pg.click("#e2eOpen")
+                pg.wait_for_function("!document.querySelector('#e2eM.on')", timeout=30000)
+            pg.wait_for_function("document.querySelector('#msg').textContent.includes('Из чата добавлено')", timeout=15000)
+            ok("Из чата добавлено в дневник: 3" in pg.inner_text("#msg"), "сообщение «Из чата добавлено в дневник: 3»")
+            pg.wait_for_timeout(500)
+            ok(con.execute("SELECT COUNT(*) FROM inbox WHERE h=?", (ha,)).fetchone()[0] == 0, "входящие удалены с сервера")
+            r = con.execute("SELECT fmt, open, data FROM entries WHERE h=? AND id='bot1'", (ha,)).fetchone()
+            e0 = py_dec(dek, r["data"], "ad2|entry|bot1")
+            ok(r["fmt"] == 2 and SECRET not in r["data"], "запись «в процессе» сохранена шифротекстом (fmt=2)")
+            ok("текстом " + SECRET in e0.get("note", "") and e0.get("sit") == "из бота " + SECRET,
+               "текст из бота — в комментарии последней открытой записи (как раньше делал сервер)")
+            vv = [v for v in e0.get("voice", []) if v.get("tg") == "FILEID-voice-1"]
+            ok(len(vv) == 1 and vv[0].get("text") == "голосом " + SECRET and vv[0].get("dur") == 7,
+               "голосовая и её расшифровка собраны в один элемент voice")
+            ok(any(x.get("k") == "voice" and x.get("v") == "голосом " + SECRET for x in e0.get("log", [])), "расшифровка — в ленте события (log)")
+            ok(len(e0.get("ib", [])) == 3, "id влитых входящих запомнены в записи (повтор не задвоит)")
+            ok(pg.evaluate("s => window.__app.entries.some(e => (e.note || '').includes(s))", "текстом " + SECRET),
+               "текст из бота есть в записи в приложении")
+            # повтор: тот же элемент снова во входящих (как если бы DELETE не дошёл) — не задваивается
+            con.execute("INSERT INTO inbox(h, id, ts, data) VALUES(?,?,?,?)",
+                        (ha, e0["ib"][0], now, seal(con.execute("SELECT pubkey FROM users WHERE h=?", (ha,)).fetchone()[0],
+                                                     {"k": "text", "v": "текстом " + SECRET, "t": now}, inbox_aad(e0["ib"][0]))))
+            con.commit()
+            pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            pg.wait_for_timeout(1500)
+            e0b = py_dec(dek, con.execute("SELECT data FROM entries WHERE h=? AND id='bot1'", (ha,)).fetchone()[0], "ad2|entry|bot1")
+            ok(e0b.get("note", "").count("текстом " + SECRET) == 1
+               and con.execute("SELECT COUNT(*) FROM inbox WHERE h=?", (ha,)).fetchone()[0] == 0,
+               "повторно пришедший элемент не задвоился и удалён")
+            # нет открытой записи → текст создаёт новую «в процессе» с «Ситуацией»
+            pg.evaluate("""async () => { const A = window.__app;
+              for (const e of A.entries.filter(e => e.open)) { const o = {...e}; delete o.id; o.open = false; await A.saveRec(e.id, o) } }""")
+            arun(M.on_text(msg(ADMIN, "новая " + SECRET)))
+            pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            pg.wait_for_timeout(2000)
+            news = [py_dec(dek, x["data"], "ad2|entry|" + x["id"]) for x in
+                    con.execute("SELECT id, data FROM entries WHERE h=? AND open=1", (ha,)).fetchall()]
+            ok(len(news) == 1 and news[0].get("sit") == "новая " + SECRET, "без открытой записи — новая запись «в процессе», текст в «Ситуации»")
+            ok(not errs, "нет ошибок JS при вливании входящих" + (f": {errs[:2]}" if errs else ""))
+            ctx.close()
+            d.inbox_put(ADMIN, {"k": "text", "v": "старое"})
+            con.execute("UPDATE inbox SET ts=? WHERE h=?", (now - 400 * 86400_000, ha))
+            con.commit()
+            d.purge_old()
+            ok(con.execute("SELECT COUNT(*) FROM inbox WHERE h=?", (ha,)).fetchone()[0] == 0, "входящие старше срока чистятся")
+            st, _ = call(base, ia, "DELETE", "/api/inbox", {"ids": "x"})
+            ok(st == 400, "DELETE /api/inbox проверяет тело")
+
+            alltxt = "".join(f.read_text(encoding="utf-8", errors="replace") for f in logs.glob("*.log*")) if logs.exists() else ""
+            ok(SECRET not in alltxt and "FILEID" not in alltxt, "в журналах ошибок нет текстов из бота и file_id")
+
+            print("14. Страница психолога и откат")
             with urllib.request.urlopen(share_url) as r:
                 page_txt = r.read().decode()
                 ok(SECRET not in page_txt and "Попросите у него новую ссылку" in page_txt,
@@ -315,6 +471,8 @@ def main() -> int:
         if "Traceback" in out:
             fails.append("Traceback в логе сервера")
             print(out[-3000:])
+        if SECRET in out:
+            fails.append("текст записи попал в лог сервера")
         if code_leak(out):
             fails.append("код восстановления попал в лог сервера")
     print()

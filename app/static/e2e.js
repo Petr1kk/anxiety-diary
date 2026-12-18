@@ -1,4 +1,4 @@
-// Шифрование на устройстве (E2E), этап 1 — см. docs/E2E_PLAN.md, раздел 2.
+// Шифрование на устройстве (E2E), этапы 1–2 — см. docs/E2E_PLAN.md, раздел 2.
 // Только криптография и хранилище ключа, без интерфейса. Ключ данных (DEK) на сервер не уходит никогда;
 // на сервер уходит только DEK, зашифрованный кодом восстановления (PBKDF2-SHA256 → AES-GCM).
 (function () {
@@ -61,6 +61,20 @@
     const p = await C.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
     return { pubkey: b64(await C.exportKey("raw", p.publicKey)), priv_enc: await encRaw(key, new Uint8Array(await C.exportKey("pkcs8", p.privateKey)), "ad2|privkey") };
   }
+  // открыть «запечатанное» сервером (этап 2): ECDH(приватный «замка», эфемерный) → HKDF → AES-GCM
+  async function lockKey(key, priv_enc) {
+    return C.importKey("pkcs8", await decRaw(key, priv_enc, "ad2|privkey"), { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+  }
+  async function openSealed(priv, blob, aad) {
+    const o = typeof blob === "string" ? JSON.parse(blob) : blob;
+    if (!o || o.v !== 2 || !o.e) throw new Error("format");
+    const eph = unb64(o.e);
+    const pub = await C.importKey("raw", eph, { name: "ECDH", namedCurve: "P-256" }, false, []);
+    const shared = await C.deriveBits({ name: "ECDH", public: pub }, priv, 256);
+    const hk = await C.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
+    const k = await C.deriveKey({ name: "HKDF", hash: "SHA-256", salt: eph, info: te.encode("ad2-inbox") }, hk, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    return JSON.parse(td.decode(await C.decrypt({ name: "AES-GCM", iv: unb64(o.n), additionalData: te.encode(aad) }, k, unb64(o.c))));
+  }
   // проверка, что ключ подходит именно к этому аккаунту
   async function check(key, priv_enc) { await decRaw(key, priv_enc, "ad2|privkey"); return true }
 
@@ -106,6 +120,6 @@
     },
   };
 
-  window.E2E = { ITER, CROCK, codeGen, codeNorm, codeFmt, wrap, unwrap, resetToken, importDek, enc, dec, newLock, check, BadCode, store, b64, unb64, rnd,
-    entryAad: id => "ad2|entry|" + id, QUICK: "ad2|quick" };
+  window.E2E = { ITER, CROCK, codeGen, codeNorm, codeFmt, wrap, unwrap, resetToken, importDek, enc, dec, newLock, lockKey, openSealed, check, BadCode, store, b64, unb64, rnd,
+    entryAad: id => "ad2|entry|" + id, inboxAad: id => "ad2|inbox|" + id, QUICK: "ad2|quick" };
 })();

@@ -19,6 +19,10 @@
 (entries.fmt=2) и быстрые ответы шифрует сам браузер ключом, которого у сервера нет. Сервер хранит
 их как есть и расшифровать не может. Старые строки (MASTER_KEY) при переходе копируются в e2e_backup
 и лежат там, пока владелец не удалит их командой `python e2e_backup.py purge`.
+
+Этап 2: сообщения и голосовые, отправленные боту, у E2E-пользователя сразу «запечатываются» открытым
+ключом его «замка» (ECDH P-256 + HKDF + AES-GCM, seal) и кладутся в inbox. Открыть их может только
+приложение (приватный ключ лежит под DEK); оно вливает их в записи и удаляет из inbox.
 """
 import base64
 import hashlib
@@ -28,7 +32,12 @@ import os
 import sqlite3
 import time
 
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+INBOX_MAX_DAYS = 180  # входящие, которые так и не открыли, живут не дольше (или срока хранения пользователя)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -77,11 +86,37 @@ CREATE TABLE IF NOT EXISTS e2e_backup (     -- старые (MASTER_KEY) дан�
     saved  INTEGER NOT NULL,
     PRIMARY KEY (h, kind, id)
 );
+CREATE TABLE IF NOT EXISTS inbox (           -- E2E: входящие из бота, запечатаны «замком» пользователя
+    h      TEXT NOT NULL,
+    id     TEXT NOT NULL,                  -- случайный
+    ts     INTEGER NOT NULL,               -- когда пришло, мс (открыто: напоминание и чистка)
+    data   TEXT NOT NULL,                  -- {"v":2,"e":eph_pub,"n":nonce,"c":шифротекст}
+    nudged INTEGER NOT NULL DEFAULT 0,     -- напомнили «открой дневник, чтобы сохранить»
+    PRIMARY KEY (h, id)
+);
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT
 );
 """
+
+
+def seal(pubkey_b64: str, obj, aad: str) -> str:
+    """Запечатать obj «замком» пользователя: открыть может только владелец приватного ключа (в браузере).
+    Эфемерная пара P-256 → ECDH → HKDF-SHA256(salt=eph_pub, info="ad2-inbox") → AES-256-GCM(AAD)."""
+    user_pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), base64.b64decode(pubkey_b64))
+    eph = ec.generate_private_key(ec.SECP256R1())
+    eph_pub = eph.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    shared = eph.exchange(ec.ECDH(), user_pub)
+    k = HKDF(hashes.SHA256(), 32, eph_pub, b"ad2-inbox").derive(shared)
+    nonce = os.urandom(12)
+    ct = AESGCM(k).encrypt(nonce, json.dumps(obj, ensure_ascii=False).encode(), aad.encode())
+    return json.dumps({"v": 2, "e": base64.b64encode(eph_pub).decode(), "n": base64.b64encode(nonce).decode(),
+                       "c": base64.b64encode(ct).decode()})
+
+
+def inbox_aad(iid: str) -> str:
+    return "ad2|inbox|" + iid
 
 
 def _derive(master: str, label: bytes) -> bytes:
@@ -250,8 +285,10 @@ class DB:
         self.conn.commit()
 
     def count_since(self, uid: int, since_ms: int) -> int:
-        return self.conn.execute("SELECT COUNT(*) FROM entries WHERE h=? AND ts>=?",
-                                 (self.h(uid), since_ms)).fetchone()[0]
+        """Сколько записей с момента since_ms (плюс входящие из бота: это тоже «записал сегодня»)."""
+        h = self.h(uid)
+        return sum(self.conn.execute(f"SELECT COUNT(*) FROM {t} WHERE h=? AND ts>=?", (h, since_ms)).fetchone()[0]
+                   for t in ("entries", "inbox"))
 
     # --- статистика (только количества)
     def mark_active(self, uid: int, day: str) -> None:
@@ -433,6 +470,9 @@ class DB:
         for r in self.conn.execute("SELECT h, retain FROM users WHERE retain>0").fetchall():
             n += self.conn.execute("DELETE FROM entries WHERE h=? AND open=0 AND ts<?",
                                    (r["h"], now_ms - r["retain"] * 86400_000)).rowcount
+        n += self.conn.execute("DELETE FROM inbox WHERE ts<?", (now_ms - INBOX_MAX_DAYS * 86400_000,)).rowcount
+        for r in self.conn.execute("SELECT h, retain FROM users WHERE retain>0").fetchall():
+            n += self.conn.execute("DELETE FROM inbox WHERE h=? AND ts<?", (r["h"], now_ms - r["retain"] * 86400_000)).rowcount
         cutoff = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 60 * 86400))
         self.conn.execute("DELETE FROM activity WHERE day<?", (cutoff,))
         self.conn.commit()
@@ -441,7 +481,7 @@ class DB:
     def delete_user(self, uid: int) -> None:
         """Полное удаление: записи, ссылки, активность, настройки."""
         h = self.h(uid)
-        for t in ("entries", "shares", "activity", "e2e_backup", "users"):
+        for t in ("entries", "shares", "activity", "e2e_backup", "inbox", "users"):
             self.conn.execute(f"DELETE FROM {t} WHERE h=?", (h,))
         self.conn.commit()
 
@@ -559,3 +599,42 @@ class DB:
                     self.conn.execute("UPDATE users SET rec=?, rec_enc=? WHERE h=?", (old["rec"], old["rec_enc"], h))
             self.conn.execute("UPDATE users SET e2e=0 WHERE h=?", (h,))
         return n
+
+    # --- E2E этап 2: входящие из бота (запечатаны «замком», сервер их открыть не может)
+    def inbox_put(self, uid: int, obj: dict) -> str | None:
+        """Запечатать и положить во входящие. None — у пользователя нет «замка» (не E2E)."""
+        h = self.h(uid)
+        r = self.conn.execute("SELECT e2e, pubkey FROM users WHERE h=?", (h,)).fetchone()
+        if not r or not r["e2e"] or not r["pubkey"]:
+            return None
+        iid = "i" + os.urandom(8).hex()
+        self.conn.execute("INSERT INTO inbox(h, id, ts, data) VALUES(?,?,?,?)",
+                          (h, iid, int(time.time() * 1000), seal(r["pubkey"], obj, inbox_aad(iid))))
+        self.conn.commit()
+        return iid
+
+    def inbox_list(self, uid: int) -> list[dict]:
+        return [{"id": r["id"], "ts": r["ts"], "data": r["data"]} for r in self.conn.execute(
+            "SELECT id, ts, data FROM inbox WHERE h=? ORDER BY ts, rowid", (self.h(uid),)).fetchall()]
+
+    def inbox_delete(self, uid: int, ids: list[str]) -> int:
+        h = self.h(uid)
+        n = sum(self.conn.execute("DELETE FROM inbox WHERE h=? AND id=?", (h, i)).rowcount for i in ids)
+        self.conn.commit()
+        return n
+
+    def inbox_to_nudge(self, older_than_ms: int) -> list[dict]:
+        """Пользователи, у которых входящие ждут дольше срока и о них ещё не напоминали."""
+        out = []
+        for r in self.conn.execute(
+                "SELECT u.h, u.chat, u.reminders FROM users u WHERE EXISTS "
+                "(SELECT 1 FROM inbox i WHERE i.h=u.h AND i.nudged=0 AND i.ts<?)", (older_than_ms,)).fetchall():
+            try:
+                out.append({"h": r["h"], "uid": self._dec(r["chat"], "chat:" + r["h"]), "reminders": r["reminders"]})
+            except Exception:
+                continue
+        return out
+
+    def inbox_mark_nudged(self, h: str) -> None:
+        self.conn.execute("UPDATE inbox SET nudged=1 WHERE h=?", (h,))
+        self.conn.commit()

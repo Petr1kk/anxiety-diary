@@ -1152,7 +1152,8 @@ async function load(){const st=await api("GET","/api/state");if(st.locked){showL
   if(st.quick){quick={sit:[],body:[],th:[],help:[...HELP],note:[],...st.quick};try{localStorage.setItem("ad_quick",JSON.stringify(quick))}catch(e){}if(!editK&&!addK)renderAllQA()}
   setRem(!!st.reminders);render();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронизировано"
   if(st.e2e_offer&&!e2eLater&&E&&!$("e2eM").classList.contains("on"))e2eShow("e2eIntro","Новая защита дневника");
-  if(st.e2e&&(st.legacy||[]).length)e2eUpgrade(st.legacy)}
+  if(st.e2e&&(st.legacy||[]).length)e2eUpgrade(st.legacy);
+  if(st.e2e)e2eInbox(st)}
 // --- E2E: экраны и переход
 function e2eShow(part,title){["e2eIntro","e2eCode","e2eAsk"].forEach(x=>$(x).hidden=x!==part);$("e2eH").textContent=title;$("e2eMsg").innerHTML="&nbsp;";$("e2eM").classList.add("on")}
 function e2eHide(){$("e2eM").classList.remove("on");$("e2eV").textContent="";$("e2eIn").value="";$("e2eChk").value="";$("e2eSend").dataset.c=""}
@@ -1172,6 +1173,30 @@ async function e2eOpen(st){
 let upgrading=false;
 async function e2eUpgrade(list){if(upgrading)return;upgrading=true;
   for(const l of list){const o={...l};delete o.id;try{await api("PUT","/api/entries/"+encodeURIComponent(l.id),o)}catch(e){}}upgrading=false}
+// входящие из бота (этап 2): сервер запечатал их «замком» — открыть, влить в запись «в процессе»
+// (как раньше делал сервер), сохранить шифротекстом и удалить из входящих. ib — какие входящие уже влиты (без повторов)
+let inboxBusy=false;
+async function e2eInbox(st){const list=st.inbox||[];if(!list.length||inboxBusy||!dek||editId||finId)return;inboxBusy=true;
+  try{const priv=await E.lockKey(dek,st.priv_enc),items=[];let bad=0;
+    for(const x of list){try{items.push({...await E.openSealed(priv,x.data,E.inboxAad(x.id)),id:x.id,at:x.ts})}catch(e){bad++}}
+    const touched=new Map(),done=[],seen=id=>entries.some(e=>(e.ib||[]).includes(id));
+    const openE=()=>entries.filter(e=>e.open&&!isDay(e)).sort((a,b)=>b.ts-a.ts)[0];
+    const obj=a=>(a||[]).filter(x=>x&&typeof x==="object");
+    for(const it of items){if(seen(it.id)){done.push(it.id);continue}
+      if(!["text","voice","voice_text"].includes(it.k))continue;
+      const t=+it.t||it.at,v=String(it.v||"");let e=it.k==="voice_text"?entries.find(x=>obj(x.voice).some(w=>w.tg===it.tg)):null,created=false;
+      if(!e)e=openE();
+      if(!e){created=true;e={id:"e"+t.toString(36)+Math.random().toString(36).slice(2,6),ts:t,open:true,level:null};entries.push(e)}
+      if(it.k==="text"){const k=created?"sit":"note";e[k]=[e[k]||"",v].filter(Boolean).join(", ")}
+      else if(it.k==="voice")e.voice=[...obj(e.voice),{tg:it.tg,kind:it.kind,dur:it.dur||0}];
+      else{let hit=false;e.voice=obj(e.voice).map(w=>w.tg===it.tg?(hit=true,{...w,text:v}):w);if(!hit)e.voice.push({tg:it.tg,kind:"voice",dur:it.dur||0,text:v});
+        e.log=[...obj(e.log),{t,k:"voice",v,dur:it.dur||0}];if(!e.sit)e.sit=v.length>120?v.slice(0,119)+"…":v}
+      e.ib=[...(e.ib||[]),it.id].slice(-50);touched.set(e.id,e);done.push(it.id)}
+    for(const e of touched.values()){const o={...e};delete o.id;await api("PUT","/api/entries/"+encodeURIComponent(e.id),o)}
+    if(done.length)await api("DELETE","/api/inbox",{ids:done});
+    if(touched.size){render();flash("Из чата добавлено в дневник: "+items.filter(x=>done.includes(x.id)).length)}
+    if(bad)flash("Не получилось открыть сообщений из чата: "+bad)}
+  catch(e){}finally{inboxBusy=false}}
 let e2eCodeOk=null,e2eAskOk=null;
 function e2eShowCode(code,title){e2eShow("e2eCode",title);$("e2eV").innerHTML=E.codeFmt(code).split("-").join("-<wbr>");$("e2eSend").dataset.c=E.codeFmt(code);
   return new Promise(r=>e2eCodeOk=r)}

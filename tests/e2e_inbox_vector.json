@@ -1,0 +1,14 @@
+{
+ "note": "Тестовый ключ, только для tests/test_e2e.py (не настоящий).",
+ "dek": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+ "pubkey": "BJhPDrqdTZIzj45dgOV/ILD/guWEyhiMNqTiT+5vXxfVjzMxY1fWkv5lVt9h2f2sMtqRE5vXncnGJTwiWScJpRQ=",
+ "priv_enc": "{\"v\": 2, \"n\": \"AAAAAAAAAAAAAAAA\", \"c\": \"Pj0y3LQss64Or4OzUOKsm9NFXnmuya4Sg5+0h6jPNlRPXuKcKvK4BjPDcfXBzmlOqQdB5nlxRqVQtj8mSj6PypmSJC0wlVOg041LiBie1dTPJrkXfSigPhQW68Eb2xuoW2fq5WOxg/YOrOkHskfti75DNz03HchhfCD9a3e/7B+3eLOwyXAocLlyWYP4+aelIDaPZ8WKj6Pj3g==\"}",
+ "id": "i0123456789abcdef",
+ "aad": "ad2|inbox|i0123456789abcdef",
+ "blob": "{\"v\": 2, \"e\": \"BCMkwlEIh/B6GapgQDeHEkre0joO+Ok1b1o5w0ndk7kwTvG83Zlc5ys8b9/WdCz6c4ql6G9XqfRNrNSJe+664Ms=\", \"n\": \"esm649FKbjdsJPkQ\", \"c\": \"ssWIUBPz7XIMTgHN30/GnawTs3otTTU7zRQWX+Trx/MLq38RMEJp+/oWtdIZWxiSbfBCYs4jquNUau4PV4hjAJ5vceZduoEZKix/8wwDPagSFV+cnZuvJ79iB3RfsnCN5+spU2KnQnRPouanhMUg/oE4Lipv94bM\"}",
+ "plain": {
+  "k": "text",
+  "v": "тестовый вектор: «замок» работает",
+  "t": 1766000000000
+ }
+}
