@@ -256,9 +256,13 @@ class DB:
         )
         self.conn.commit()
 
-    def delete_entry(self, uid: int, eid: str) -> None:
-        self.conn.execute("DELETE FROM entries WHERE h=? AND id=?", (self.h(uid), eid))
+    def delete_entry(self, uid: int, eid: str, only_open: bool = False) -> bool:
+        """Удаляет свою запись (владелец — по h(uid)). only_open — только незаконченную (open=1).
+        Голосовые и вложения хранятся внутри записи (file_id Telegram), уходят вместе с ней."""
+        sql = "DELETE FROM entries WHERE h=? AND id=?" + (" AND open=1" if only_open else "")
+        n = self.conn.execute(sql, (self.h(uid), eid)).rowcount
         self.conn.commit()
+        return n > 0
 
     def latest_open(self, uid: int) -> dict | None:
         h = self.h(uid)

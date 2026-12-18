@@ -843,7 +843,10 @@ async def api_put_entry(request):
 
 
 async def api_delete_entry(request):
-    db.delete_entry(request["uid"], valid_id(request.match_info["id"]))
+    # ?open=1 — отмена незаконченной записи: удаляется, только если она своя и ещё «в процессе»
+    only_open = request.query.get("open") == "1"
+    if not db.delete_entry(request["uid"], valid_id(request.match_info["id"]), only_open=only_open) and only_open:
+        return web.json_response({"error": "not_open"}, status=404)
     return web.json_response({"ok": True})
 
 

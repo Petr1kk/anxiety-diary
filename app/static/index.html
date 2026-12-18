@@ -50,6 +50,7 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 #openBox h3{margin:0 0 8px;font-size:15px;font-weight:800;color:var(--gi);letter-spacing:.01em}
 .op{background:var(--card);border:2px solid var(--acc);border-radius:18px;padding:14px;margin-bottom:10px;box-shadow:0 10px 26px -16px rgba(0,0,0,.5)}
 .op .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.op .opdel{margin-left:auto;min-height:32px;padding:0 4px;background:none;border:0;color:var(--mut);font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .pill{background:var(--acc);color:#1d1304;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:700;white-space:nowrap}
 .op .t{font-weight:600;margin:8px 0 0;overflow-wrap:anywhere}
 .op .act{display:flex;gap:8px;margin-top:12px}.op .act button{flex:1;min-height:44px}
@@ -637,7 +638,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
     M.classList.add("on")})();
 }
 </script>
-<div id="confirm" role="dialog" aria-modal="true"><p style="margin:0 0 12px;font-weight:600">Удалить эту запись?</p><div class="row"><button class="ghost" id="cYes" type="button" style="background:#b3261e;color:#fff;border-color:#b3261e">Удалить</button><button class="ghost" id="cNo" type="button">Отмена</button></div></div>
+<div id="confirm" role="dialog" aria-modal="true"><p id="cQ" style="margin:0 0 12px;font-weight:600">Удалить эту запись?</p><div class="row"><button class="ghost" id="cYes" type="button" style="background:#b3261e;color:#fff;border-color:#b3261e">Удалить</button><button class="ghost" id="cNo" type="button">Отмена</button></div></div>
 
 <script>
 {
@@ -835,7 +836,7 @@ function render(){
   {const bs=bgStat(entries.filter(e=>e.ts>Date.now()-7*864e5));$("sum").innerHTML=`<span>За 7 дней: <b>${wk.length}</b> ${plural(wk.length)}</span><span>Средний уровень: <b>${avg}</b></span><span>Максимум: <b>${mx}</b></span>`+(bs?`<span style="flex-basis:100%">Фон дней: ${[1,2,3].map(v=>`<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${BG[v].c};margin:0 3px 0 6px"></i><b>${bs.c[v]}</b>`).join("")} <span class="note">(${bs.n} ${bs.n%10===1&&bs.n%100!==11?"день":bs.n%10>=2&&bs.n%10<=4&&(bs.n%100<12||bs.n%100>14)?"дня":"дней"} отмечено)</span></span>`:"")}
   const op=sorted().filter(e=>e.open);
   $("openBox").hidden=!op.length;
-  $("openList").innerHTML=op.map(e=>{const sit=sitOf(e);return `<article class="op" data-id="${esc(e.id)}"><div class="top"><span class="pill">идёт ${esc(fmtDur(Date.now()-e.ts))}</span>${e.level!=null?`<span class="mini" style="background:${col(e.level)}">${e.level}</span>`:""}<span class="note">с ${esc(fmt(e.ts))}</span></div>${sit?`<div class="t">${esc(sit)}</div>`:`<div class="t nosit">Без описания — что происходит? Можно дописать сейчас или при итоге.</div>`}${(()=>{const x=[bodyOf(e)&&"тело: "+bodyOf(e),thOf(e)&&"мысли: "+thOf(e)].filter(Boolean).join(" · ");return x?`<div class="note opx">${esc(x)}</div>`:""})()}<div class="act"><button class="ghost prim" data-a="fin" type="button">Подвести итог</button><button class="ghost" data-a="edit" type="button">Дописать</button></div></article>`}).join("");
+  $("openList").innerHTML=op.map(e=>{const sit=sitOf(e);return `<article class="op" data-id="${esc(e.id)}"><div class="top"><span class="pill">идёт ${esc(fmtDur(Date.now()-e.ts))}</span>${e.level!=null?`<span class="mini" style="background:${col(e.level)}">${e.level}</span>`:""}<span class="note">с ${esc(fmt(e.ts))}</span><button class="opdel" data-a="del" type="button" aria-label="Удалить незаконченную запись">Удалить</button></div>${sit?`<div class="t">${esc(sit)}</div>`:`<div class="t nosit">Без описания — что происходит? Можно дописать сейчас или при итоге.</div>`}${(()=>{const x=[bodyOf(e)&&"тело: "+bodyOf(e),thOf(e)&&"мысли: "+thOf(e)].filter(Boolean).join(" · ");return x?`<div class="note opx">${esc(x)}</div>`:""})()}<div class="act"><button class="ghost prim" data-a="fin" type="button">Подвести итог</button><button class="ghost" data-a="edit" type="button">Дописать</button></div></article>`}).join("");
   const v=sorted().filter(e=>!isDay(e)&&(calDay?dayKey(e.ts)===calDay:!e.open)&&(histF==="all"||toneOf(e)===histF));renderCal();renderDays();
   {const wk=entries.filter(e=>!isDay(e)&&e.ts>Date.now()-7*864e5),moods=xtra.filter(x=>x.kind==="mood"&&x.ts>Date.now()-7*864e5);
    let L=wk.filter(e=>toneOf(e)==="light").length+moods.filter(m=>m.v>=4).length,D=wk.filter(e=>toneOf(e)==="dark").length+moods.filter(m=>m.v<=2).length,n=L+D;
@@ -855,10 +856,11 @@ $("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[d
   if(b.dataset.a==="voice"){const v=(e.voice||[])[+b.dataset.i]||{};api("POST",`/api/voice/${encodeURIComponent(id)}/${b.dataset.i}`,e2eOn?{tg:v.tg,kind:v.kind,ts:e.ts}:undefined).then(()=>{flash("Отправил голосовую в чат");try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}).catch(()=>flash("Не получилось отправить"));return}
   if(b.dataset.a==="edit"&&e.open&&window.__openEvent&&!window.__fullEdit){window.__openEvent(id);return}
   if(b.dataset.a==="edit"){fillForm(e);editId=id;editTs=e.ts;showTime();$("saveB").textContent=e.open?"Сохранить и подвести итог":"Сохранить изменения";$("openB").textContent=e.open?"Сохранить, ещё идёт":"Вернуть в процесс";go("rec")}
-  else{delId=id;$("confirm").classList.add("on");$("cNo").focus()}};
+  else{delId=id;delOpen=!!e.open;$("cQ").textContent=delOpen?"Удалить незаконченную запись? Всё, что в ней написано, не сохранится.":"Удалить эту запись?";$("confirm").classList.add("on");$("cNo").focus()}};
+let delOpen=false;
 $("cNo").onclick=()=>{$("confirm").classList.remove("on");delId=null};
-$("cYes").onclick=async()=>{const id=delId;$("confirm").classList.remove("on");delId=null;if(!id)return;
-  try{if(online){await api("DELETE","/api/entries/"+encodeURIComponent(id));entries=entries.filter(x=>x.id!==id);render()}else{const a=local.all().filter(x=>x.id!==id);local.save(a);entries=a.filter(isMain);render()}flash("Удалено")}catch(e){flash("Не получилось удалить")}};
+$("cYes").onclick=async()=>{const id=delId,op=delOpen;$("confirm").classList.remove("on");delId=null;if(!id)return;
+  try{if(online){try{await api("DELETE","/api/entries/"+encodeURIComponent(id)+(op?"?open=1":""))}catch(er){if(!(op&&er.status===404))throw er}entries=entries.filter(x=>x.id!==id);render()}else{const a=local.all().filter(x=>x.id!==id);local.save(a);entries=a.filter(isMain);render()}flash("Удалено")}catch(e){flash("Не получилось удалить")}};
 $("histF").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;histF=b.dataset.f;$("histF").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));render()};
 $("seg").onclick=e=>{const b=e.target.closest("button");if(!b)return;days=+b.dataset.d;$("seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
 
