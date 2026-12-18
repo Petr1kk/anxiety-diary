@@ -1254,9 +1254,9 @@ GIT_COMMIT = "".join(ch for ch in os.environ.get("GIT_COMMIT", "") if ch.isalnum
 
 
 async def help_page(request):
-    ver = (f'<a href="{REPO_URL}/commit/{GIT_COMMIT}"><code>{GIT_COMMIT}</code></a>'
-           if GIT_COMMIT else "неизвестна")
     uk = request.query.get("lang") == "uk"
+    ver = (f'<a href="{REPO_URL}/commit/{GIT_COMMIT}"><code>{GIT_COMMIT}</code></a>'
+           if GIT_COMMIT else "невідома" if uk else "неизвестна")
     text = (STATIC / ("help.uk.html" if uk else "help.html")).read_text(encoding="utf-8").replace("{{VERSION}}", ver)
     return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
