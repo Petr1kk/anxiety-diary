@@ -242,6 +242,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   <section class="glass moodc"><b>Який у тебе настрій зараз?</b><div class="moods" id="moods"></div><small id="moodTxt"></small><button type="button" class="link moodl" data-go="state">Статистика й графік настрою →</button></section>
   <button class="quick" type="button" id="momB" hidden style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Позначити момент</b><small>час і рівень одним дотиком</small></span></button>
   <section id="openBox" hidden><h3>В процесі</h3><div id="openList"></div></section>
+  <section id="chatBox" hidden><h3>З чату</h3><p class="chatHint">Це прийшло боту в чат. Обери, до якого запису прикріпити.</p><div id="chatList"></div></section>
   <div class="tiles">
     <button class="tile" type="button" data-go="rec"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg><span><b>Новий запис</b><small>Запиши думки й почуття</small></span><i class="arr"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iArr"/></svg></i></button>
     <button class="tile" type="button" data-go="wheel"><svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg><span><b>Статистика колеса балансу</b><small id="tWheel">Оціни, наскільки ти в ресурсі</small></span><i class="arr"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iArr"/></svg></i></button>
@@ -594,7 +595,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
     $("recBtn").classList.add("on");$("recDone").disabled=false;$("recSt").textContent="Іде запис… Натисни ще раз або «Готово», коли закінчиш.";
     try{tg.HapticFeedback.impactOccurred("medium")}catch(e){}
     tick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$("recT").textContent=fmtT(s);if(s>=MAX)finish()},500)}
-  function noMic(){close();flash("Мікрофон тут недоступний. Надішли голосове боту в чат — воно розшифрується й додасться в запис саме.")}
+  function noMic(){close();flash("Мікрофон тут недоступний. Надішли голосове боту в чат — бот запитає, до якого запису його додати.")}
   function finish(){if(rec&&rec.state==="recording"){busy=true;rec.stop();stopStream()}}
   async function send(){
     const blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
@@ -845,7 +846,7 @@ function render(){
   const avg=wl.length?(wl.reduce((s,e)=>s+e.level,0)/wl.length).toFixed(1):"—",mx=wl.length?Math.max(...wl.map(e=>e.level)):"—";
   {const bs=bgStat(entries.filter(e=>e.ts>Date.now()-7*864e5));$("sum").innerHTML=`<span>За 7 днів: <b>${wk.length}</b> ${plural(wk.length)}</span><span>Середній рівень: <b>${avg}</b></span><span>Максимум: <b>${mx}</b></span>`+(bs?`<span style="flex-basis:100%">Фон днів: ${[1,2,3].map(v=>`<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${BG[v].c};margin:0 3px 0 6px"></i><b>${bs.c[v]}</b>`).join("")} <span class="note">(${bs.n} ${bs.n%10===1&&bs.n%100!==11?"день":bs.n%10>=2&&bs.n%10<=4&&(bs.n%100<12||bs.n%100>14)?"дні":"днів"} позначено)</span></span>`:"")}
   const op=sorted().filter(e=>e.open);
-  $("openBox").hidden=!op.length;
+  $("openBox").hidden=!op.length;if(typeof renderChat==="function")renderChat();
   $("openList").innerHTML=op.map(e=>{const sit=sitOf(e);return `<article class="op" data-id="${esc(e.id)}"><div class="top"><span class="pill">триває ${esc(fmtDur(Date.now()-e.ts))}</span>${e.level!=null?`<span class="mini" style="background:${col(e.level)}">${e.level}</span>`:""}<span class="note">з ${esc(fmt(e.ts))}</span><button class="opdel" data-a="del" type="button" aria-label="Видалити незавершений запис">Видалити</button></div>${sit?`<div class="t">${esc(sit)}</div>`:`<div class="t nosit">Без опису — що відбувається? Можна дописати зараз або під час підсумку.</div>`}${(()=>{const x=[bodyOf(e)&&"тіло: "+bodyOf(e),thOf(e)&&"думки: "+thOf(e)].filter(Boolean).join(" · ");return x?`<div class="note opx">${esc(x)}</div>`:""})()}<div class="act"><button class="ghost prim" data-a="fin" type="button">Підбити підсумок</button><button class="ghost" data-a="edit" type="button">Дописати</button></div></article>`}).join("");
   const v=sorted().filter(e=>!isDay(e)&&(calDay?dayKey(e.ts)===calDay:!e.open)&&(histF==="all"||toneOf(e)===histF));renderCal();renderDays();
   {const wk=entries.filter(e=>!isDay(e)&&e.ts>Date.now()-7*864e5),moods=xtra.filter(x=>x.kind==="mood"&&x.ts>Date.now()-7*864e5);
@@ -855,7 +856,7 @@ function render(){
   const groups=[];v.forEach(e=>{const k=dayKey(e.ts);let g=groups[groups.length-1];if(!g||g.k!==k){g={k,a:[]};groups.push(g)}g.a.push(e)});
   const today=dayKey(Date.now()),yest=dayKey(Date.now()-864e5);
   const card=e=>{const body=bodyOf(e),help=helpOf(e),sit=sitOf(e),th=thOf(e),nt=noteOf(e),tg=trigOf(e),nd=needOf(e),xs=(e.scales||[]).filter(x=>x&&x.v!=null);const tone=toneOf(e);
-    return `<article class="e t-${tone}" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(hm(e.ts))}${e.level!=null||xs.length?` · <span class="emt">${esc([e.level!=null?emoName(e.emo||"anx"):"",...xs.map(x=>emoName(x.e)+" "+x.v)].filter(Boolean).join(", "))}</span>`:""}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${tg?`<div><dt>Тригер: </dt><dd>${esc(tg)}</dd></div>`:""}${body?`<div><dt>Що відчуваю в тілі: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Думки: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Що допомогло / зробив: </dt><dd>${esc(help)}</dd></div>`:""}${nd?`<div><dt>Потреби: </dt><dd>${esc(nd)}</dd></div>`:""}${nt?`<div><dt>Коментар: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Підсумок: </dt><dd>${esc(e.summary)}</dd></div>`:""}${window.__logHtml?window.__logHtml(e):""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосове${esc(vdur(v))} — надіслати в чат</button>`:"").join(" ")}</div><details class="km"><summary aria-label="Дії">⋮</summary><div class="kmm"><button class="ghost" data-a="edit" type="button">Змінити</button><button class="ghost" data-a="del" type="button">Видалити</button></div></details></article>`};
+    return `<article class="e t-${tone}" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(hm(e.ts))}${e.level!=null||xs.length?` · <span class="emt">${esc([e.level!=null?emoName(e.emo||"anx"):"",...xs.map(x=>emoName(x.e)+" "+x.v)].filter(Boolean).join(", "))}</span>`:""}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${tg?`<div><dt>Тригер: </dt><dd>${esc(tg)}</dd></div>`:""}${body?`<div><dt>Що відчуваю в тілі: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Думки: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Що допомогло / зробив: </dt><dd>${esc(help)}</dd></div>`:""}${nd?`<div><dt>Потреби: </dt><dd>${esc(nd)}</dd></div>`:""}${nt?`<div><dt>Коментар: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Підсумок: </dt><dd>${esc(e.summary)}</dd></div>`:""}${window.__logHtml?window.__logHtml(e):""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосове${esc(vdur(v))} — бот надішле його в чат послухати</button>${v.chat?`<span class="fromChat">💬 з чату, прикріплене до цього запису</span>`:""}`:"").join(" ")}</div><details class="km"><summary aria-label="Дії">⋮</summary><div class="kmm"><button class="ghost" data-a="edit" type="button">Змінити</button><button class="ghost" data-a="del" type="button">Видалити</button></div></details></article>`};
   $("list").innerHTML=groups.length?groups.map(g=>{const d=new Date(g.a[0].ts);const t=g.k===today?"Сьогодні":g.k===yest?"Вчора":d.toLocaleDateString("uk-UA",{day:"numeric",month:"long",weekday:"short"});
     return `<details class="dg" open><summary><b>${esc(t)}</b><small>${g.a.length} ${plural(g.a.length)}</small><span class="chev">›</span></summary>${g.a.map(card).join("")}</details>`}).join(""):(calDay?`<div class="empty">Цього дня записів немає.</div>`:histF!=="all"?`<div class="empty">Таких записів поки немає.</div>`:`<div class="empty">Поки порожньо. Натисни олівець, щоб зробити перший запис.</div>`);
   {const nr=entries.filter(e=>!isDay(e)).length;$("histSub").textContent=nr?nr+" "+plural(nr):"поки порожньо"}
@@ -1196,7 +1197,7 @@ async function load(){const st=await api("GET","/api/state");if(st.locked){showL
   setRem(!!st.reminders);render();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронізовано"
   if(st.e2e_offer&&!e2eLater&&E&&!$("e2eM").classList.contains("on"))e2eShow("e2eIntro","Новий захист щоденника");
   if(st.e2e&&(st.legacy||[]).length)e2eUpgrade(st.legacy);
-  if(st.e2e)e2eInbox(st)}
+  chatInbox(st)}
 // --- E2E: экраны и переход
 function e2eShow(part,title){["e2eIntro","e2eCode","e2eAsk"].forEach(x=>$(x).hidden=x!==part);$("e2eH").textContent=title;$("e2eMsg").innerHTML="&nbsp;";$("e2eM").classList.add("on")}
 function e2eHide(){$("e2eM").classList.remove("on");$("e2eV").textContent="";$("e2eIn").value="";$("e2eChk").value="";$("e2eSend").dataset.c=""}
@@ -1218,28 +1219,52 @@ async function e2eUpgrade(list){if(upgrading)return;upgrading=true;
   for(const l of list){const o={...l};delete o.id;try{await api("PUT","/api/entries/"+encodeURIComponent(l.id),o)}catch(e){}}upgrading=false}
 // входящие из бота (этап 2): сервер запечатал их «замком» — открыть, влить в запись «в процессе»
 // (как раньше делал сервер), сохранить шифротекстом и удалить из входящих. ib — какие входящие уже влиты (без повторов)
-let inboxBusy=false;
-async function e2eInbox(st){const list=st.inbox||[];if(!list.length||inboxBusy||!dek||editId||finId)return;inboxBusy=true;
-  try{const priv=await E.lockKey(dek,st.priv_enc),items=[];let bad=0;
-    for(const x of list){try{items.push({...await E.openSealed(priv,x.data,E.inboxAad(x.id)),id:x.id,at:x.ts})}catch(e){bad++}}
-    const touched=new Map(),done=[],seen=id=>entries.some(e=>(e.ib||[]).includes(id));
-    const openE=()=>entries.filter(e=>e.open&&!isDay(e)).sort((a,b)=>b.ts-a.ts)[0];
-    const obj=a=>(a||[]).filter(x=>x&&typeof x==="object");
+let inboxBusy=false,chatPriv=null;var chatItems=[];
+const ibObj=a=>(a||[]).filter(x=>x&&typeof x==="object");
+function newOpenEntry(t){const e={id:"e"+t.toString(36)+Math.random().toString(36).slice(2,6),ts:t,open:true,level:null};entries.push(e);return e}
+function mergeChat(e,it,created){const t=+it.t||it.at,v=String(it.v||"");
+  if(it.k==="text"){const k=created?"sit":"note";e[k]=[e[k]||"",v].filter(Boolean).join(", ")}
+  else if(it.k==="voice"){const tx=it.text!=null?String(it.text):"";if(!ibObj(e.voice).some(w=>w.tg===it.tg))e.voice=[...ibObj(e.voice),{tg:it.tg,kind:it.kind,dur:it.dur||0,chat:1,...(tx?{text:tx}:{})}];
+    if(tx){e.log=[...ibObj(e.log),{t,k:"voice",v:tx,dur:it.dur||0}];if(!e.sit)e.sit=tx.length>120?tx.slice(0,119)+"…":tx}}
+  else{let hit=false;e.voice=ibObj(e.voice).map(w=>w.tg===it.tg?(hit=true,{...w,text:v}):w);if(!hit)e.voice.push({tg:it.tg,kind:"voice",dur:it.dur||0,text:v,chat:1});
+    e.log=[...ibObj(e.log),{t,k:"voice",v,dur:it.dur||0}];if(!e.sit)e.sit=v.length>120?v.slice(0,119)+"…":v}
+  e.ib=[...(e.ib||[]),it.id,...(it.ibx?[it.ibx]:[])].slice(-50)}
+async function chatInbox(st){const list=st.inbox||[];
+  if(!st.e2e){chatItems=list.map(x=>({...(x.data||{}),id:x.id,at:x.ts}));renderChat();return}
+  if(!list.length){chatItems=[];renderChat();return}
+  if(inboxBusy||!dek||editId||finId)return;inboxBusy=true;
+  try{const priv=chatPriv=await E.lockKey(dek,st.priv_enc),items=[];let bad=0;
+    for(const x of list){try{items.push({...await E.openSealed(priv,x.data,E.inboxAad(x.id)),id:x.id,at:x.ts,target:x.target||""})}catch(e){bad++}}
+    const touched=new Map(),done=[],seen=id=>entries.some(e=>(e.ib||[]).includes(id)),wait=[];
     for(const it of items){if(seen(it.id)){done.push(it.id);continue}
       if(!["text","voice","voice_text"].includes(it.k))continue;
-      const t=+it.t||it.at,v=String(it.v||"");let e=it.k==="voice_text"?entries.find(x=>obj(x.voice).some(w=>w.tg===it.tg)):null,created=false;
-      if(!e)e=openE();
-      if(!e){created=true;e={id:"e"+t.toString(36)+Math.random().toString(36).slice(2,6),ts:t,open:true,level:null};entries.push(e)}
-      if(it.k==="text"){const k=created?"sit":"note";e[k]=[e[k]||"",v].filter(Boolean).join(", ")}
-      else if(it.k==="voice")e.voice=[...obj(e.voice),{tg:it.tg,kind:it.kind,dur:it.dur||0}];
-      else{let hit=false;e.voice=obj(e.voice).map(w=>w.tg===it.tg?(hit=true,{...w,text:v}):w);if(!hit)e.voice.push({tg:it.tg,kind:"voice",dur:it.dur||0,text:v});
-        e.log=[...obj(e.log),{t,k:"voice",v,dur:it.dur||0}];if(!e.sit)e.sit=v.length>120?v.slice(0,119)+"…":v}
-      e.ib=[...(e.ib||[]),it.id].slice(-50);touched.set(e.id,e);done.push(it.id)}
+      let e=null,created=false;
+      if(it.k==="voice_text"){e=entries.find(x=>ibObj(x.voice).some(w=>w.tg===it.tg));
+        if(!e){const w=items.find(y=>y.k==="voice"&&y.tg===it.tg&&!done.includes(y.id));if(w){if(w.text==null)w.text=String(it.v||"");w.ibx=it.id;continue}}}
+      if(!e&&it.target==="new"){created=true;e=newOpenEntry(+it.t||it.at)}
+      else if(!e&&it.target)e=entries.find(x=>x.id===it.target)||null;
+      if(!e){wait.push(it);continue}
+      mergeChat(e,it,created);touched.set(e.id,e);done.push(it.id);if(it.ibx)done.push(it.ibx)}
+    for(const it of wait){it.e2e=true}
+    chatItems=wait;
     for(const e of touched.values()){const o={...e};delete o.id;await api("PUT","/api/entries/"+encodeURIComponent(e.id),o)}
     if(done.length)await api("DELETE","/api/inbox",{ids:done});
-    if(touched.size){render();flash("З чату додано в щоденник: "+items.filter(x=>done.includes(x.id)).length)}
+    if(touched.size){render();flash("З чату додано в щоденник: "+touched.size)}
     if(bad)flash("Не вдалося відкрити повідомлень із чату: "+bad)}
-  catch(e){}finally{inboxBusy=false}}
+  catch(e){}finally{inboxBusy=false;renderChat()}}
+function renderChat(){const box=$("chatBox");if(!box)return;box.hidden=!chatItems.length;
+  const op=sorted().filter(e=>e.open&&!isDay(e));
+  $("chatList").innerHTML=chatItems.map(it=>{const what=it.k==="text"?`📝 ${esc(String(it.v||"").slice(0,140))}`:`🎤 Голосове${esc(vdur(it))}${it.text?` — ${esc(String(it.text).slice(0,140))}`:""}`;
+    return `<article class="op chatIt" data-ci="${esc(it.id)}"><div class="top"><span class="pill">${esc(fmtShort(it.at))}</span></div><p style="margin:8px 0">${what}</p><button class="ghost" type="button" data-ca="att">Прикріпити до…</button><div class="chatPick" hidden>${op.map(e=>`<button class="ghost" type="button" data-ca="to" data-t="${esc(e.id)}">До запису ${esc(hm(e.ts))} (у процесі)</button>`).join("")}<button class="ghost" type="button" data-ca="to" data-t="new">Новий запис</button></div></article>`}).join("")}
+$("chatList").onclick=async ev=>{const b=ev.target.closest("button[data-ca]");if(!b)return;const card=b.closest("[data-ci]"),iid=+card.dataset.ci||card.dataset.ci;
+  if(b.dataset.ca==="att"){const p=card.querySelector(".chatPick");p.hidden=!p.hidden;return}
+  const t=b.dataset.t,it=chatItems.find(x=>String(x.id)===String(iid));if(!it)return;
+  try{if(it.e2e){if(!dek)return;let e,created=false;if(t==="new"){created=true;e=newOpenEntry(+it.t||it.at)}else e=entries.find(x=>x.id===t);if(!e)return;
+      mergeChat(e,it,created);const o={...e};delete o.id;await api("PUT","/api/entries/"+encodeURIComponent(e.id),o);await api("DELETE","/api/inbox",{ids:[it.id,...(it.ibx?[it.ibx]:[])]});
+      chatItems=chatItems.filter(x=>x!==it);render();renderChat()}
+    else{await api("POST","/api/inbox/attach",{id:it.id,target:t});await load()}
+    flash(t==="new"?"Додано в новий запис «у процесі»":"Прикріплено до запису")}
+  catch(e){flash("Не вдалося прикріпити, спробуй ще раз")}};
 let e2eCodeOk=null,e2eAskOk=null;
 function e2eShowCode(code,title){e2eShow("e2eCode",title);$("e2eV").innerHTML=E.codeFmt(code).split("-").join("-<wbr>");$("e2eSend").dataset.c=E.codeFmt(code);
   return new Promise(r=>e2eCodeOk=r)}
@@ -1839,7 +1864,9 @@ body.side-on{overflow:hidden}
 /* нижнее меню: 5 пунктов */
 nav.tabs{background:rgba(22,8,14,.92)!important;border-top:1px solid var(--line)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 nav.tabs .in{grid-template-columns:repeat(5,minmax(0,1fr))!important}
-nav.tabs button{font-size:10.5px!important;line-height:1.15;text-align:center;padding:0 2px;color:var(--mut)}
+nav.tabs button{font-size:10.5px!important;line-height:1.15;text-align:center;padding:0 2px;color:var(--mut);min-width:0;overflow-wrap:anywhere}
+#chatBox{margin-bottom:12px}#chatBox h3{margin:0 0 4px;font-size:15px;font-weight:800;color:var(--ink)}.chatHint{margin:0 0 8px;font-size:13px;color:var(--mut)}
+.chatPick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fromChat{display:inline-block;margin:6px 0 0 6px;font-size:12px;color:var(--mut)}
 nav.tabs button svg{width:22px;height:22px;padding:3px 12px!important}
 nav.tabs button[aria-current=page]{color:var(--rose2)!important}
 nav.tabs button[aria-current=page] svg{background:rgba(233,140,175,.2)!important}

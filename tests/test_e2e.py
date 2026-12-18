@@ -366,7 +366,8 @@ def main() -> int:
             vo = types.SimpleNamespace(file_id="FILEID-voice-1", duration=7)
             M.transcribe.enabled = lambda: False  # расшифровку вызываем сами, чтобы дождаться
             arun(M.on_voice(msg(ADMIN, voice=vo)))
-            arun(M.voice_to_text(msg(ADMIN), "", "FILEID-voice-1", 7, False, e2e=True))
+            iv = con.execute("SELECT id FROM inbox WHERE h=? ORDER BY ts DESC, rowid DESC LIMIT 1", (ha,)).fetchone()[0]
+            arun(M.voice_to_text(msg(ADMIN), iv, "FILEID-voice-1", 7, e2e=True))
             ok("голосом " + SECRET in replies[-1] and "под замок" in replies[-1], "расшифровка голоса показана в чате, текст ушёл под замок")
             rows = con.execute("SELECT id, data FROM inbox WHERE h=?", (ha,)).fetchall()
             ok(len(rows) == 3, "во входящих 3 элемента: текст, голосовая, расшифровка")
@@ -376,14 +377,21 @@ def main() -> int:
                "бот не создал и не изменил записи E2E-пользователя (fmt=1 не появилось)")
             u_before = con.execute("SELECT COUNT(*) FROM entries WHERE h=?", (hu,)).fetchone()[0]
             arun(M.on_text(msg(USER, "обычный " + SECRET)))
+            ok(replies[-1] == M.PLAIN_SAVED, "обычный пользователь: бот спрашивает, куда добавить")
+            ok("обычный " + SECRET not in (d.get_entry(USER, "e0") or {}).get("note", ""), "без выбора само к записи не прикрепляется")
+            ivu = con.execute("SELECT id FROM inbox WHERE h=?", (hu,)).fetchone()[0]
+            ok(M.bind_inbox(USER, ivu, "e0").get("ok"), "выбор «К записи» вливает текст")
             e0u = d.get_entry(USER, "e0")
-            ok("Добавил в комментарий" in replies[-1] and e0u and "обычный " + SECRET in e0u.get("note", ""),
-               "обычный пользователь: текст дописан в запись «в процессе», как раньше")
+            ok(e0u and "обычный " + SECRET in e0u.get("note", ""), "текст дописан в выбранную запись")
             ok(con.execute("SELECT COUNT(*) FROM inbox WHERE h=?", (hu,)).fetchone()[0] == 0
                and con.execute("SELECT COUNT(*) FROM entries WHERE h=?", (hu,)).fetchone()[0] == u_before,
-               "у обычного пользователя входящих нет, записей столько же")
-            _, su3 = call(base, iu, "GET", "/api/state")
-            ok("inbox" not in su3 and "e2e" not in su3, "/api/state обычного пользователя — без новых полей")
+               "у обычного пользователя входящее ушло, записей столько же")
+            # E2E: выбор записи — сервер только помечает target
+            for (iid,) in con.execute("SELECT id FROM inbox WHERE h=?", (ha,)).fetchall():
+                M.bind_inbox(ADMIN, iid, "bot1")
+            ok(con.execute("SELECT COUNT(*) FROM inbox WHERE h=? AND target='bot1'", (ha,)).fetchone()[0] == 3
+               and con.execute("SELECT COUNT(*) FROM entries WHERE h=?", (ha,)).fetchone()[0] == ent_before,
+               "E2E: выбор записи сохранён как target, записи сервер не трогал")
 
             print("12. Этап 2: напоминания без текста")
             M.NUDGE_AFTER_MIN, M.INBOX_NUDGE_H = -1, -1
@@ -405,14 +413,14 @@ def main() -> int:
                 pg.click("#e2eOpen")
                 pg.wait_for_function("!document.querySelector('#e2eM.on')", timeout=30000)
             pg.wait_for_function("document.querySelector('#msg').textContent.includes('Из чата добавлено')", timeout=15000)
-            ok("Из чата добавлено в дневник: 3" in pg.inner_text("#msg"), "сообщение «Из чата добавлено в дневник: 3»")
+            ok("Из чата добавлено в дневник: 1" in pg.inner_text("#msg"), "сообщение «Из чата добавлено в дневник: 1» (одна запись)")
             pg.wait_for_timeout(500)
             ok(con.execute("SELECT COUNT(*) FROM inbox WHERE h=?", (ha,)).fetchone()[0] == 0, "входящие удалены с сервера")
             r = con.execute("SELECT fmt, open, data FROM entries WHERE h=? AND id='bot1'", (ha,)).fetchone()
             e0 = py_dec(dek, r["data"], "ad2|entry|bot1")
             ok(r["fmt"] == 2 and SECRET not in r["data"], "запись «в процессе» сохранена шифротекстом (fmt=2)")
             ok("текстом " + SECRET in e0.get("note", "") and e0.get("sit") == "из бота " + SECRET,
-               "текст из бота — в комментарии последней открытой записи (как раньше делал сервер)")
+               "текст из бота — в комментарии выбранной записи")
             vv = [v for v in e0.get("voice", []) if v.get("tg") == "FILEID-voice-1"]
             ok(len(vv) == 1 and vv[0].get("text") == "голосом " + SECRET and vv[0].get("dur") == 7,
                "голосовая и её расшифровка собраны в один элемент voice")
@@ -435,11 +443,12 @@ def main() -> int:
             pg.evaluate("""async () => { const A = window.__app;
               for (const e of A.entries.filter(e => e.open)) { const o = {...e}; delete o.id; o.open = false; await A.saveRec(e.id, o) } }""")
             arun(M.on_text(msg(ADMIN, "новая " + SECRET)))
+            M.bind_inbox(ADMIN, con.execute("SELECT id FROM inbox WHERE h=? ORDER BY ts DESC, rowid DESC LIMIT 1", (ha,)).fetchone()[0], "new")
             pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
             pg.wait_for_timeout(2000)
             news = [py_dec(dek, x["data"], "ad2|entry|" + x["id"]) for x in
                     con.execute("SELECT id, data FROM entries WHERE h=? AND open=1", (ha,)).fetchall()]
-            ok(len(news) == 1 and news[0].get("sit") == "новая " + SECRET, "без открытой записи — новая запись «в процессе», текст в «Ситуации»")
+            ok(len(news) == 1 and news[0].get("sit") == "новая " + SECRET, "выбор «Новая запись» — новая запись «в процессе», текст в «Ситуации»")
             ok(not errs, "нет ошибок JS при вливании входящих" + (f": {errs[:2]}" if errs else ""))
             ctx.close()
             d.inbox_put(ADMIN, {"k": "text", "v": "старое"})

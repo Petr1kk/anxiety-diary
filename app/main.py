@@ -205,9 +205,7 @@ async def cmd_start(m: Message):
     touch(m.from_user.id)
     text = ("Привет! Это твой дневник тревоги.\n\n"
             "• Открой дневник кнопкой ниже или через кнопку меню слева от поля ввода.\n"
-            "• Голосовую можно просто отправить сюда: она прикрепится к записи «в процессе» "
-            "(или создаст новую).\n"
-            "• Текст, отправленный сюда, тоже станет быстрой записью.\n"
+            "• Голосовую или текст можно отправить сюда — бот спросит, к какой записи их добавить.\n"
             "• /reminders — включить или выключить напоминания.\n"
             "• /help — как всё устроено и политика конфиденциальности.")
     kb = open_kb()
@@ -369,64 +367,104 @@ async def cmd_reminders(m: Message):
     await m.answer("Напоминания включены 🔔" if on else "Напоминания выключены 🔕")
 
 
-E2E_SAVED = "Сохранил под замок. Появится в записи, когда откроешь дневник."
+E2E_SAVED = "Сохранил под замок. Куда добавить?"
+PLAIN_SAVED = "Сохранил. Куда добавить?"
 E2E_NO_LOCK = "Не получилось сохранить: открой дневник и попробуй ещё раз."
+BIND_LATER = "Ждёт в дневнике, в блоке «Из чата» — там выберешь запись."
+LOCK_SUFFIX = " Появится, когда откроешь дневник."
 
 
-def to_inbox(uid: int, obj: dict) -> bool:
-    """E2E (этап 2): запечатать «замком» пользователя во входящие. Открытый текст не сохраняется нигде."""
+def to_inbox(uid: int, obj: dict) -> str | None:
+    """Входящее из чата → ждёт, пока пользователь выберет запись (кнопкой в чате или в дневнике).
+    E2E: запечатано «замком» пользователя, сервер видит только id и время.
+    Обычный аккаунт: зашифровано ключом сервера, как записи."""
     touch(uid)
-    return db.inbox_put(uid, {**obj, "t": now_ms()}) is not None
+    o = {**obj, "t": now_ms()}
+    return db.inbox_put(uid, o) if db.is_e2e(uid) else db.inbox_put_plain(uid, o)
 
 
-async def attach_to_open(uid: int, field: str, value) -> tuple[dict, bool]:
-    """Добавляет голос/текст к последней открытой записи или создаёт новую открытую (только старый формат)."""
-    touch(uid)
-    entry = db.latest_open(uid)
-    created = entry is None
+def today_start_ms() -> int:
+    return int(datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+
+
+def hhmm(ts: int) -> str:
+    return datetime.fromtimestamp(ts / 1000, TZ).strftime("%H:%M")
+
+
+def bind_kb(uid: int, iid: str) -> InlineKeyboardMarkup:
+    """Кнопки «куда добавить»: до 3 сегодняшних незавершённых записей (только время — текст не раскрываем)."""
+    rows = [[InlineKeyboardButton(text=f"К записи {hhmm(e['ts'])} (в процессе)", callback_data=f"vb:{iid}:{e['id']}")]
+            for e in db.open_since(uid, today_start_ms(), 3)]
+    rows.append([InlineKeyboardButton(text="Новая запись", callback_data=f"vb:{iid}:new")])
+    rows.append([InlineKeyboardButton(text="Решу в дневнике", callback_data=f"vb:{iid}:later")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def apply_inbox(uid: int, iid: str, target: str) -> dict | None:
+    """Обычный аккаунт: влить входящее в выбранную запись (target = id записи или "new"). Возвращает {id, ts, created}."""
+    item = db.inbox_get(uid, iid)
+    if not item or not item["enc"]:
+        return None
+    o = item["data"] or {}
+    created = target == "new"
     if created:
-        entry = {"id": new_id(), "ts": now_ms(), "open": True, "level": None}
-    eid = entry.pop("id")
-    if field == "voice":
-        entry["voice"] = [*(v for v in entry.get("voice", []) if isinstance(v, dict)), value]
+        eid, e = new_id(), {"ts": o.get("t") or now_ms(), "open": True, "level": None}
+    else:
+        e = db.get_entry(uid, target)
+        if not e:
+            return None
+        eid = e.pop("id")
+    if o.get("k") == "voice":
+        v = {"tg": o.get("tg"), "kind": o.get("kind") or "voice", "dur": o.get("dur") or 0, "chat": 1}
+        if o.get("text"):
+            v["text"] = o["text"]
+            e["log"] = [*(x for x in e.get("log", []) if isinstance(x, dict)),
+                        {"t": o.get("tt") or now_ms(), "k": "voice", "v": o["text"], "dur": v["dur"]}]
+            if created and not e.get("sit"):
+                e["sit"] = short(o["text"], 120)
+        e["voice"] = [*(x for x in e.get("voice", []) if isinstance(x, dict)), v]
     else:
         key = "sit" if created else "note"
-        entry[key] = ", ".join(x for x in [entry.get(key, ""), value] if x)
-    db.put_entry(uid, eid, entry)
-    entry["id"] = eid
-    return entry, created
+        e[key] = ", ".join(x for x in [e.get(key, ""), o.get("v", "")] if x)
+    db.put_entry(uid, eid, e)
+    db.inbox_delete(uid, [iid])
+    return {"id": eid, "ts": e.get("ts") or now_ms(), "created": created}
+
+
+def bind_inbox(uid: int, iid: str, target: str) -> dict:
+    """Общая логика выбора (кнопка в чате и /api/inbox/attach). target: id записи / "new" / "" (решу в дневнике)."""
+    if target not in ("", "new") and not db.entry_meta(uid, target):
+        return {"ok": False}
+    if db.is_e2e(uid):  # сервер не открывает входящее — только помечает, куда его влить приложению
+        return {"ok": db.inbox_set_target(uid, iid, target), "e2e": True}
+    if not target:
+        return {"ok": db.inbox_set_target(uid, iid, "")}
+    r = apply_inbox(uid, iid, target)
+    return {"ok": bool(r), **(r or {})}
 
 
 @dp.message(F.voice | F.audio | F.video_note)
 async def on_voice(m: Message):
     if not allowed(m.from_user.id):
         return
+    uid = m.from_user.id
     media = m.voice or m.audio or m.video_note
     kind = "voice" if m.voice else "audio" if m.audio else "video_note"
     dur = int(getattr(media, "duration", 0) or 0)
-    if db.is_e2e(m.from_user.id):  # сервер не читает записи: голосовую — во входящие, вливает приложение
-        if not to_inbox(m.from_user.id, {"k": "voice", "tg": media.file_id, "kind": kind, "dur": dur}):
-            await m.reply(E2E_NO_LOCK)
-            return
-        if transcribe.enabled():
-            asyncio.create_task(voice_to_text(m, "", media.file_id, dur, False, e2e=True))
-        await m.reply(E2E_SAVED, reply_markup=open_kb())
+    e2e = db.is_e2e(uid)
+    iid = to_inbox(uid, {"k": "voice", "tg": media.file_id, "kind": kind, "dur": dur})
+    if not iid:
+        await m.reply(E2E_NO_LOCK)
         return
-    entry, created = await attach_to_open(
-        m.from_user.id, "voice", {"tg": media.file_id, "kind": kind, "dur": getattr(media, "duration", 0) or 0}
-    )
+    await m.reply(E2E_SAVED if e2e else PLAIN_SAVED, reply_markup=bind_kb(uid, iid))
     if transcribe.enabled():
-        asyncio.create_task(voice_to_text(m, entry["id"], media.file_id, int(getattr(media, "duration", 0) or 0), created))
-    if created:
-        text = "Создал новую запись «в процессе» и прикрепил голосовую. Дополни её и подведи итог, когда отпустит."
-    else:
-        text = f"Прикрепил к записи «{short(entry.get('sit') or 'без названия')}»."
-    await m.reply(text, reply_markup=open_kb())
+        asyncio.create_task(voice_to_text(m, iid, media.file_id, dur, e2e=e2e))
 
 
-async def voice_to_text(m: Message, eid: str, file_id: str, dur: int, created: bool, e2e: bool = False) -> None:
-    """Скачивает голосовую, расшифровывает на сервере и дописывает текст в запись (в ленту события).
-    E2E: звук и текст только в памяти; текст сразу запечатывается во входящие (приложение само прикрепит)."""
+async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool = False) -> None:
+    """Скачивает голосовую, расшифровывает на сервере и дописывает текст к ней.
+    E2E: звук и текст только в памяти; текст сразу запечатывается во входящие (приложение само прикрепит рядом с голосовой).
+    Обычный аккаунт: если голосовая ещё ждёт выбора — текст ложится к ней во входящие, иначе — в запись, куда её прикрепили."""
     uid = m.from_user.id
     status = None
     try:
@@ -439,7 +477,7 @@ async def voice_to_text(m: Message, eid: str, file_id: str, dur: int, created: b
         text = ""
     if not text:
         if status:
-            await status.edit_text("Не получилось расшифровать голосовое — оно всё равно прикреплено к записи.")
+            await status.edit_text("Не получилось расшифровать голосовое — сама голосовая сохранена.")
         return
     if e2e:
         saved = to_inbox(uid, {"k": "voice_text", "tg": file_id, "v": text, "dur": dur})
@@ -447,35 +485,61 @@ async def voice_to_text(m: Message, eid: str, file_id: str, dur: int, created: b
         del text
         if status:
             await status.edit_text(f"{transcribe.label(dur)}:\n«{text_out}»\n\n"
-                                   + ("Сохранил под замок — добавится в запись, когда откроешь дневник." if saved else E2E_NO_LOCK),
-                                   reply_markup=open_kb())
+                                   + ("Текст сохранил под замок, он будет рядом с голосовой." if saved else E2E_NO_LOCK))
         return
-    e = db.get_entry(uid, eid)
-    if e:
-        e.pop("id", None)
-        for v in e.get("voice", []):
-            if isinstance(v, dict) and v.get("tg") == file_id:
+    item = db.inbox_get(uid, iid)
+    if item and item["enc"]:
+        db.inbox_update_plain(uid, iid, {**(item["data"] or {}), "text": text, "tt": now_ms()})
+    else:
+        for e in db.list_entries(uid):
+            vs = [v for v in e.get("voice", []) if isinstance(v, dict) and v.get("tg") == file_id]
+            if not vs:
+                continue
+            eid = e.pop("id")
+            for v in vs:
                 v["text"] = text
-        e["log"] = [*(x for x in e.get("log", []) if isinstance(x, dict)), {"t": now_ms(), "k": "voice", "v": text, "dur": dur}]
-        if created and not e.get("sit"):
-            e["sit"] = short(text, 120)
-        db.put_entry(uid, eid, e)
+            e["log"] = [*(x for x in e.get("log", []) if isinstance(x, dict)), {"t": now_ms(), "k": "voice", "v": text, "dur": dur}]
+            if not e.get("sit"):
+                e["sit"] = short(text, 120)
+            db.put_entry(uid, eid, e)
+            break
     if status:
-        await status.edit_text(f"{transcribe.label(dur)}:\n«{text[:3500]}»\n\nДобавил в запись.", reply_markup=open_kb())
+        await status.edit_text(f"{transcribe.label(dur)}:\n«{text[:3500]}»\n\nТекст будет рядом с голосовой.")
 
 
 @dp.message(F.text & ~F.text.startswith("/"))
 async def on_text(m: Message):
     if not allowed(m.from_user.id):
         return
-    if db.is_e2e(m.from_user.id):
-        ok = to_inbox(m.from_user.id, {"k": "text", "v": m.text.strip()[:4000]})
-        await m.reply(E2E_SAVED if ok else E2E_NO_LOCK, reply_markup=open_kb() if ok else None)
+    uid = m.from_user.id
+    iid = to_inbox(uid, {"k": "text", "v": m.text.strip()[:4000]})
+    if not iid:
+        await m.reply(E2E_NO_LOCK)
         return
-    entry, created = await attach_to_open(m.from_user.id, "text", m.text.strip()[:4000])
-    text = ("Записал как новую запись «в процессе» (в «Ситуацию»)." if created
-            else f"Добавил в комментарий к записи «{short(entry.get('sit') or 'без названия')}».")
-    await m.reply(text, reply_markup=open_kb())
+    await m.reply(E2E_SAVED if db.is_e2e(uid) else PLAIN_SAVED, reply_markup=bind_kb(uid, iid))
+
+
+@dp.callback_query(F.data.startswith("vb:"))
+async def cb_bind(c: CallbackQuery):
+    uid = c.from_user.id
+    _, iid, target = (c.data.split(":", 2) + ["", ""])[:3]
+    target = "" if target == "later" else target
+    meta = db.entry_meta(uid, target) if target not in ("", "new") else None
+    r = bind_inbox(uid, iid, target)
+    if not r["ok"]:
+        await c.message.edit_text("Не нашёл это сообщение или запись — открой дневник, оно ждёт в блоке «Из чата».",
+                                  reply_markup=open_kb())
+        return await c.answer()
+    if not target:
+        text = BIND_LATER
+    elif target == "new":
+        text = "Добавлено в новую запись «в процессе»."
+    else:
+        text = f"Добавлено к записи {hhmm(meta['ts'])}."
+    if r.get("e2e") and target:
+        text += LOCK_SUFFIX
+    await c.message.edit_text(text, reply_markup=open_kb())
+    await c.answer()
 
 
 @dp.errors()
@@ -635,6 +699,10 @@ async def api_state(request):
         st.update(db.e2e_keys(uid), e2e=True, legacy=st["entries"], entries=db.list_blobs(uid), inbox=db.inbox_list(uid))
     elif e2e_allowed(uid):
         st["e2e_offer"] = True
+    if not u["e2e"]:
+        inbox = db.inbox_list(uid)  # необработанное из чата (ждёт выбора записи)
+        if inbox:
+            st["inbox"] = inbox
     return web.json_response(st)
 
 
@@ -698,6 +766,19 @@ async def api_inbox_delete(request):
     if not isinstance(ids, list) or len(ids) > 500 or not all(isinstance(i, str) and 0 < len(i) <= 40 for i in ids):
         raise web.HTTPBadRequest(text="bad ids")
     return web.json_response({"ok": True, "deleted": db.inbox_delete(request["uid"], ids)})
+
+
+async def api_inbox_attach(request):
+    """«Прикрепить к…» в блоке «Из чата»: target = id записи / "new" / "" (оставить в блоке)."""
+    body = await read_json(request)
+    iid = body.get("id") if isinstance(body, dict) else None
+    target = body.get("target", "") if isinstance(body, dict) else None
+    if not (isinstance(iid, str) and 0 < len(iid) <= 40 and isinstance(target, str) and len(target) <= 40):
+        raise web.HTTPBadRequest(text="bad id")
+    r = bind_inbox(request["uid"], iid, target)
+    if not r["ok"]:
+        raise web.HTTPNotFound(text="not found")
+    return web.json_response(r)
 
 
 async def api_pin_unlock(request):
@@ -1376,6 +1457,7 @@ def make_app() -> web.Application:
     app.router.add_post("/api/e2e/setup", api_e2e_setup)
     app.router.add_put("/api/e2e/rewrap", api_e2e_rewrap)
     app.router.add_delete("/api/inbox", api_inbox_delete)
+    app.router.add_post("/api/inbox/attach", api_inbox_attach)
     app.router.add_get("/api/lang", api_lang_get)
     app.router.add_put("/api/lang", api_lang_set)
     app.router.add_get("/health", health)

@@ -151,6 +151,13 @@ class DB:
             self.conn.execute("ALTER TABLE entries ADD COLUMN deleted_at INTEGER")
         except sqlite3.OperationalError:
             pass
+        # привязка голосовых/текстов из чата: target = id записи / "new" / NULL (решу в дневнике);
+        # enc=1 — входящее обычного (не E2E) аккаунта, зашифровано MASTER_KEY; 0 — запечатано «замком»
+        for col in ("target TEXT", "enc INTEGER NOT NULL DEFAULT 0"):
+            try:
+                self.conn.execute(f"ALTER TABLE inbox ADD COLUMN {col}")
+            except sqlite3.OperationalError:
+                pass
         self.conn.commit()
         self._check_key()
 
@@ -697,9 +704,61 @@ class DB:
         self.conn.commit()
         return iid
 
+    def inbox_put_plain(self, uid: int, obj: dict) -> str:
+        """Входящее обычного аккаунта (без «замка»): шифруется MASTER_KEY, как записи."""
+        self.ensure_user(uid)
+        h = self.h(uid)
+        iid = "i" + os.urandom(8).hex()
+        self.conn.execute("INSERT INTO inbox(h, id, ts, data, enc) VALUES(?,?,?,?,1)",
+                          (h, iid, int(time.time() * 1000), self._enc(obj, f"inbox|{h}|{iid}")))
+        self.conn.commit()
+        return iid
+
+    def inbox_get(self, uid: int, iid: str) -> dict | None:
+        """{id, ts, target, enc, data}; у enc=1 data — расшифрованный dict, у E2E — запечатанная строка."""
+        h = self.h(uid)
+        r = self.conn.execute("SELECT id, ts, data, target, enc FROM inbox WHERE h=? AND id=?", (h, iid)).fetchone()
+        return self._inbox_row(h, r) if r else None
+
+    def _inbox_row(self, h: str, r) -> dict | None:
+        d = {"id": r["id"], "ts": r["ts"], "target": r["target"] or "", "enc": r["enc"], "data": r["data"]}
+        if r["enc"]:
+            try:
+                d["data"] = self._dec(r["data"], f"inbox|{h}|{r['id']}")
+            except Exception:
+                return None
+        return d
+
+    def inbox_set_target(self, uid: int, iid: str, target: str | None) -> bool:
+        n = self.conn.execute("UPDATE inbox SET target=? WHERE h=? AND id=?", (target or None, self.h(uid), iid)).rowcount
+        self.conn.commit()
+        return n > 0
+
+    def inbox_update_plain(self, uid: int, iid: str, obj: dict) -> None:
+        h = self.h(uid)
+        self.conn.execute("UPDATE inbox SET data=? WHERE h=? AND id=? AND enc=1",
+                          (self._enc(obj, f"inbox|{h}|{iid}"), h, iid))
+        self.conn.commit()
+
     def inbox_list(self, uid: int) -> list[dict]:
-        return [{"id": r["id"], "ts": r["ts"], "data": r["data"]} for r in self.conn.execute(
-            "SELECT id, ts, data FROM inbox WHERE h=? ORDER BY ts, rowid", (self.h(uid),)).fetchall()]
+        h = self.h(uid)
+        out = []
+        for r in self.conn.execute("SELECT id, ts, data, target, enc FROM inbox WHERE h=? ORDER BY ts, rowid", (h,)).fetchall():
+            d = self._inbox_row(h, r)
+            if d:
+                out.append(d)
+        return out
+
+    def open_since(self, uid: int, since_ms: int, limit: int = 3) -> list[dict]:
+        """Незавершённые записи начиная с момента (обе схемы): только id и время — текст не нужен."""
+        return [{"id": r["id"], "ts": r["ts"]} for r in self.conn.execute(
+            "SELECT id, ts FROM entries WHERE h=? AND open=1 AND deleted_at IS NULL AND ts>=? ORDER BY ts DESC LIMIT ?",
+            (self.h(uid), since_ms, limit)).fetchall()]
+
+    def entry_meta(self, uid: int, eid: str) -> dict | None:
+        r = self.conn.execute("SELECT id, ts, open FROM entries WHERE h=? AND id=? AND deleted_at IS NULL",
+                              (self.h(uid), eid)).fetchone()
+        return {"id": r["id"], "ts": r["ts"], "open": bool(r["open"])} if r else None
 
     def inbox_delete(self, uid: int, ids: list[str]) -> int:
         h = self.h(uid)
