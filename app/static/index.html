@@ -810,13 +810,13 @@ function flash(t){$("msg").textContent=t;clearTimeout(flash.t);flash.t=setTimeou
 const local={all(){try{return JSON.parse(localStorage.getItem("ad_entries")||"[]")}catch(e){return[]}},save(a){try{localStorage.setItem("ad_entries",JSON.stringify(a))}catch(e){}}};
 
 async function saveRec(id,rec){
-  if(online){await api("PUT","/api/entries/"+encodeURIComponent(id),rec);const i=entries.findIndex(x=>x.id===id);const r={...rec,id};if(i>=0)entries[i]=r;else entries.push(r);render()}
+  if(online){await api("PUT","/api/entries/"+encodeURIComponent(id),rec);const i=entries.findIndex(x=>x.id===id);const r={...rec,id};if(i>=0)entries[i]=r;else entries.push(r);render();shareSoon()}
   else{const a=local.all();const i=a.findIndex(x=>x.id===id);const r={...rec,id};if(i>=0)a[i]=r;else a.push(r);local.save(a);entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x));render()}}
 async function saveX(id,rec){
   if(online)await api("PUT","/api/entries/"+encodeURIComponent(id),rec);
   else{const a=local.all();const i=a.findIndex(x=>x.id===id);if(i>=0)a[i]={...rec,id};else a.push({...rec,id});local.save(a)}
-  const i=xtra.findIndex(x=>x.id===id);if(i>=0)xtra[i]={...rec,id};else xtra.push({...rec,id});render()}
-async function delX(id){if(online)await api("DELETE","/api/entries/"+encodeURIComponent(id));else local.save(local.all().filter(x=>x.id!==id));xtra=xtra.filter(x=>x.id!==id);render()}
+  const i=xtra.findIndex(x=>x.id===id);if(i>=0)xtra[i]={...rec,id};else xtra.push({...rec,id});render();if(online)shareSoon()}
+async function delX(id){if(online)await api("DELETE","/api/entries/"+encodeURIComponent(id));else local.save(local.all().filter(x=>x.id!==id));xtra=xtra.filter(x=>x.id!==id);render();if(online)shareSoon()}
 $("form").onsubmit=async ev=>{
   ev.preventDefault();
   const mode=(ev.submitter&&ev.submitter.dataset.m)||"close";
@@ -1063,19 +1063,22 @@ function renderSec(){
   const per=d=>d?`последние ${d} дней`:"все записи";
   const exp=x=>x.expires?`до ${new Date(x.expires*1000).toLocaleDateString("ru-RU",{day:"numeric",month:"short"})}`:"бессрочно";
   const seen=x=>x.views?`открывали ${x.views} раз, последний — ${fmt(x.last_view*1000)}`:"ещё не открывали";
-  $("shList").innerHTML=shares.map(x=>`<div class="shi" data-id="${esc(x.id)}"><b>Психолог · ${esc(per(x.days))}</b><span class="note">${esc(exp(x))} · ${esc(seen(x))}</span><div class="row"><button class="ghost" type="button" data-s="copy">Скопировать</button><button class="ghost" type="button" data-s="send">В чат</button><button class="ghost" type="button" data-s="del">Закрыть доступ</button></div></div>`).join("")}
+  $("shList").innerHTML=shares.map(x=>`<div class="shi" data-id="${esc(x.id)}"><b>Психолог · ${esc(per(x.days))}</b><span class="note">${esc(exp(x))} · ${esc(seen(x))}</span><div class="row"><button class="ghost" type="button" data-s="copy">Скопировать</button>${x.fmt===2?`<button class="ghost" type="button" data-s="tg">Поделиться</button>`:`<button class="ghost" type="button" data-s="send">В чат</button>`}<button class="ghost" type="button" data-s="del">Закрыть доступ</button></div></div>`).join("")}
 $("pinBtns").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
   if(b.dataset.p==="set"){showLock("set1");return}
   try{await api("DELETE","/api/pin");pinOn=false;if(!e2eOn){trusted=null;invitePending=false}renderTrust();pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}renderSec();flash("PIN-код убран")}catch(e){flash("Не получилось")}};
 const segVal=id=>+$(id).querySelector('[aria-pressed=true]').dataset.v;
 ["shDays","shExp"].forEach(id=>$(id).onclick=ev=>{const b=ev.target.closest("button");if(!b)return;$(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
 $("shNew").onclick=async()=>{if(!online){flash("Открой дневник через бота");return}$("shNew").disabled=true;
-  try{const r=await api("POST","/api/shares",{days:segVal("shDays"),expires_days:segVal("shExp")});await load();
-    try{await navigator.clipboard.writeText(r.url);flash("Ссылка создана и скопирована ✓")}catch(e){flash("Ссылка создана ✓")}}
-  catch(e){flash(e.status===400?"Слишком много ссылок — закрой ненужные":e.status===409?"Ссылки для психолога на новой защите появятся в следующем обновлении":"Не получилось создать ссылку")}$("shNew").disabled=false};
+  try{const r=await api("POST","/api/shares",{days:segVal("shDays"),expires_days:segVal("shExp")});let u=r.url;
+    if(r.fmt===2)u=r.url+"#"+b64u(await shareMake(r.id,null,segVal("shDays")));await load();
+    try{await navigator.clipboard.writeText(u);flash("Ссылка создана и скопирована ✓")}catch(e){flash("Ссылка создана ✓")}}
+  catch(e){flash(e.status===400?"Слишком много ссылок — закрой ненужные":"Не получилось создать ссылку")}$("shNew").disabled=false};
 let delShare=null;
 $("shList").onclick=async ev=>{const b=ev.target.closest("button[data-s]");if(!b)return;const id=b.closest(".shi").dataset.id;const x=shares.find(s=>s.id===id);if(!x)return;
-  if(b.dataset.s==="copy"){try{await navigator.clipboard.writeText(x.url);flash("Ссылка скопирована")}catch(e){flash("Не получилось скопировать")}}
+  if(b.dataset.s==="copy"||b.dataset.s==="tg"){if(x.fmt===2&&!shareKeys[id]){try{await shareMake(id,x.key_enc,x.days)}catch(e){flash("Не получилось подготовить ссылку");return}}const u=shareUrl(x);
+    if(b.dataset.s==="tg"){const tg=window.Telegram&&Telegram.WebApp,su="https://t.me/share/url?url="+encodeURIComponent(u);if(tg&&tg.openTelegramLink)tg.openTelegramLink(su);else window.open(su,"_blank");return}
+    try{await navigator.clipboard.writeText(u);flash("Ссылка скопирована")}catch(e){flash("Не получилось скопировать")}}
   else if(b.dataset.s==="send"){try{await api("POST",`/api/shares/${id}/send`);flash("Ссылка в чате с ботом — перешли психологу")}catch(e){flash("Не получилось отправить")}}
   else if(delShare!==id){delShare=id;b.textContent="Точно закрыть?";setTimeout(()=>{if(delShare===id){delShare=null;renderSec()}},4000)}
   else{delShare=null;try{await api("DELETE",`/api/shares/${id}`);shares=shares.filter(s=>s.id!==id);renderSec();flash("Доступ закрыт")}catch(e){flash("Не получилось")}}};
@@ -1197,7 +1200,7 @@ async function load(){const st=await api("GET","/api/state");if(st.locked){showL
   setRem(!!st.reminders);render();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронизировано"
   if(st.e2e_offer&&!e2eLater&&E&&!$("e2eM").classList.contains("on"))e2eShow("e2eIntro","Новая защита дневника");
   if(st.e2e&&(st.legacy||[]).length)e2eUpgrade(st.legacy);
-  chatInbox(st)}
+  chatInbox(st);if(st.e2e)shareSoon()}
 // --- E2E: экраны и переход
 function e2eShow(part,title){["e2eIntro","e2eCode","e2eAsk"].forEach(x=>$(x).hidden=x!==part);$("e2eH").textContent=title;$("e2eMsg").innerHTML="&nbsp;";$("e2eM").classList.add("on")}
 function e2eHide(){$("e2eM").classList.remove("on");$("e2eV").textContent="";$("e2eIn").value="";$("e2eChk").value="";$("e2eSend").dataset.c=""}
@@ -1318,7 +1321,23 @@ $("e2eNewCode").onclick=async()=>{if(!e2eOn)return;
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load().catch(()=>{})});
 })();
 render();
-window.__app={get entries(){return entries},get xtra(){return xtra},saveX,delX,LG,LS,EMO,emoName,trigName,needName,okName,scalesOf,toneOf,trigOf,needOf,sclStr,dayKey,plural,defEmo,go,renderV2,setEmo0:v=>{emo0=v},get cur(){return cur},get editing(){return !!editId},get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
+/* ---------- E2E: ссылки психологу, ключ во фрагменте URL ---------- */
+const b64u=u=>E.b64(u).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const shareKeys={};let shareBusy=null,shareT=0;
+const shareUrl=x=>x.fmt===2?(shareKeys[x.id]?x.url+"#"+b64u(shareKeys[x.id]):""):x.url;
+async function shareMake(id,keyEnc,days){
+  let K,ke=null;
+  if(keyEnc){const o=await E.dec(dek,keyEnc,"ad2|sharekey|"+id);K=E.unb64(o.k)}
+  else{K=E.rnd(32);ke=await E.enc(dek,{k:E.b64(K)},"ad2|sharekey|"+id)}
+  const since=days?Date.now()-days*864e5:0,all=entries.concat(xtra).filter(e=>e&&e.ts>=since&&e.kind!=="prefs");
+  const blob=await E.enc(await E.importDek(K),{days:days||0,lang:LG,entries:all},"ad2|share|"+id);
+  const body={blob};if(ke)body.key_enc=ke;
+  await api("PUT","/api/shares/"+encodeURIComponent(id),body);shareKeys[id]=K;return K}
+async function shareRefresh(){if(!e2eOn||!dek||!online)return;if(shareBusy)return shareBusy;
+  shareBusy=(async()=>{for(const x of shares.filter(s=>s.fmt===2)){try{await shareMake(x.id,x.key_enc,x.days)}catch(e){}}})();
+  try{await shareBusy}finally{shareBusy=null}renderSec()}
+function shareSoon(){clearTimeout(shareT);shareT=setTimeout(()=>{shareRefresh()},1500)}
+window.__app={shareMake,shareUrl,get shares(){return shares},get entries(){return entries},get xtra(){return xtra},saveX,delX,LG,LS,EMO,emoName,trigName,needName,okName,scalesOf,toneOf,trigOf,needOf,sclStr,dayKey,plural,defEmo,go,renderV2,setEmo0:v=>{emo0=v},get cur(){return cur},get editing(){return !!editId},get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
 }
 </script>
 <style>
@@ -1669,9 +1688,10 @@ $("defEmo").onclick=async ev=>{const b=ev.target.closest("[data-e]");if(!b)retur
 /* ---------- PDF для психолога ---------- */
 document.querySelector(".psyl").addEventListener("click",()=>setTimeout(()=>{const b=$("shareBox");b&&b.scrollIntoView({block:"start",behavior:"smooth"})},80));
 $("pdfB").onclick=async()=>{if(!A.online){A.go("psy");return}$("pdfB").disabled=true;
-  try{const r=await A.api("POST","/api/shares",{days:30,expires_days:1});const tg=window.Telegram&&Telegram.WebApp;
-    if(tg&&tg.openLink)tg.openLink(r.url);else window.open(r.url,"_blank");A.flash("Открыл таблицу — нажми там «Распечатать / PDF». Ссылка живёт сутки")}
-  catch(e){A.flash(e&&e.status===400?"Слишком много ссылок — закрой старые в разделе «Психологу»":e&&e.status===409?"Ссылки для психолога на новой защите появятся в следующем обновлении":"Не получилось — попробуй в разделе «Психологу»")}
+  try{const r=await A.api("POST","/api/shares",{days:30,expires_days:1});const tg=window.Telegram&&Telegram.WebApp;let u=r.url;
+    if(r.fmt===2){await A.shareMake(r.id,null,30);u=A.shareUrl({id:r.id,url:r.url,fmt:2})}
+    if(tg&&tg.openLink)tg.openLink(u);else window.open(u,"_blank");A.flash("Открыл таблицу — нажми там «Распечатать / PDF». Ссылка живёт сутки")}
+  catch(e){A.flash(e&&e.status===400?"Слишком много ссылок — закрой старые в разделе «Психологу»":"Не получилось — попробуй в разделе «Психологу»")}
   $("pdfB").disabled=false};
 
 /* ---------- дневник благодарности ---------- */

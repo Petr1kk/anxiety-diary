@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Дневник тревоги</title>
+<style>
+
+:root{color-scheme:light dark;--bg:light-dark(#EEF3EF,#0E1714);--card:light-dark(#fff,#15211C);--ink:light-dark(#13201A,#E6EEE9);--mut:light-dark(#5A6B62,#8FA399);--g:light-dark(#1E6A45,#9BD8B0);--gs:light-dark(#E2ECE5,#1D2B25);--line:light-dark(#D3DED7,#263731)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:22px max(4vw,14px) 6px}header div,main{max-width:1200px;margin:0 auto}
+h1{margin:0;font-size:26px;letter-spacing:-.01em}header p{margin:4px 0 0;color:var(--mut);font-size:14px}
+main{padding:10px max(4vw,14px) 40px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;align-items:center}
+.tabs [role=tab]{min-height:42px;padding:0 18px;border-radius:12px;border:0;background:var(--gs);color:var(--mut);font:600 15px system-ui;cursor:pointer}
+.tabs [aria-selected=true]{background:var(--g);color:light-dark(#fff,#0E1714)}
+.pr{margin-left:auto;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
+.sheet th{background:var(--gs);text-align:left;font-weight:700;padding:10px;border-bottom:1px solid var(--line);vertical-align:bottom;font-size:13px}
+.sheet td{padding:10px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.sheet td+td,.sheet th+th{border-left:1px solid var(--line)}
+.sheet td.dt{white-space:nowrap;font-weight:700;width:86px}.sheet .t{color:var(--mut);font-weight:600;font-size:12px}
+.sheet td.lv{width:96px;text-align:center}.sheet td.lv span{display:inline-block;min-width:52px;padding:6px 8px;border-radius:10px;color:#fff;font-weight:800}
+.sheet tr.dayrow td{background:light-dark(#F6F9F7,#121D19)}.bgdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.k{font-weight:650}
+.cal{display:grid;gap:14px}.month{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;max-width:520px}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.mh b{font-size:18px}
+.nav{width:44px;height:40px;border-radius:10px;border:0;background:var(--gs);color:var(--ink);font-size:20px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.wd{text-align:center;color:var(--mut);font-size:12px}
+.cd{position:relative;aspect-ratio:1/1;border-radius:10px;display:grid;place-items:center;align-content:center;font:600 15px system-ui;color:var(--mut);background:transparent;border:1px solid var(--line)}
+.cd.e{border:0}.cd.has{cursor:pointer;color:var(--ink);background:var(--gs)}.cd small{font-size:11px;opacity:.9;line-height:1}
+.cd i{position:absolute;left:22%;right:22%;bottom:5px;height:4px;border-radius:2px}
+.cd.sel{outline:3px solid var(--g);outline-offset:1px}
+.dayv{margin-top:14px}.dayv h3{margin:0 0 8px}.hint,.legend{color:var(--mut);font-size:13px}
+.lg{display:inline-block;width:90px;height:8px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,hsl(140 55% 40%),hsl(75 65% 40%),hsl(38 85% 46%),hsl(8 70% 46%))}
+.empty{color:var(--mut);text-align:center;padding:30px}
+.ph{display:none;margin:18px 0 8px;font-size:18px}.wsum{color:var(--mut);margin:0 0 12px}.wsum b{color:var(--ink);font-size:18px}
+.wins{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.wins li{display:flex;gap:14px;padding:12px 14px;border-top:1px solid var(--line)}.wins li:first-child{border-top:0}
+.wins .wd{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13px;min-width:118px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+@media print{@page{size:A4 landscape;margin:10mm}:root{color-scheme:light}body{background:#fff;color:#000;font-size:11px}
+ .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table],.view[data-v=wins]{display:block!important}.ph{display:block}
+ .wins{border:0}.wins li{border-top:1px solid #999;break-inside:avoid}.tw{border:0;overflow:visible}
+ table.sheet{min-width:0}.sheet th{background:#eee}.sheet td,.sheet th{border:1px solid #999!important;padding:5px}tr{break-inside:avoid}
+ .sheet td.lv span{color:#000;border:1px solid #999;background:none!important}}
+
+</style>
+<script src="/lists.js"></script>
+<script src="/e2e.js"></script>
+</head><body>
+<header><div><h1 id="ttl">Дневник тревоги</h1><p id="sub"></p></div></header>
+<main id="main"><p class="empty" id="msg">Загрузка…</p></main>
+<script>
+"use strict";
+// Этап 3 E2E: данные приходят зашифрованными, ключ — во фрагменте URL (#…), на сервер он не уходит.
+var LANG="ru";
+var UK={"Дневник тревоги":"Щоденник тривоги","Загрузка…":"Завантаження…",
+"Фон не отмечен":"Фон не позначено","Нормально":"Нормально","Есть фоновая тревога":"Є фонова тривога","Тяжело, тревога весь день":"Важко, тривога весь день",
+"Есть тревога":"Є тривога","Тяжело весь день":"Важко весь день","Фон дня:":"Фон дня:","в процессе":"у процесі","длилось":"тривало",
+"меньше минуты":"менше хвилини","мин":"хв","ч":"год","Итог:":"Підсумок:","из 10":"з 10","есть голосовая (в дневнике владельца)":"є голосове (у щоденнику власника)",
+"🎤 Расшифровка голосового":"🎤 Розшифровка голосового","Уровень":"Рівень","Ситуация":"Ситуація","Тело":"Тіло","Мысли":"Думки","Что помогло":"Що допомогло","Комментарий":"Коментар",
+"Дата":"Дата","Триггер":"Тригер","Что я чувствую в теле":"Що я відчуваю в тілі","Какие мысли были?":"Які думки були?","Уровень тревоги (0–10)":"Рівень тривоги (0–10)",
+"Что помогло / Что я сделал?":"Що допомогло / Що я зробив?","Потребности":"Потреби",
+"голова":"голова","горло":"горло","шея / затылок":"шия / потилиця","плечи":"плечі","грудь":"груди","верх спины":"верх спини","живот":"живіт","поясница":"поперек","руки":"руки","кисти":"кисті","ноги":"ноги",
+"Январь":"Січень","Февраль":"Лютий","Март":"Березень","Апрель":"Квітень","Май":"Травень","Июнь":"Червень","Июль":"Липень","Август":"Серпень","Сентябрь":"Вересень","Октябрь":"Жовтень","Ноябрь":"Листопад","Декабрь":"Грудень",
+"Пн":"Пн","Вт":"Вт","Ср":"Ср","Чт":"Чт","Пт":"Пт","Сб":"Сб","Вс":"Нд","Прошлый месяц":"Попередній місяць","Следующий месяц":"Наступний місяць","записей":"записів",
+"побед":"перемог","дней, когда настроение было супер":"днів, коли настрій був супер","За этот период побед не записано.":"За цей період перемог не записано.",
+"Последние":"Останні","дней":"днів","Все записи":"Усі записи","средний уровень":"середній рівень","фон дней":"фон днів","нормально":"нормально","есть тревога":"є тривога","тяжело":"важко",
+"Победы":"Перемоги","Записи":"Записи","Таблица":"Таблиця","Календарь":"Календар","Распечатать / PDF":"Роздрукувати / PDF","За этот период записей нет.":"За цей період записів немає.",
+"Нажми на день с записями, чтобы их увидеть.":"Натисни на день із записами, щоб їх побачити.","уровень":"рівень","полоска снизу — фон дня":"смужка знизу — фон дня",
+"Только просмотр. Доступ открыл владелец дневника и может закрыть его в любой момент.":"Лише перегляд. Доступ відкрив власник щоденника і може закрити його будь-коли.",
+"Данные на момент последнего открытия дневника владельцем.":"Дані на момент останнього відкриття щоденника власником."};
+function T(s){return LANG==="uk"&&UK[s]?UK[s]:s}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function p2(n){return(n<10?"0":"")+n}
+function hm(ts){var d=new Date(ts);return p2(d.getHours())+":"+p2(d.getMinutes())}
+function dkey(ts){var d=new Date(ts);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
+function dayKey(e){return e.kind==="day"&&e.day?e.day:dkey(e.ts)}
+function ddmm(k){return k.slice(8,10)+"."+k.slice(5,7)}
+var DAY_BG={1:["Нормально","hsl(140 55% 40%)"],2:["Есть фоновая тревога","hsl(38 85% 46%)"],3:["Тяжело, тревога весь день","hsl(8 70% 46%)"]};
+var BG_SHORT={1:"Нормально",2:"Есть тревога",3:"Тяжело весь день"};
+var LOG_LBL={voice:"🎤 Расшифровка голосового",level:"Уровень",sit:"Ситуация",body:"Тело",th:"Мысли",help:"Что помогло",note:"Комментарий"};
+var BODY_ZONES={head:"голова",throat:"горло",neck:"шея / затылок",shoulders:"плечи",chest:"грудь",upperback:"верх спины",stomach:"живот",lowerback:"поясница",arms:"руки",hands:"кисти",legs:"ноги"};
+var UA_RU={"Серцебиття":"Сердцебиение","Дихання":"Дыхание","Прогулянка":"Прогулка","Музика":"Музыка"};
+var MONTHS=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+var WD=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+function isNum(v){return typeof v==="number"&&isFinite(v)}
+function isInt(v){return isNum(v)&&Math.floor(v)===v}
+function fmtDur(ms){var m=Math.max(0,Math.round(ms/60000));if(!m)return T("меньше минуты");if(m<60)return m+" "+T("мин");
+  var h=Math.floor(m/60),r=m%60;return h+" "+T("ч")+(r?" "+r+" "+T("мин"):"")}
+function val(e,a,b){var out=[];(Array.isArray(e[a])?e[a]:[]).forEach(function(x){if(typeof x==="string"&&x)out.push(LANG==="uk"?x:(UA_RU[x]||x))});
+  if(typeof e[b]==="string"&&e[b])out.push(e[b]);return out.join(", ")}
+function levelColor(l){if(l==null)return"#9aa79f";return"hsl("+Math.round(140-l*13)+" "+(55+l*2)+"% "+(l>6?44:40)+"%)"}
+function L(){return window.LISTS||{emo:[],trig:[],need:[],ok:{}}}
+function listName(kind,pid){if(typeof pid!=="string"||!pid)return"";if(pid.slice(0,2)==="x:")return pid.slice(2);
+  var cats=L()[kind]||[],c=null;for(var i=0;i<cats.length;i++)if(cats[i].id===pid[0]){c=cats[i];break}
+  if(!c)return"";var r=pid.slice(1);if(!/^\d+$/.test(r))return"";var n=+r,it=c.items||[];return n<it.length?(it[n][LANG==="uk"?1:0]||""):""}
+function emoName(id){var a=L().emo||[];for(var i=0;i<a.length;i++)if(a[i].id===id)return a[i][LANG==="uk"?"uk":"ru"]||"";return""}
+function names(kind,ids){return(Array.isArray(ids)?ids:[]).map(function(x){return listName(kind,x)}).filter(Boolean).join(", ")}
+function td(s){return'<td class="u">'+s+"</td>"}
+function entryCells(e){
+  if(e.kind==="day"){var b=DAY_BG[e.bg]||["Фон не отмечен","#9aa79f"];
+    var ns=Array.isArray(e.notes)?e.notes:(e.note?[{t:e.ts,x:e.note}]:[]),items=[];
+    ns.forEach(function(n){if(!n||typeof n!=="object")return;var s='<span class="t">'+hm(n.t||e.ts)+"</span> "+esc(T(BG_SHORT[n.bg]||""));
+      if(n.x)s+=': <span class="u">'+esc(n.x)+"</span>";items.push(s)});
+    return'<tr class="dayrow"><td class="dt">'+ddmm(dayKey(e))+'</td><td colspan="8"><span class="bgdot" style="background:'+b[1]+'"></span><b>'+T("Фон дня:")+"</b> "+esc(T(b[0]))+
+      (items.length?"<br>"+items.join("<br>"):"")+"</td></tr>"}
+  var when=ddmm(dkey(e.ts))+'<br><span class="t">'+hm(e.ts)+"</span>";
+  if(e.open)when+='<br><span class="t">'+T("в процессе")+"</span>";else if(isNum(e.endTs))when+='<br><span class="t">'+T("длилось")+" "+fmtDur(e.endTs-e.ts)+"</span>";
+  var l0=isNum(e.level)?e.level:null,l1=isNum(e.levelEnd)?e.levelEnd:null;
+  var lvl=l1!=null?(l0==null?"–":l0)+"→"+l1:(l0==null?"–":String(l0));
+  var lc=(l0!=null||l1!=null)?levelColor(l1!=null?l1:l0):"transparent";
+  var note=[],v=val(e,"noteQ","note");if(v)note.push(esc(v));
+  if(e.summary)note.push('<b class="k">'+T("Итог:")+"</b> "+esc(e.summary));
+  var lg=(Array.isArray(e.log)?e.log:[]).filter(function(x){return x&&typeof x==="object"&&x.t&&LOG_LBL[x.k]}).sort(function(a,b){return a.t-b.t});
+  lg.forEach(function(x){var vv=x.k==="level"?x.v+" "+T("из 10"):x.v;note.push('<span class="t">'+hm(x.t)+'</span> <b class="k">'+T(LOG_LBL[x.k])+":</b> "+esc(vv))});
+  if(Array.isArray(e.voice)&&e.voice.some(function(x){return x&&typeof x==="object"}))note.push('<span class="t">'+T("есть голосовая (в дневнике владельца)")+"</span>");
+  var trig=names("trig",e.trig),need=names("need",e.needs),ok=L().ok||{};
+  if(need&&ok[e.needOk])need+=" ("+ok[e.needOk][LANG==="uk"?1:0]+")";
+  var lv='<span style="background:'+lc+'">'+esc(lvl)+"</span>";
+  if(e.emo&&e.emo!=="anx"){var en=emoName(e.emo);if(en)lv='<span class="u">'+esc(en)+"</span><br>"+lv}
+  var sc=(Array.isArray(e.scales)?e.scales:[]).filter(function(x){return x&&typeof x==="object"&&isNum(x.v)&&emoName(x.e)}).map(function(x){return emoName(x.e)+" "+x.v});
+  if(sc.length)lv+='<br><span class="u">'+esc(sc.join(", "))+"</span>";
+  var zones=(Array.isArray(e.bodyMap)?e.bodyMap:[]).map(function(z){return BODY_ZONES[z]?T(BODY_ZONES[z]):""}).filter(Boolean).join(", ");
+  var body=[zones,val(e,"body","bodyT")].filter(Boolean).join(" — ");
+  return'<tr><td class="dt">'+when+"</td>"+td(esc(val(e,"sitQ","sit")))+td(esc(trig))+td(esc(body))+td(esc(val(e,"thQ","th")))+
+    '<td class="lv">'+lv+"</td>"+td(esc(val(e,"help","helpT")))+td(esc(need))+'<td class="u">'+note.join("<br>")+"</td></tr>"}
+function tableHead(){return'<table class="sheet"><thead><tr>'+["Дата","Ситуация","Триггер","Что я чувствую в теле","Какие мысли были?","Уровень тревоги (0–10)",
+  "Что помогло / Что я сделал?","Потребности","Комментарий"].map(function(h){return"<th>"+T(h)+"</th>"}).join("")+"</tr></thead><tbody>"}
+function monthGrid(y,m,byDay){var first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),cells=[];
+  for(var i=0;i<(first.getDay()+6)%7;i++)cells.push('<span class="cd e"></span>');
+  for(var d=1;d<=days;d++){var k=y+"-"+p2(m)+"-"+p2(d),es=byDay[k];
+    if(!es){cells.push('<span class="cd">'+d+"</span>");continue}
+    var mx=null,bg=null,n=0;es.forEach(function(e){if(e.kind==="day"){if(!bg&&DAY_BG[e.bg])bg=DAY_BG[e.bg][1]}else{n++;var l=isInt(e.levelEnd)?e.levelEnd:e.level;if(isInt(l)&&(mx==null||l>mx))mx=l}});
+    cells.push('<button type="button" class="cd has" data-d="'+k+'"'+(mx!=null?' style="background:'+levelColor(mx)+';color:#fff"':"")+' aria-label="'+d+": "+T("записей")+" "+n+'">'+d+
+      (mx!=null?"<small>"+mx+"</small>":"")+(bg?'<i style="background:'+bg+'"></i>':"")+"</button>")}
+  return'<div class="month" data-m="'+y+"-"+p2(m)+'"><div class="mh"><button type="button" class="nav" data-step="-1" aria-label="'+T("Прошлый месяц")+'">‹</button><b>'+T(MONTHS[m-1])+" "+y+
+    '</b><button type="button" class="nav" data-step="1" aria-label="'+T("Следующий месяц")+'">›</button></div><div class="grid">'+WD.map(function(w){return'<span class="wd">'+T(w)+"</span>"}).join("")+cells.join("")+"</div></div>"}
+function render(data){
+  var all=(Array.isArray(data.entries)?data.entries:[]).filter(function(e){return e&&typeof e==="object"&&isNum(e.ts)});
+  var days=isInt(data.days)&&data.days>0?data.days:0,since=days?Date.now()-days*86400000:0;
+  var rows=all.filter(function(e){return(e.kind==null||e.kind===""||e.kind==="day")&&e.ts>=since});
+  rows.sort(function(a,b){var ka=dayKey(a),kb=dayKey(b);if(ka!==kb)return ka<kb?-1:1;var da=a.kind==="day"?0:1,db=b.kind==="day"?0:1;return da-db||a.ts-b.ts});
+  var xtra=all.filter(function(e){return e.ts>=since});
+  var wins=xtra.filter(function(e){return e.kind==="win"&&typeof e.t==="string"&&e.t.trim()}).sort(function(a,b){return b.ts-a.ts});
+  var sd={};xtra.forEach(function(e){if(e.kind==="mood"&&e.v===5)sd[dayKey(e)]=1});var superDays=Object.keys(sd).length;
+  var winsHtml=wins.length?'<p class="wsum"><b>'+wins.length+"</b> "+T("побед")+" · <b>"+superDays+"</b> "+T("дней, когда настроение было супер")+'</p><ul class="wins">'+
+    wins.map(function(w){var d=new Date(w.ts);return'<li><span class="wd">'+p2(d.getDate())+"."+p2(d.getMonth()+1)+"."+d.getFullYear()+" "+hm(w.ts)+'</span><span class="u">'+esc(w.t)+"</span></li>"}).join("")+"</ul>"
+    :'<p class="empty">'+T("За этот период побед не записано.")+"</p>";
+  var ents=rows.filter(function(e){return e.kind!=="day"}),lv=ents.map(function(e){return e.level}).filter(isInt);
+  var cnt={1:0,2:0,3:0};rows.forEach(function(e){if(e.kind==="day"&&cnt[e.bg]!=null)cnt[e.bg]++});
+  var sub=(days?T("Последние")+" "+days+" "+T("дней"):T("Все записи"))+" · "+T("записей")+": "+ents.length;
+  if(lv.length)sub+=" · "+T("средний уровень")+": "+(lv.reduce(function(a,b){return a+b},0)/lv.length).toFixed(1);
+  if(cnt[1]+cnt[2]+cnt[3])sub+=" · "+T("фон дней")+": "+T("нормально")+" "+cnt[1]+", "+T("есть тревога")+" "+cnt[2]+", "+T("тяжело")+" "+cnt[3];
+  var winsTab='<button type="button" role="tab" data-v="wins" aria-selected="false">'+T("Победы")+" ("+wins.length+")</button>";
+  var winsView='<div class="view" data-v="wins" hidden><h2 class="ph">'+T("Победы")+"</h2>"+winsHtml+"</div>";
+  var pr='<button type="button" class="pr" id="prBtn">'+T("Распечатать / PDF")+"</button>",body;
+  if(!rows.length){body='<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">'+T("Записи")+"</button>"+winsTab+pr+
+    '</div><div class="view" data-v="table"><p class="empty">'+T("За этот период записей нет.")+"</p></div>"+winsView}
+  else{var byDay={},order=[];rows.forEach(function(e){var k=dayKey(e);if(!byDay[k]){byDay[k]=[];order.push(k)}byDay[k].push(e)});
+    var ms={};order.forEach(function(k){ms[k.slice(0,7)]=1});ms[dkey(Date.now()).slice(0,7)]=1;
+    var cal=Object.keys(ms).sort().map(function(ym){return monthGrid(+ym.slice(0,4),+ym.slice(5,7),byDay)}).join("");
+    var secs=order.map(function(k){return'<section class="dayv" data-d="'+k+'" hidden><h3>'+k.slice(8,10)+"."+k.slice(5,7)+"."+k.slice(0,4)+'</h3><div class="tw">'+tableHead()+byDay[k].map(entryCells).join("")+"</tbody></table></div></section>"}).join("");
+    body='<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">'+T("Таблица")+'</button><button type="button" role="tab" data-v="cal" aria-selected="false">'+T("Календарь")+"</button>"+winsTab+pr+
+      '</div><div class="view" data-v="table"><div class="tw">'+tableHead()+rows.map(entryCells).join("")+"</tbody></table></div></div>"+
+      '<div class="view" data-v="cal" hidden><div class="cal">'+cal+'</div><p class="hint" id="calHint">'+T("Нажми на день с записями, чтобы их увидеть.")+"</p>"+secs+
+      '<p class="legend"><span class="lg"></span> 0 → 10 '+T("уровень")+" · "+T("полоска снизу — фон дня")+"</p></div>"+winsView}
+  document.getElementById("sub").textContent=sub;
+  document.getElementById("main").innerHTML=body+'<p class="note">'+T("Только просмотр. Доступ открыл владелец дневника и может закрыть его в любой момент.")+" "+T("Данные на момент последнего открытия дневника владельцем.")+"</p>";
+  document.getElementById("prBtn").onclick=function(){window.print()};
+  initUI()}
+function initUI(){
+
+(function(){
+  var tabs=document.querySelectorAll('[role=tab]'),views=document.querySelectorAll('.view');
+  tabs.forEach(function(t){t.onclick=function(){tabs.forEach(function(x){x.setAttribute('aria-selected',x===t)});
+    views.forEach(function(v){v.hidden=v.dataset.v!==t.dataset.v})}});
+  var months=[].slice.call(document.querySelectorAll('.month')),cur=months.length-1;
+  function showM(i){cur=Math.max(0,Math.min(months.length-1,i));months.forEach(function(m,j){m.hidden=j!==cur})}
+  if(months.length)showM(cur);
+  document.addEventListener('click',function(ev){var n=ev.target.closest('.nav');if(n){showM(cur+(+n.dataset.step));return}
+    var d=ev.target.closest('.cd.has');if(!d)return;
+    document.querySelectorAll('.cd.sel').forEach(function(x){x.classList.remove('sel')});d.classList.add('sel');
+    document.querySelectorAll('.dayv').forEach(function(s){s.hidden=s.dataset.d!==d.dataset.d});
+    var h=document.getElementById('calHint');if(h)h.hidden=true;
+    var s=document.querySelector('.dayv[data-d="'+d.dataset.d+'"]');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})});
+})();
+
+}
+var ERR={nokey:["Ссылка неполная: в ней нет ключа после знака #. Попросите владельца дневника прислать ссылку целиком.","Посилання неповне: у ньому немає ключа після знака #. Попросіть власника щоденника надіслати посилання повністю."],
+gone:["Доступ закрыт или ссылка истекла.","Доступ закрито або посилання застаріло."],
+badkey:["Ключ в ссылке неверный: данные не удалось расшифровать. Проверьте, что ссылка скопирована целиком.","Ключ у посиланні неправильний: дані не вдалося розшифрувати. Перевірте, що посилання скопійоване повністю."],
+net:["Не удалось загрузить данные. Проверьте интернет и обновите страницу.","Не вдалося завантажити дані. Перевірте інтернет і оновіть сторінку."]};
+function fail(k){var m=document.getElementById("main");m.innerHTML='<p class="empty" id="msg"></p>';document.getElementById("msg").textContent=ERR[k][LANG==="uk"?1:0];document.body.dataset.state=k}
+function setLang(l){LANG=l==="uk"?"uk":"ru";document.documentElement.lang=LANG;document.title=T("Дневник тревоги");document.getElementById("ttl").textContent=T("Дневник тревоги")}
+function keyFromHash(){var h=(location.hash||"").replace(/^#/,"");if(!h||!/^[A-Za-z0-9_-]+$/.test(h))return null;
+  var s=h.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";try{var b=window.E2E.unb64(s);return b.length===32?b:null}catch(e){return null}}
+async function main(){
+  if((navigator.language||"").slice(0,2)==="uk")setLang("uk");
+  var token=(location.pathname.match(/\/s\/([A-Za-z0-9_-]{1,64})/)||[])[1];
+  var K=keyFromHash();if(!token||!K)return fail("nokey");
+  var r;try{r=await fetch("/api/s/"+encodeURIComponent(token),{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"})}catch(e){return fail("net")}
+  if(r.status===404||r.status===410)return fail("gone");if(!r.ok)return fail("net");
+  var j;try{j=await r.json()}catch(e){return fail("net")}
+  if(j.lang)setLang(j.lang);
+  var data;try{var key=await window.E2E.importDek(K);data=await window.E2E.dec(key,j.blob,"ad2|share|"+j.id)}catch(e){return fail("badkey")}
+  if(!data||typeof data!=="object")return fail("badkey");
+  if(!isInt(data.days)&&isInt(j.days))data.days=j.days;
+  render(data);document.body.dataset.state="ok"}
+main();
+</script>
+</body></html>

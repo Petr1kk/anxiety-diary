@@ -158,6 +158,12 @@ class DB:
                 self.conn.execute(f"ALTER TABLE inbox ADD COLUMN {col}")
             except sqlite3.OperationalError:
                 pass
+        # ссылки этапа 3 (E2E): blob — снимок под ключом из #фрагмента, key_enc — этот ключ под DEK
+        for col in ("blob TEXT", "key_enc TEXT", "fmt INTEGER NOT NULL DEFAULT 1"):
+            try:
+                self.conn.execute(f"ALTER TABLE shares ADD COLUMN {col}")
+            except sqlite3.OperationalError:
+                pass
         self.conn.commit()
         self._check_key()
 
@@ -481,12 +487,35 @@ class DB:
         return self._attempt(uid, "pin", pin)
 
     # --- ссылки для психолога
-    def add_share(self, uid: int, token: str, days: int, expires: int | None) -> None:
+    def add_share(self, uid: int, token: str, days: int, expires: int | None,
+                  fmt: int = 1, key_enc: str | None = None, blob: str | None = None) -> str:
         h = self.h(uid)
         sid = hashlib.sha256(token.encode()).hexdigest()
-        self.conn.execute("INSERT INTO shares(sid, h, token, days, created, expires) VALUES(?,?,?,?,?,?)",
-                          (sid, h, self._enc(token, "share:" + h), days, int(time.time()), expires))
+        self.conn.execute("INSERT INTO shares(sid, h, token, days, created, expires, fmt, key_enc, blob) "
+                          "VALUES(?,?,?,?,?,?,?,?,?)",
+                          (sid, h, self._enc(token, "share:" + h), days, int(time.time()), expires,
+                           fmt, key_enc, blob))
         self.conn.commit()
+        return sid[:16]
+
+    def set_share_blob(self, uid: int, short_id: str, blob: str, key_enc: str | None = None) -> bool:
+        """Этап 3: клиент пересобрал снимок для ссылки (только fmt=2). key_enc пишется один раз."""
+        h = self.h(uid)
+        cur = self.conn.execute("UPDATE shares SET blob=? WHERE h=? AND substr(sid,1,16)=? AND fmt=2",
+                                (blob, h, short_id))
+        if cur.rowcount and key_enc:
+            self.conn.execute("UPDATE shares SET key_enc=? WHERE h=? AND substr(sid,1,16)=? AND key_enc IS NULL",
+                              (key_enc, h, short_id))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def share_fmt(self, token: str) -> int | None:
+        """Формат живой ссылки без отметки просмотра (None — нет или истекла)."""
+        sid = hashlib.sha256(token.encode()).hexdigest()
+        r = self.conn.execute("SELECT fmt, expires FROM shares WHERE sid=?", (sid,)).fetchone()
+        if not r or (r["expires"] and r["expires"] < time.time()):
+            return None
+        return r["fmt"]
 
     def list_shares(self, uid: int) -> list[dict]:
         h = self.h(uid)
@@ -496,7 +525,7 @@ class DB:
                 continue
             out.append({"id": r["sid"][:16], "token": self._dec(r["token"], "share:" + h), "days": r["days"],
                         "created": r["created"], "expires": r["expires"], "views": r["views"],
-                        "last_view": r["last_view"]})
+                        "last_view": r["last_view"], "fmt": r["fmt"], "key_enc": r["key_enc"]})
         return out
 
     def delete_share(self, uid: int, short_id: str) -> None:
@@ -512,7 +541,8 @@ class DB:
         self.conn.execute("UPDATE shares SET views=views+1, last_view=? WHERE sid=?", (int(time.time()), sid))
         self.conn.commit()
         return {"h": r["h"], "uid": self._dec(r["chat"], "chat:" + r["h"]), "days": r["days"],
-                "first_view": r["views"] == 0, "expires": r["expires"]}
+                "first_view": r["views"] == 0, "expires": r["expires"], "fmt": r["fmt"], "blob": r["blob"],
+                "id": r["sid"][:16]}
 
     # --- доверенный человек (хранит копию кода восстановления, не записи)
     def create_invite(self, uid: int, token: str) -> None:

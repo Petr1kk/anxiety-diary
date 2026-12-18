@@ -212,8 +212,8 @@ def main() -> int:
             print("4. Админ: сервер не принимает старый формат, бот пишет по-старому → клиент перешифровывает")
             st, _ = call(base, ia, "PUT", "/api/entries/e9", {"ts": now, "sit": "plain"})
             ok(st == 409, "PUT открытым текстом от E2E-пользователя → 409")
-            st, _ = call(base, ia, "POST", "/api/shares", {"days": 7})
-            ok(st == 409, "ссылки для психолога у E2E → 409 (этап 3)")
+            st, r = call(base, ia, "POST", "/api/shares", {"days": 7})
+            ok(st == 200 and r.get("fmt") == 2, "ссылка для психолога у E2E создаётся в новом формате (fmt=2, этап 3)")
             d.put_entry(ADMIN, "bot1", {"ts": now + 1, "sit": "из бота " + SECRET, "open": True})  # как делает бот
             pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")  # как при возврате в приложение
             pg.wait_for_timeout(1500)

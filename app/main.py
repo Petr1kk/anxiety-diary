@@ -638,8 +638,8 @@ async def api_clientlog(request):
 
 @web.middleware
 async def auth_mw(request: web.Request, handler):
-    if not request.path.startswith("/api/") or request.path == "/api/clientlog":
-        return await handler(request)
+    if not request.path.startswith("/api/") or request.path == "/api/clientlog" or request.path.startswith("/api/s/"):
+        return await handler(request)  # /api/s/{token} — страница психолога, без Telegram
     user = validate_init_data(request.headers.get("X-Telegram-Init-Data", ""), BOT_TOKEN)
     if not user:  # без подписи Telegram API для посторонних «не существует»
         raise web.HTTPNotFound()
@@ -880,9 +880,8 @@ async def api_trust_delete(request):
 async def api_share_create(request):
     if not WEBAPP_URL:
         raise web.HTTPServiceUnavailable(text="WEBAPP_URL не задан")
-    if db.is_e2e(request["uid"]):  # сервер не может показать зашифрованные записи; ссылки — этап 3
-        raise web.HTTPConflict(text="e2e: links later")
-    body = await read_json(request)
+    e2e = db.is_e2e(request["uid"])  # этап 3: снимок шифрует клиент ключом из #фрагмента ссылки
+    body = await read_json(request, SHARE_MAX_BODY if e2e else MAX_BODY)
     days = int(body.get("days", 30))
     exp_days = int(body.get("expires_days", 30))
     if days not in (7, 14, 30, 90, 0) or exp_days not in (1, 7, 30, 90, 0):
@@ -890,8 +889,55 @@ async def api_share_create(request):
     if len(db.list_shares(request["uid"])) >= 10:
         raise web.HTTPBadRequest(text="too many links")
     tok = secrets.token_urlsafe(24)
-    db.add_share(request["uid"], tok, days, int(time.time()) + exp_days * 86400 if exp_days else None)
-    return web.json_response({"ok": True, "url": f"{WEBAPP_URL}/s/{tok}"})
+    expires = int(time.time()) + exp_days * 86400 if exp_days else None
+    if e2e:
+        blob, key_enc = share_blob(body.get("blob")), share_blob(body.get("key_enc"))
+        sid = db.add_share(request["uid"], tok, days, expires, fmt=2, key_enc=key_enc, blob=blob)
+        return web.json_response({"ok": True, "id": sid, "fmt": 2, "url": f"{WEBAPP_URL}/s/{tok}"})
+    sid = db.add_share(request["uid"], tok, days, expires)
+    return web.json_response({"ok": True, "id": sid, "fmt": 1, "url": f"{WEBAPP_URL}/s/{tok}"})
+
+
+SHARE_MAX_BODY = 4 * 1024 * 1024
+
+
+def share_blob(v) -> str | None:
+    """Блоб/ключ ссылки этапа 3: только {"v":2,"n","c"} строкой, сервер его не читает."""
+    if v is None:
+        return None
+    try:
+        d = json.loads(v) if isinstance(v, str) else None
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or d.get("v") != 2 or not isinstance(d.get("n"), str) or not isinstance(d.get("c"), str):
+        raise web.HTTPBadRequest(text="bad blob")
+    return v
+
+
+async def api_share_update(request):
+    """Этап 3: клиент пересобрал снимок для ссылки (после открытия приложения и после сохранения)."""
+    body = await read_json(request, SHARE_MAX_BODY)
+    blob = share_blob(body.get("blob")) if isinstance(body, dict) else None
+    if not blob:
+        raise web.HTTPBadRequest(text="blob required")
+    if not db.set_share_blob(request["uid"], request.match_info["id"][:16], blob, share_blob(body.get("key_enc"))):
+        raise web.HTTPNotFound()
+    return web.json_response({"ok": True})
+
+
+async def api_share_public(request):
+    """Этап 3: данные для share.html — зашифрованный снимок. Ключ в #фрагменте, сюда не приходит."""
+    s = db.open_share(request.match_info["token"][:64])
+    headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
+    if not s or s.get("fmt") != 2:
+        return web.json_response({"error": "not found"}, status=404, headers=headers)
+    if s["first_view"]:
+        try:
+            await bot.send_message(s["uid"], "👀 Ссылку для психолога только что открыли впервые.")
+        except Exception:
+            pass
+    return web.json_response({"id": s["id"], "days": s["days"], "expires": s["expires"], "blob": s["blob"],
+                              "lang": db.get_lang(s["uid"]) or "ru"}, headers=headers)
 
 
 async def api_share_delete(request):
@@ -905,6 +951,8 @@ async def api_share_send(request):
     x = next((x for x in db.list_shares(request["uid"]) if x["id"] == sid), None)
     if not x:
         raise web.HTTPNotFound()
+    if x.get("fmt") == 2:  # ключ только во #фрагменте у владельца — бот ссылку целиком не знает
+        raise web.HTTPConflict(text="e2e: share from app")
     period = f"последние {x['days']} дней" if x["days"] else "все записи"
     await bot.send_message(request["uid"], f"Ссылка на дневник для психолога ({period}), только просмотр:\n{share_view(x)['url']}",
                            disable_web_page_preview=True)
@@ -1225,8 +1273,10 @@ def month_grid(y: int, m: int, by_day: dict) -> str:
 
 
 async def share_page(request):
-    s = db.open_share(request.match_info["token"][:64])
     headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
+    if db.share_fmt(request.match_info["token"][:64]) == 2:  # этап 3: расшифровка в браузере, просмотр считает /api/s
+        return web.FileResponse(STATIC / "share.html", headers=headers)
+    s = db.open_share(request.match_info["token"][:64])
     if not s:
         return web.Response(text=SHARE_HTML.replace("{BODY}", '<p class="empty">Ссылка недействительна или доступ закрыт.</p>')
                             .replace("{SUB}", ""), content_type="text/html", headers=headers, status=404)
@@ -1480,6 +1530,8 @@ def make_app() -> web.Application:
     app.router.add_post("/api/shares", api_share_create)
     app.router.add_delete("/api/shares/{id}", api_share_delete)
     app.router.add_post("/api/shares/{id}/send", api_share_send)
+    app.router.add_put("/api/shares/{id}", api_share_update)
+    app.router.add_get("/api/s/{token}", api_share_public)
     app.router.add_get("/s/{token}", share_page)
     app.router.add_post("/api/transcribe", api_transcribe)
     app.router.add_post("/api/pin/recover", api_pin_recover)
