@@ -23,6 +23,24 @@
 Этап 2: сообщения и голосовые, отправленные боту, у E2E-пользователя сразу «запечатываются» открытым
 ключом его «замка» (ECDH P-256 + HKDF + AES-GCM, seal) и кладутся в inbox. Открыть их может только
 приложение (приватный ключ лежит под DEK); оно вливает их в записи и удаляет из inbox.
+
+Карта полей: что зашифровано и в каком формате.
+  «M» = MASTER_KEY: base64(nonce12 + AES-256-GCM(json)), AAD в кавычках; сервер может расшифровать.
+  «D» = DEK (E2E): {"v":2,"n":nonce,"c":шифротекст}, шифрует браузер, AAD "ad2|<вид>|<id>"; сервер не может.
+  users.h            — HMAC-псевдоним Telegram ID (не шифр, но и не ID).
+  users.chat         — M, "chat:<h>". Нужен, чтобы бот мог написать.
+  users.quick        — fmt по users.e2e: 0 → M "quick:<h>"; 1 → D "ad2|quick".
+  users.pin          — не шифр: соль:scrypt(PIN). PIN — только замок экрана, данные им не шифруются.
+  users.rec          — не шифр: соль:scrypt(код восстановления); у E2E — scrypt от reset=HKDF(код,"ad2-pin-reset").
+  users.rec_enc      — M "rec:<h>", сам код (для пересылки доверенному). У E2E пусто: код у сервера не лежит.
+  users.wrapped_dek  — DEK, завёрнутый ключом из кода восстановления (PBKDF2-SHA256, параметры в users.kdf).
+  users.pubkey       — открытый ключ «замка» (P-256), открыт. users.priv_enc — приватный ключ, D "ad2|privkey".
+  users.trust_chat / trust_name — M "tchat:<h>" / "tname:<h>". users.invite — sha256 токена приглашения.
+  entries.data       — по entries.fmt: 1 → M "entry:<h>:<id>"; 2 → D "ad2|entry|<id>".
+                       Открыты: ts, open, nudged, updated, deleted_at. activity — только дни (h, day).
+  inbox.data         — seal {"v":2,"e","n","c"}, AAD "ad2|inbox|<id>" (см. seal выше); открыты ts, nudged.
+  shares.sid         — sha256 токена ссылки; shares.token — M. Ссылки психолога у E2E не выдаются (409).
+  e2e_backup.data    — старые M-строки перешедших (kind entry|quick|rec), до `e2e_backup.py purge`.
 """
 import base64
 import hashlib
