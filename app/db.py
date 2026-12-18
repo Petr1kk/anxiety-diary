@@ -137,13 +137,18 @@ class DB:
         for col in ("pin TEXT", "pin_fails INTEGER NOT NULL DEFAULT 0", "pin_until INTEGER NOT NULL DEFAULT 0",
                     "rec TEXT", "rec_enc TEXT", "retain INTEGER NOT NULL DEFAULT 0",
                     "trust_chat TEXT", "trust_name TEXT", "invite TEXT", "invite_exp INTEGER", "lang TEXT",
-                    "e2e INTEGER NOT NULL DEFAULT 0", "wrapped_dek TEXT", "kdf TEXT", "pubkey TEXT", "priv_enc TEXT"):
+                    "e2e INTEGER NOT NULL DEFAULT 0", "wrapped_dek TEXT", "kdf TEXT", "pubkey TEXT", "priv_enc TEXT",
+                    "trash_days INTEGER NOT NULL DEFAULT 30"):
             try:
                 self.conn.execute(f"ALTER TABLE users ADD COLUMN {col}")
             except sqlite3.OperationalError:
                 pass  # колонка уже есть
         try:
             self.conn.execute("ALTER TABLE entries ADD COLUMN fmt INTEGER NOT NULL DEFAULT 1")  # 1 = MASTER_KEY, 2 = E2E
+        except sqlite3.OperationalError:
+            pass
+        try:  # корзина: NULL — запись жива, иначе время удаления (unix, сек)
+            self.conn.execute("ALTER TABLE entries ADD COLUMN deleted_at INTEGER")
         except sqlite3.OperationalError:
             pass
         self.conn.commit()
@@ -229,7 +234,7 @@ class DB:
     def list_entries(self, uid: int) -> list[dict]:
         h = self.h(uid)
         out = []
-        for r in self.conn.execute("SELECT id, data FROM entries WHERE h=? AND fmt=1 ORDER BY ts DESC", (h,)).fetchall():
+        for r in self.conn.execute("SELECT id, data FROM entries WHERE h=? AND fmt=1 AND deleted_at IS NULL ORDER BY ts DESC", (h,)).fetchall():
             try:
                 out.append({**self._dec(r["data"], self._aad(h, r["id"])), "id": r["id"]})
             except Exception:
@@ -238,7 +243,7 @@ class DB:
 
     def get_entry(self, uid: int, eid: str) -> dict | None:
         h = self.h(uid)
-        r = self.conn.execute("SELECT data FROM entries WHERE h=? AND id=? AND fmt=1", (h, eid)).fetchone()
+        r = self.conn.execute("SELECT data FROM entries WHERE h=? AND id=? AND fmt=1 AND deleted_at IS NULL", (h, eid)).fetchone()
         return {**self._dec(r["data"], self._aad(h, eid)), "id": eid} if r else None
 
     def put_entry(self, uid: int, eid: str, data: dict) -> None:
@@ -248,32 +253,105 @@ class DB:
         ts = int(data.get("ts") or time.time() * 1000)
         data["ts"] = ts
         is_open = 1 if data.get("open") else 0
-        old = self.conn.execute("SELECT open, nudged FROM entries WHERE h=? AND id=?", (h, eid)).fetchone()
+        old = self.conn.execute("SELECT open, nudged, deleted_at FROM entries WHERE h=? AND id=?", (h, eid)).fetchone()
         nudged = old["nudged"] if old and old["open"] and is_open else 0
+        deleted = old["deleted_at"] if old else None  # запись из корзины сохранение не воскрешает
         self.conn.execute(
-            "INSERT OR REPLACE INTO entries(h, id, ts, open, nudged, data, updated) VALUES(?,?,?,?,?,?,?)",
-            (h, eid, ts, is_open, nudged, self._enc(data, self._aad(h, eid)), int(time.time())),
+            "INSERT OR REPLACE INTO entries(h, id, ts, open, nudged, data, updated, deleted_at) VALUES(?,?,?,?,?,?,?,?)",
+            (h, eid, ts, is_open, nudged, self._enc(data, self._aad(h, eid)), int(time.time()), deleted),
         )
         self.conn.commit()
 
     def delete_entry(self, uid: int, eid: str, only_open: bool = False) -> bool:
         """Удаляет свою запись (владелец — по h(uid)). only_open — только незаконченную (open=1).
-        Голосовые и вложения хранятся внутри записи (file_id Telegram), уходят вместе с ней."""
-        sql = "DELETE FROM entries WHERE h=? AND id=?" + (" AND open=1" if only_open else "")
-        n = self.conn.execute(sql, (self.h(uid), eid)).rowcount
+        Голосовые и вложения хранятся внутри записи (file_id Telegram), уходят вместе с ней.
+        Если у пользователя включена корзина (trash_days>0), запись не стирается, а получает deleted_at."""
+        h = self.h(uid)
+        cond = " WHERE h=? AND id=? AND deleted_at IS NULL" + (" AND open=1" if only_open else "")
+        if self.get_trash_days(uid) > 0:
+            n = self.conn.execute("UPDATE entries SET deleted_at=?" + cond, (int(time.time()), h, eid)).rowcount
+        else:
+            n = self.conn.execute("DELETE FROM entries" + cond, (h, eid)).rowcount
         self.conn.commit()
         return n > 0
 
+    # --- корзина (удалённые записи)
+    def get_trash_days(self, uid: int) -> int:
+        r = self.conn.execute("SELECT trash_days FROM users WHERE h=?", (self.h(uid),)).fetchone()
+        return int(r["trash_days"]) if r and r["trash_days"] is not None else 30
+
+    def set_trash_days(self, uid: int, days: int) -> None:
+        """0 — «не хранить»: корзина пользователя сразу стирается."""
+        self.ensure_user(uid)
+        h = self.h(uid)
+        self.conn.execute("UPDATE users SET trash_days=? WHERE h=?", (int(days), h))
+        if int(days) == 0:
+            self.conn.execute("DELETE FROM entries WHERE h=? AND deleted_at IS NOT NULL", (h,))
+        self.conn.commit()
+        if int(days) > 0:
+            self.purge_trash()  # срок сократили — просроченное уходит сразу
+
+    def trash_count(self, uid: int) -> int:
+        return self.conn.execute("SELECT COUNT(*) FROM entries WHERE h=? AND deleted_at IS NOT NULL",
+                                 (self.h(uid),)).fetchone()[0]
+
+    def trash_list(self, uid: int) -> list[dict]:
+        """Записи корзины: fmt=1 — расшифрованные data, fmt=2 — шифротекст blob (расшифрует клиент)."""
+        h = self.h(uid)
+        out = []
+        for r in self.conn.execute("SELECT id, ts, open, data, fmt, deleted_at FROM entries "
+                                   "WHERE h=? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC", (h,)).fetchall():
+            item = {"id": r["id"], "ts": r["ts"], "open": bool(r["open"]), "deleted_at": r["deleted_at"]}
+            if r["fmt"] == 2:
+                item["blob"] = r["data"]
+            else:
+                try:
+                    item["data"] = {**self._dec(r["data"], self._aad(h, r["id"])), "id": r["id"]}
+                except Exception:
+                    continue
+            out.append(item)
+        return out
+
+    def trash_restore(self, uid: int, eid: str) -> bool:
+        n = self.conn.execute("UPDATE entries SET deleted_at=NULL, nudged=1 WHERE h=? AND id=? AND deleted_at IS NOT NULL",
+                              (self.h(uid), eid)).rowcount
+        self.conn.commit()
+        return n > 0
+
+    def trash_delete(self, uid: int, eid: str) -> bool:
+        n = self.conn.execute("DELETE FROM entries WHERE h=? AND id=? AND deleted_at IS NOT NULL",
+                              (self.h(uid), eid)).rowcount
+        self.conn.commit()
+        return n > 0
+
+    def trash_clear(self, uid: int) -> int:
+        n = self.conn.execute("DELETE FROM entries WHERE h=? AND deleted_at IS NOT NULL", (self.h(uid),)).rowcount
+        self.conn.commit()
+        return n
+
+    def purge_trash(self) -> int:
+        """Окончательно стирает просроченное из корзин (срок — users.trash_days; 0 — сразу)."""
+        now = int(time.time())
+        n = self.conn.execute(
+            "DELETE FROM entries WHERE deleted_at IS NOT NULL AND h IN (SELECT h FROM users u WHERE u.trash_days<=0 "
+            "OR entries.deleted_at < ? - u.trash_days*86400)", (now,)).rowcount
+        n += self.conn.execute(  # строки без пользователя (на всякий случай) — по сроку по умолчанию
+            "DELETE FROM entries WHERE deleted_at IS NOT NULL AND deleted_at < ? AND h NOT IN (SELECT h FROM users)",
+            (now - 30 * 86400,)).rowcount
+        self.conn.commit()
+        return n
+
     def latest_open(self, uid: int) -> dict | None:
         h = self.h(uid)
-        r = self.conn.execute("SELECT id, data FROM entries WHERE h=? AND open=1 AND fmt=1 ORDER BY ts DESC LIMIT 1",
+        r = self.conn.execute("SELECT id, data FROM entries WHERE h=? AND open=1 AND fmt=1 AND deleted_at IS NULL "
+                              "ORDER BY ts DESC LIMIT 1",
                               (h,)).fetchone()
         return {**self._dec(r["data"], self._aad(h, r["id"])), "id": r["id"]} if r else None
 
     def open_to_nudge(self, older_than_ms: int) -> list[dict]:
         rows = self.conn.execute(
             "SELECT e.h, e.id, e.data, e.fmt, u.chat, u.reminders FROM entries e JOIN users u ON u.h=e.h "
-            "WHERE e.open=1 AND e.nudged=0 AND e.ts<?", (older_than_ms,)
+            "WHERE e.open=1 AND e.nudged=0 AND e.deleted_at IS NULL AND e.ts<?", (older_than_ms,)
         ).fetchall()
         out = []
         for r in rows:
@@ -291,8 +369,8 @@ class DB:
     def count_since(self, uid: int, since_ms: int) -> int:
         """Сколько записей с момента since_ms (плюс входящие из бота: это тоже «записал сегодня»)."""
         h = self.h(uid)
-        return sum(self.conn.execute(f"SELECT COUNT(*) FROM {t} WHERE h=? AND ts>=?", (h, since_ms)).fetchone()[0]
-                   for t in ("entries", "inbox"))
+        return sum(self.conn.execute(f"SELECT COUNT(*) FROM {t} h=? AND ts>=?", (h, since_ms)).fetchone()[0]
+                   for t in ("entries WHERE deleted_at IS NULL AND", "inbox WHERE"))
 
     # --- статистика (только количества)
     def mark_active(self, uid: int, day: str) -> None:
@@ -313,9 +391,9 @@ class DB:
             "dau": q("SELECT COUNT(DISTINCT h) FROM activity WHERE h NOT IN ({EX}) AND day=?", day),
             "wau": q("SELECT COUNT(DISTINCT h) FROM activity WHERE h NOT IN ({EX}) AND day>=? AND day<=?",
                      week_from, day),
-            "entries": q("SELECT COUNT(*) FROM entries WHERE h NOT IN ({EX}) AND ts>=? AND ts<?", day_start, day_end),
-            "entries_total": q("SELECT COUNT(*) FROM entries WHERE h NOT IN ({EX})"),
-            "open": q("SELECT COUNT(*) FROM entries WHERE h NOT IN ({EX}) AND open=1"),
+            "entries": q("SELECT COUNT(*) FROM entries WHERE h NOT IN ({EX}) AND deleted_at IS NULL AND ts>=? AND ts<?", day_start, day_end),
+            "entries_total": q("SELECT COUNT(*) FROM entries WHERE h NOT IN ({EX}) AND deleted_at IS NULL"),
+            "open": q("SELECT COUNT(*) FROM entries WHERE h NOT IN ({EX}) AND open=1 AND deleted_at IS NULL"),
         }
 
     # --- PIN-код (хранится только хэш scrypt с солью)
@@ -512,7 +590,7 @@ class DB:
 
     def list_blobs(self, uid: int) -> list[dict]:
         return [{"id": r["id"], "ts": r["ts"], "open": bool(r["open"]), "blob": r["data"]} for r in self.conn.execute(
-            "SELECT id, ts, open, data FROM entries WHERE h=? AND fmt=2 ORDER BY ts DESC", (self.h(uid),)).fetchall()]
+            "SELECT id, ts, open, data FROM entries WHERE h=? AND fmt=2 AND deleted_at IS NULL ORDER BY ts DESC", (self.h(uid),)).fetchall()]
 
     def _backup_entry(self, h: str, eid: str) -> None:
         """Старая (MASTER_KEY) строка записи → e2e_backup. Первая копия не перезаписывается."""
@@ -522,11 +600,13 @@ class DB:
             (int(time.time()), h, eid))
 
     def _put_blob_row(self, h: str, eid: str, ts: int, is_open: bool, blob: str) -> None:
-        old = self.conn.execute("SELECT open, nudged FROM entries WHERE h=? AND id=?", (h, eid)).fetchone()
+        old = self.conn.execute("SELECT open, nudged, deleted_at FROM entries WHERE h=? AND id=?", (h, eid)).fetchone()
         nudged = old["nudged"] if old and old["open"] and is_open else 0
+        deleted = old["deleted_at"] if old else None
         self.conn.execute(
-            "INSERT OR REPLACE INTO entries(h, id, ts, open, nudged, data, updated, fmt) VALUES(?,?,?,?,?,?,?,2)",
-            (h, eid, int(ts), 1 if is_open else 0, nudged, blob, int(time.time())))
+            "INSERT OR REPLACE INTO entries(h, id, ts, open, nudged, data, updated, fmt, deleted_at) "
+            "VALUES(?,?,?,?,?,?,?,2,?)",
+            (h, eid, int(ts), 1 if is_open else 0, nudged, blob, int(time.time()), deleted))
 
     def put_blob(self, uid: int, eid: str, ts: int, is_open: bool, blob: str) -> None:
         h = self.h(uid)
@@ -546,7 +626,7 @@ class DB:
             u = self.conn.execute("SELECT e2e, quick, rec, rec_enc FROM users WHERE h=?", (h,)).fetchone()
             if not u or u["e2e"]:
                 raise ValueError("already")
-            have = {r["id"] for r in self.conn.execute("SELECT id FROM entries WHERE h=? AND fmt=1", (h,))}
+            have = {r["id"] for r in self.conn.execute("SELECT id FROM entries WHERE h=? AND fmt=1 AND deleted_at IS NULL", (h,))}
             if have != {e["id"] for e in entries} or len(entries) != len(have):
                 raise ValueError("mismatch")
             now = int(time.time())

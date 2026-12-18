@@ -50,6 +50,7 @@ def main():
     ia, ib = init(A), init(B)
     try:
         print("API")
+        call(base, ia, "PUT", "/api/settings", {"trash_days": 0})  # старый текст «…не сохранится»
         ok(put(base, ia, "d1") == 200 and put(base, ia, "d2", open_=False) == 200, "записи созданы")
         ok("d1" in ids(base, ia) and ids(base, ia)["d1"].get("open"), "d1 — незаконченная")
         st, _ = call(base, ib, "DELETE", "/api/entries/d1?open=1")

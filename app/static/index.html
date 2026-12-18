@@ -413,6 +413,9 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   <div id="e2eRow" hidden style="margin-top:14px"><b>Шифрование на устройстве</b><br><span class="note">Включено: записи шифруются на этом устройстве, ключ есть только у тебя и в коде восстановления.</span><div class="row" style="gap:8px;margin-top:8px"><button class="ghost" type="button" id="e2eNewCode">Сменить код восстановления</button></div></div>
   <div style="margin-top:16px"><b>Хранить записи</b><br><span class="note">Более старые удаляются автоматически раз в день</span>
     <div class="seg" id="retSeg" style="margin-top:8px"><button type="button" data-v="0" aria-pressed="true">Всегда</button><button type="button" data-v="365" aria-pressed="false">Год</button><button type="button" data-v="90" aria-pressed="false">90 дней</button><button type="button" data-v="30" aria-pressed="false">30 дней</button></div></div>
+  <div style="margin-top:16px" id="trashRow"><b>Хранить удалённые</b><br><span class="note">Удалённую запись можно вернуть, пока не пройдёт срок</span>
+    <div class="seg" id="trashSeg" style="margin-top:8px"><button type="button" data-v="7" aria-pressed="false">7 дней</button><button type="button" data-v="30" aria-pressed="true">30 дней</button><button type="button" data-v="90" aria-pressed="false">90 дней</button><button type="button" data-v="0" aria-pressed="false">Не хранить</button></div>
+    <button class="ghost" type="button" id="trashB" style="margin-top:10px">Удалённые записи (0)</button></div>
   <div style="margin-top:14px"><label class="ghost" for="impF" style="display:inline-flex;align-items:center">Импорт из старой версии (.json)</label><input type="file" id="impF" accept=".json,application/json" hidden></div></div>
   <div class="rep" style="margin-top:12px"><b>Удалить все мои данные</b><br><span class="note">Записи, быстрые ответы, ссылки, PIN и доверенный человек. Восстановить будет нельзя.</span><br><button class="ghost" type="button" id="wipeB" style="margin-top:10px;color:#b3261e;border-color:#b3261e">Удалить всё</button></div>
   <div class="rep" style="margin-top:12px"><b>Конфиденциальность</b><br><span class="note">Записи хранятся на сервере в зашифрованном виде. Как устроено шифрование, кто и как может получить доступ — в политике.</span><br><a href="/help#privacy" id="privL" class="ghost" style="display:inline-flex;align-items:center;margin-top:10px;text-decoration:none">Политика конфиденциальности</a></div>
@@ -480,6 +483,13 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   <p class="note">Можно добавить доверенного человека — у него будет копия кода (не записей). Это в настройках.</p>
   <button class="save" type="button" id="codeOk" style="width:100%;margin-top:6px">Я сохранил код</button>
 </div></div>
+<div id="trashM" role="dialog" aria-modal="true" aria-labelledby="trashH"><div class="fin-in" style="border-radius:22px">
+  <h2 id="trashH">Удалённые записи</h2>
+  <p class="note" id="trashNote"></p>
+  <div id="trashList"></div>
+  <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="ghost" type="button" id="trashClr" style="color:#b3261e;border-color:#b3261e">Очистить корзину</button><button class="ghost" type="button" id="trashClose">Закрыть</button></div>
+</div></div>
+<style>#trashM{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:8;display:none;align-items:center;justify-content:center;padding:14px}#trashM.on{display:flex}.tr-it{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px}.tr-it p{margin:4px 0;overflow-wrap:anywhere}.tr-it .row{gap:8px;margin-top:6px;flex-wrap:wrap}</style>
 <div id="e2eM" role="dialog" aria-modal="true" aria-labelledby="e2eH"><div class="fin-in" style="border-radius:22px">
   <h2 id="e2eH">Новая защита дневника</h2>
   <div id="e2eIntro">
@@ -856,11 +866,13 @@ $("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[d
   if(b.dataset.a==="voice"){const v=(e.voice||[])[+b.dataset.i]||{};api("POST",`/api/voice/${encodeURIComponent(id)}/${b.dataset.i}`,e2eOn?{tg:v.tg,kind:v.kind,ts:e.ts}:undefined).then(()=>{flash("Отправил голосовую в чат");try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}).catch(()=>flash("Не получилось отправить"));return}
   if(b.dataset.a==="edit"&&e.open&&window.__openEvent&&!window.__fullEdit){window.__openEvent(id);return}
   if(b.dataset.a==="edit"){fillForm(e);editId=id;editTs=e.ts;showTime();$("saveB").textContent=e.open?"Сохранить и подвести итог":"Сохранить изменения";$("openB").textContent=e.open?"Сохранить, ещё идёт":"Вернуть в процесс";go("rec")}
-  else{delId=id;delOpen=!!e.open;$("cQ").textContent=delOpen?"Удалить незаконченную запись? Всё, что в ней написано, не сохранится.":"Удалить эту запись?";$("confirm").classList.add("on");$("cNo").focus()}};
+  else{delId=id;delOpen=!!e.open;$("cQ").textContent=online&&trashDays>0?`Запись переместится в удалённые, её можно вернуть в течение ${trashDays} дн.`:delOpen?"Удалить незаконченную запись? Всё, что в ней написано, не сохранится.":"Удалить эту запись?";cAct="del";$("cYes").textContent="Удалить";$("confirm").classList.add("on");$("cNo").focus()}};
 let delOpen=false;
-$("cNo").onclick=()=>{$("confirm").classList.remove("on");delId=null};
-$("cYes").onclick=async()=>{const id=delId,op=delOpen;$("confirm").classList.remove("on");delId=null;if(!id)return;
-  try{if(online){try{await api("DELETE","/api/entries/"+encodeURIComponent(id)+(op?"?open=1":""))}catch(er){if(!(op&&er.status===404))throw er}entries=entries.filter(x=>x.id!==id);render()}else{const a=local.all().filter(x=>x.id!==id);local.save(a);entries=a.filter(isMain);render()}flash("Удалено")}catch(e){flash("Не получилось удалить")}};
+let cAct="del",trAct=null;
+$("cNo").onclick=()=>{$("confirm").classList.remove("on");delId=null;trAct=null};
+$("cYes").onclick=async()=>{if(cAct==="trash"){const f=trAct;trAct=null;cAct="del";$("confirm").classList.remove("on");if(f)f();return}
+  const id=delId,op=delOpen;$("confirm").classList.remove("on");delId=null;if(!id)return;
+  try{if(online){try{await api("DELETE","/api/entries/"+encodeURIComponent(id)+(op?"?open=1":""))}catch(er){if(!(op&&er.status===404))throw er}entries=entries.filter(x=>x.id!==id);if(trashDays>0){trashN++;renderTrashN()}render()}else{const a=local.all().filter(x=>x.id!==id);local.save(a);entries=a.filter(isMain);render()}flash("Удалено")}catch(e){flash("Не получилось удалить")}};
 $("histF").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;histF=b.dataset.f;$("histF").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));render()};
 $("seg").onclick=e=>{const b=e.target.closest("button");if(!b)return;days=+b.dataset.d;$("seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
 
@@ -1006,6 +1018,34 @@ $("retSeg").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
   if(v&&!confirm2(b,v))return;
   try{await api("PUT","/api/settings",{retain:v});retain=v;renderRet();flash(v?`Записи старше ${v===365?"года":v+" дней"} будут удаляться`:"Записи хранятся всегда")}catch(e){flash("Не получилось сохранить")}};
 let retAsk=null;function confirm2(b,v){if(retAsk===v){retAsk=null;return true}retAsk=v;b.textContent="Точно?";setTimeout(()=>{retAsk=null;renderRet()},4000);return false}
+let trashDays=30,trashN=0;
+function renderTrashN(){$("trashB").textContent=`Удалённые записи (${trashN})`;$("trashB").hidden=trashDays===0&&trashN===0}
+function renderTrashSeg(){$("trashSeg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",+x.dataset.v===trashDays));renderTrashN();$("trashRow").hidden=!online}
+$("trashSeg").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;const v=+b.dataset.v;if(v===trashDays)return;
+  const go=async()=>{try{await api("PUT","/api/settings",{trash_days:v});trashDays=v;if(!v)trashN=0;renderTrashSeg();flash(v?`Удалённые хранятся ${v} дн.`:"Удалённые записи не хранятся")}catch(e){flash("Не получилось сохранить")}};
+  if(!v&&trashN>0){trAsk("Не хранить удалённые? Все записи из корзины удалятся навсегда.",go);return}
+  go()};
+function trAsk(q,f){trAct=f;cAct="trash";$("cQ").textContent=q;$("cYes").textContent="Удалить";$("confirm").classList.add("on");$("cNo").focus()}
+let trItems=[];
+const trPrev=e=>{try{return[sitOf(e),thOf(e),noteOf(e)].flat().filter(x=>typeof x==="string"&&x.trim()).join(" · ").slice(0,120)}catch(er){return""}};
+async function trashOpen(){$("trashM").classList.add("on");$("trashList").innerHTML=`<p class="note">Загружаю…</p>`;$("trashNote").textContent="";
+  try{const r=await api("GET","/api/trash");const out=[];
+    for(const it of r.items||[]){let d=it.data||null;if(!d&&it.blob){try{d={...(await E.dec(dek,it.blob,E.entryAad(it.id))),id:it.id}}catch(er){d=null}}out.push({...it,d})}
+    trItems=out;trashN=out.length;renderTrashN();trashRender(r.days)}
+  catch(e){$("trashList").innerHTML=`<p class="note">Не получилось загрузить</p>`}}
+function trashRender(days){const now=Date.now()/1000;
+  $("trashNote").textContent=days>0?`Записи удаляются навсегда через ${days} дн. после удаления.`:"Корзина выключена: новые удалённые записи сюда не попадают.";
+  $("trashClr").hidden=!trItems.length;
+  $("trashList").innerHTML=trItems.length?trItems.map(it=>{const left=Math.max(1,Math.ceil(days-(now-it.deleted_at)/86400));
+    const pv=it.d?trPrev(it.d):"";
+    return `<div class="tr-it" data-id="${esc(it.id)}"><b>${esc(fmt(it.ts))}</b>${it.open?` <small class="note">· незаконченная</small>`:""}${pv?`<p>${esc(pv)}</p>`:""}<p class="note">Удалена ${esc(new Date(it.deleted_at*1000).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}))}${days>0?` · удалится через ${left} дн.`:""}</p><div class="row"><button class="ghost prim" type="button" data-a="res">Восстановить</button><button class="ghost" type="button" data-a="del" style="color:#b3261e;border-color:#b3261e">Удалить навсегда</button></div></div>`}).join(""):`<div class="empty">Удалённых записей нет.</div>`;
+  $("trashM")._days=days}
+$("trashB").onclick=()=>trashOpen();
+$("trashClose").onclick=()=>$("trashM").classList.remove("on");
+$("trashList").onclick=ev=>{const b=ev.target.closest("button[data-a]");if(!b)return;const id=b.closest(".tr-it").dataset.id;
+  if(b.dataset.a==="res"){(async()=>{b.disabled=true;try{await api("POST","/api/trash/"+encodeURIComponent(id)+"/restore");trItems=trItems.filter(x=>x.id!==id);trashN=trItems.length;renderTrashN();trashRender($("trashM")._days);flash("Запись восстановлена");await load()}catch(e){b.disabled=false;flash("Не получилось восстановить")}})();return}
+  trAsk("Удалить навсегда? Вернуть будет нельзя.",async()=>{try{await api("DELETE","/api/trash/"+encodeURIComponent(id));trItems=trItems.filter(x=>x.id!==id);trashN=trItems.length;renderTrashN();trashRender($("trashM")._days);flash("Удалено навсегда")}catch(e){flash("Не получилось удалить")}})};
+$("trashClr").onclick=()=>trAsk("Очистить корзину? Все удалённые записи пропадут навсегда.",async()=>{try{await api("DELETE","/api/trash");trItems=[];trashN=0;renderTrashN();trashRender($("trashM")._days);flash("Корзина очищена")}catch(e){flash("Не получилось очистить")}});
 function renderRet(){const L={0:"Всегда",365:"Год",90:"90 дней",30:"30 дней"};$("retSeg").querySelectorAll("button").forEach(x=>{x.setAttribute("aria-pressed",+x.dataset.v===retain);x.textContent=L[x.dataset.v]})}
 let wipeStep=0;
 $("wipeB").onclick=async()=>{if(!online)return;
@@ -1151,7 +1191,7 @@ updPv();go("home");
 let pinOn=false,shares=[];
 async function load(){const st=await api("GET","/api/state");if(st.locked){showLock("unlock");return}
   if(st.e2e){e2eOn=true;if(!(await e2eOpen(st)))return}else e2eOn=false;
-  {const a=st.entries||[];entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;renderSec();renderTrust();renderRet();
+  {const a=st.entries||[];entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;trashDays=st.trash_days??30;trashN=st.trash||0;renderTrashSeg();renderSec();renderTrust();renderRet();
   if(st.quick){quick={sit:[],body:[],th:[],help:[...HELP],note:[],...st.quick};try{localStorage.setItem("ad_quick",JSON.stringify(quick))}catch(e){}if(!editK&&!addK)renderAllQA()}
   setRem(!!st.reminders);render();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронизировано"
   if(st.e2e_offer&&!e2eLater&&E&&!$("e2eM").classList.contains("on"))e2eShow("e2eIntro","Новая защита дневника");
@@ -1321,7 +1361,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
     document.body.classList.add("native-btns");
     if(!sb)document.body.classList.add("native-main-only");
     let screen="home";
-    const OVERLAYS=["#recM","#codeM","#e2eM","#fin","#momM","#confirm","#evt"];
+    const OVERLAYS=["#recM","#codeM","#e2eM","#fin","#momM","#confirm","#trashM","#evt"];
     const openOverlay=()=>OVERLAYS.map(q=>document.querySelector(q)).find(el=>el&&el.classList.contains("on"));
     const locked=()=>{const l=document.getElementById("lock");return l&&l.classList.contains("on")};
     const breathing=()=>{const b=document.getElementById("breath");return b&&(b.classList.contains("on")||b.open)};
@@ -1338,7 +1378,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
       const ov=openOverlay();
       if(ov){if(ov.id==="codeM"){document.getElementById("codeOk").click()}
         else if(ov.id==="e2eM"){const x=[...ov.querySelectorAll("#e2eLater,#e2eAskNo")].find(b=>b.offsetParent);if(x)x.click()}
-        else{const close=ov.querySelector("#recNo,#fNo,#mNo,#cNo,#evClose");if(close)close.click();else ov.classList.remove("on")}
+        else{const close=ov.querySelector("#recNo,#fNo,#mNo,#cNo,#evClose,#trashClose");if(close)close.click();else ov.classList.remove("on")}
         setTimeout(sync,0);return}
       if(typeof go==="function")go("home")});
     window.__onScreen=s=>{screen=s;sync()};

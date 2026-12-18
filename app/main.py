@@ -626,6 +626,7 @@ async def api_state(request):
     u = db.get_user(uid)
     st = {"entries": db.list_entries(uid), "quick": db.get_quick(uid),
           "reminders": bool(u["reminders"]), "pin": bool(u["pin"]), "retain": u["retain"],
+          "trash_days": u["trash_days"], "trash": db.trash_count(uid),
           "trusted": (db.get_trusted(uid) or {}).get("name"),
           "invite": bool(u["invite"] and (u["invite_exp"] or 0) > time.time()),
           "shares": [share_view(x) for x in db.list_shares(uid)]}
@@ -850,6 +851,28 @@ async def api_delete_entry(request):
     return web.json_response({"ok": True})
 
 
+# --- корзина: всё только по h(uid) — чужую запись не видно, не вернуть и не стереть
+async def api_trash_list(request):
+    uid = request["uid"]
+    return web.json_response({"days": db.get_trash_days(uid), "items": db.trash_list(uid)})
+
+
+async def api_trash_restore(request):
+    if not db.trash_restore(request["uid"], valid_id(request.match_info["id"])):
+        return web.json_response({"error": "not_found"}, status=404)
+    return web.json_response({"ok": True})
+
+
+async def api_trash_delete(request):
+    if not db.trash_delete(request["uid"], valid_id(request.match_info["id"])):
+        return web.json_response({"error": "not_found"}, status=404)
+    return web.json_response({"ok": True})
+
+
+async def api_trash_clear(request):
+    return web.json_response({"ok": True, "n": db.trash_clear(request["uid"])})
+
+
 async def api_put_quick(request):
     q = await read_json(request)
     if not isinstance(q, dict):
@@ -872,6 +895,11 @@ async def api_settings(request):
         if days not in (0, 30, 90, 365):
             raise web.HTTPBadRequest(text="bad retain")
         db.set_retain(request["uid"], days)
+    if "trash_days" in body:
+        days = int(body["trash_days"])
+        if days not in (0, 7, 30, 90):
+            raise web.HTTPBadRequest(text="bad trash_days")
+        db.set_trash_days(request["uid"], days)
     return web.json_response({"ok": True})
 
 
@@ -1355,6 +1383,10 @@ def make_app() -> web.Application:
     app.router.add_get("/api/state", api_state)
     app.router.add_put("/api/entries/{id}", api_put_entry)
     app.router.add_delete("/api/entries/{id}", api_delete_entry)
+    app.router.add_get("/api/trash", api_trash_list)
+    app.router.add_post("/api/trash/{id}/restore", api_trash_restore)
+    app.router.add_delete("/api/trash/{id}", api_trash_delete)
+    app.router.add_delete("/api/trash", api_trash_clear)
     app.router.add_put("/api/quick", api_put_quick)
     app.router.add_put("/api/settings", api_settings)
     app.router.add_post("/api/import", api_import)
@@ -1422,6 +1454,9 @@ async def check_reminders():
         n = db.purge_old()
         if n:
             log.info("purged %d old entries", n)
+        n = db.purge_trash()
+        if n:
+            log.info("purged %d entries from trash", n)
 
     # 2) статистика админам раз в день
     today = now.strftime("%Y-%m-%d")
@@ -1469,6 +1504,9 @@ async def main():
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
     log.info("web on :%s, webapp url %s", PORT, WEBAPP_URL or "(не задан)")
+    n = db.purge_trash()  # при старте: просроченное из корзин
+    if n:
+        log.info("purged %d entries from trash", n)
     asyncio.create_task(reminders_loop())
     asyncio.create_task(patch_on_start())
     await dp.start_polling(bot)
