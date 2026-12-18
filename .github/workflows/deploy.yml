@@ -36,9 +36,10 @@ jobs:
         run: |
           want="$(echo "$GITHUB_SHA" | cut -c1-7)"
           for i in $(seq 1 20); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' https://62-83-120-27.sslip.io/health || true)
+            # /health снаружи отдаёт 404 (он только для проверки изнутри сервера) — смотрим публичную /help
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://62-83-120-27.sslip.io/help || true)
             ver=$(curl -s https://62-83-120-27.sslip.io/help | grep -o '<code>[0-9a-f]*</code>' | head -1 || true)
-            echo "попытка $i: health $code, версия $ver"
+            echo "попытка $i: help $code, версия $ver"
             if [ "$code" = "200" ] && echo "$ver" | grep -q "$want"; then echo "Сервер обновлён до $want"; exit 0; fi
             sleep 6
           done

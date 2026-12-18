@@ -273,8 +273,8 @@ CREATE TABLE IF NOT EXISTS inbox (
 ## 7. Этапы
 
 Общее для всех: ветка от свежего `main` → правки → проверки → слить в `main` **только по команде
-владельца** (правило проекта) → автодеплой GitHub Actions (`deploy.yml`) → проверить `/health` и версию
-в `/help`. Перед пушем — `python tests/ui_check.py` и `python tools/build_uk.py` (если менялся
+владельца** (правило проекта) → автодеплой GitHub Actions (`deploy.yml`) → проверить версию
+в `/help` (`/health` снаружи — 404). Перед пушем — `python tests/ui_check.py` и `python tools/build_uk.py` (если менялся
 `index.html`). Сессия не может проверить Telegram на телефоне — так и писать в отчёте; проверку на
 iOS/Android/Desktop делает владелец по чек-листу.
 

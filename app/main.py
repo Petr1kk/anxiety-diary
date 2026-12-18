@@ -543,8 +543,8 @@ async def auth_mw(request: web.Request, handler):
     if not request.path.startswith("/api/") or request.path == "/api/clientlog":
         return await handler(request)
     user = validate_init_data(request.headers.get("X-Telegram-Init-Data", ""), BOT_TOKEN)
-    if not user:
-        return web.json_response({"error": "unauthorized"}, status=401)
+    if not user:  # без подписи Telegram API для посторонних «не существует»
+        raise web.HTTPNotFound()
     if not allowed(user["id"]):
         return web.json_response({"error": "forbidden"}, status=403)
     request["uid"] = user["id"]
@@ -1226,15 +1226,39 @@ async def api_lang_set(request):
 def page(name: str) -> web.Response:
     """Страница мини-аппа с подставленной версией (её шлёт журнал ошибок JavaScript)."""
     text = (STATIC / name).read_text(encoding="utf-8").replace("__APP_VER__", GIT_COMMIT or "dev")
-    return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-cache"})
+    return web.Response(text=text, content_type="text/html",
+                        headers={"Cache-Control": "no-cache", "Referrer-Policy": "no-referrer"})
+
+
+# Загрузчик на «/» и «/uk». Сервер не видит, открыто ли из Telegram: подпись initData Telegram кладёт
+# во фрагмент адреса (#tgWebAppData=…), а фрагмент на сервер не отправляется. Загрузчик берёт подпись
+# из фрагмента (или из sessionStorage, куда её сохраняет telegram-web-app.js) и перезагружает тот же
+# адрес с ?tg=<initData>; сервер проверяет подпись и только тогда отдаёт приложение.
+# Без подписи (обычный браузер) — выглядит как обычный «404: Not Found» aiohttp.
+LOADER_HTML = (
+    '<html><head><script>(function(){try{var q=new URLSearchParams(location.search),d="";'
+    'if(q.get("tg"))return;'
+    'try{d=new URLSearchParams(location.hash.slice(1)).get("tgWebAppData")||""}catch(e){}'
+    'if(!d)try{d=JSON.parse(sessionStorage.getItem("__telegram__initParams")||"{}").tgWebAppData||""}catch(e){}'
+    'if(!d)try{d=window.Telegram.WebApp.initData||""}catch(e){}'
+    'if(!d)return;document.documentElement.style.visibility="hidden";q.set("tg",d);'
+    'location.replace(location.pathname+"?"+q.toString()+location.hash)}catch(e){}})()</script></head>'
+    '<body><pre style="word-wrap: break-word; white-space: pre-wrap;">404: Not Found</pre></body></html>'
+)
+
+
+def app_page(request: web.Request, name: str) -> web.Response:
+    if validate_init_data(request.query.get("tg", ""), BOT_TOKEN):
+        return page(name)
+    return web.Response(text=LOADER_HTML, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 async def index_uk(request):
-    return page("index.uk.html")
+    return app_page(request, "index.uk.html")
 
 
 async def index(request):
-    return page("index.html")
+    return app_page(request, "index.html")
 
 
 async def e2e_js(request):
@@ -1262,6 +1286,10 @@ async def help_page(request):
 
 
 async def health(request):
+    # Только изнутри (docker compose exec, сервер). Снаружи запрос идёт через Caddy,
+    # а он всегда добавляет X-Forwarded-For / X-Forwarded-Host — тогда «не существует».
+    if "X-Forwarded-For" in request.headers or "X-Forwarded-Host" in request.headers:
+        raise web.HTTPNotFound()
     return web.Response(text="ok")
 
 

@@ -53,7 +53,8 @@ nano .env
 docker compose up -d --build
 docker compose logs -f app     # должно быть "web on :8080, webapp url https://..."
 ```
-Проверка: открой `https://<DOMAIN>/health` — должно быть `ok`.
+Проверка на сервере: `docker compose exec -T app python -c "import urllib.request as u;print(u.urlopen('http://127.0.0.1:8080/health').read())"` — должно быть `b'ok'`.
+Снаружи `/health` отвечает 404, а главная в обычном браузере показывает «404: Not Found» — приложение открывается только из Telegram; `https://<DOMAIN>/help` открыт всем.
 
 **4. В @BotFather** → `/setcommands`:
 ```
