@@ -39,7 +39,9 @@
   entries.data       — по entries.fmt: 1 → M "entry:<h>:<id>"; 2 → D "ad2|entry|<id>".
                        Открыты: ts, open, nudged, updated, deleted_at. activity — только дни (h, day).
   inbox.data         — seal {"v":2,"e","n","c"}, AAD "ad2|inbox|<id>" (см. seal выше); открыты ts, nudged.
-  shares.sid         — sha256 токена ссылки; shares.token — M. Ссылки психолога у E2E не выдаются (409).
+  shares.sid         — sha256 токена ссылки; shares.token — M. shares.fmt: 1 — старые ссылки (сервер расшифровывает);
+                       2 — у E2E (этап 3): blob — снимок записей, зашифрованный на клиенте ключом из #фрагмента
+                       ссылки (сервер его не видит), key_enc — этот ключ под DEK.
   e2e_backup.data    — старые M-строки перешедших (kind entry|quick|rec), до `e2e_backup.py purge`.
 """
 import base64
