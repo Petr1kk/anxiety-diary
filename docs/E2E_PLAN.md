@@ -326,6 +326,8 @@ iOS/Android/Desktop делает владелец по чек-листу.
   Голосовая: `{k:"voice", tg, kind, dur}`, расшифровка: `{k:"voice_text", tg, v, dur}`, текст: `{k:"text", v}`, у всех `t` (мс).
 
 ### Этап 3 — ссылка психолога с ключом во фрагменте (~1 день)
+
+Статус: сделано в ветке `e2e-3-share` (коммит `c832d40`); в `main` пока не слито.
 - Ветка: `e2e-3-share`.
 - Файлы: `app/main.py` (убрать рендер `share_page`/`entry_cells`/`month_grid` для `fmt=2`, новые
   `/api/s/{token}`, `PUT /api/shares/{id}`), новая `app/static/share.html` (+ украинский вариант
