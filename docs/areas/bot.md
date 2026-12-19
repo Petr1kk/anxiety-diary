@@ -1,0 +1,27 @@
+# Бот (aiogram 3)
+
+Весь бот — в `app/main.py` (там же веб-сервер). Второй файл `app/uk_bot.py` — украинские тексты. `UkMiddleware` подбирает язык. Токен бота — только из `.env`.
+
+## Где что искать (по именам функций)
+- Вспомогательное: `uk_kb`, `help_url`, `allowed` (кто допущен), `e2e_allowed`, `open_kb` (кнопка «Открыть дневник»), `touch` (отметка активности).
+- Приглашения:
+  - доверенный человек: `cmd_start_trust`, `cb_trust`, `notify_trusted`;
+  - психолог: `cmd_start_psy`, `psy_open_kb`, `cb_psy` (подробно — psychologist-access.md).
+  Ссылка вида `t.me/<бот>?start=trust_…` / `start=psy_…` — это deep link; обработчик выбирается по `magic=F.args.startswith(...)`.
+- Команды: `cmd_start`, `cmd_resetpin` (сброс PIN), `cmd_help`, `cmd_stats` (+ `stats_text`, `errors_line`), `cmd_reminders`, `cmd_patchnote`.
+- Патчноуты и канал: `patch_stats`, `patch_send`, `patch_connect`, `on_my_member` (бот добавлен в канал), `on_patch_cmd`, `patch_on_start`. Канал хранится в `meta.patch_chat`. Файл `app/patchnote.py` и `app/announce.py` — разбор и отправка.
+- Входящие из чата: `to_inbox`, `bind_kb`, `apply_inbox`, `bind_inbox`, `on_voice`, `voice_to_text` (распознавание — `app/transcribe.py`, модель в `./models`), `on_text`, `cb_bind`. Содержимое попадает в таблицу `inbox`.
+- Ошибки бота: `on_bot_error` (журнал `app/errlog.py`).
+- Фон: `reminders_loop` / `check_reminders` (напоминания), запуск всего — `main()`.
+
+## Грабли
+- Порядок регистрации обработчиков важен: deep link `/start psy_…` должен идти раньше общего `cmd_start`, а `on_text` — последним, иначе перехватит всё.
+- Секреты и содержимое записей в сообщения и логи не писать; Telegram id не показывать, пользователь внутри — псевдоним `h`.
+- Любой новый видимый текст нужен на двух языках (русский + украинский).
+- Бот и сайт — один процесс: падение в боте может уложить `/health`.
+- Telegram на телефоне сессии не проверяют — только логика и тесты.
+
+## Проверка и тесты
+- Точечно: `python tests/test_voice_bind.py` (входящие), `tests/test_voice_progress.py`, `tests/test_psy_invite.py` (приглашения), `tests/test_browser404.py`.
+- Проверка текста патчноута без отправки: `python announce.py --dry файл.md` из `app/`.
+- Полный прогон — один раз перед слиянием.
