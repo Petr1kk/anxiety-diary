@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<title>Дневник тревоги</title>
+<title>Дневник состояний</title>
 <style>
 
 :root{color-scheme:light dark;--bg:light-dark(#EEF3EF,#0E1714);--card:light-dark(#fff,#15211C);--ink:light-dark(#13201A,#E6EEE9);--mut:light-dark(#5A6B62,#8FA399);--g:light-dark(#1E6A45,#9BD8B0);--gs:light-dark(#E2ECE5,#1D2B25);--line:light-dark(#D3DED7,#263731)}
@@ -49,13 +49,13 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 <script src="/lists.js"></script>
 <script src="/e2e.js"></script>
 </head><body>
-<header><div><h1 id="ttl">Дневник тревоги</h1><p id="sub"></p></div></header>
+<header><div><h1 id="ttl">Дневник состояний</h1><p id="sub"></p></div></header>
 <main id="main"><p class="empty" id="msg">Загрузка…</p></main>
 <script>
 "use strict";
 // Этап 3 E2E: данные приходят зашифрованными, ключ — во фрагменте URL (#…), на сервер он не уходит.
 var LANG="ru";
-var UK={"Дневник тревоги":"Щоденник тривоги","Загрузка…":"Завантаження…",
+var UK={"Дневник тревоги":"Щоденник тривоги","Дневник состояний":"Щоденник станів","Уровень (0–10)":"Рівень (0–10)","Состояние":"Стан","тревога":"тривога","Загрузка…":"Завантаження…",
 "Фон не отмечен":"Фон не позначено","Нормально":"Нормально","Есть фоновая тревога":"Є фонова тривога","Тяжело, тревога весь день":"Важко, тривога весь день",
 "Есть тревога":"Є тривога","Тяжело весь день":"Важко весь день","Фон дня:":"Фон дня:","в процессе":"у процесі","длилось":"тривало",
 "меньше минуты":"менше хвилини","мин":"хв","ч":"год","Итог:":"Підсумок:","из 10":"з 10","есть голосовая (в дневнике владельца)":"є голосове (у щоденнику власника)",
@@ -104,7 +104,7 @@ function entryCells(e){
     var ns=Array.isArray(e.notes)?e.notes:(e.note?[{t:e.ts,x:e.note}]:[]),items=[];
     ns.forEach(function(n){if(!n||typeof n!=="object")return;var s='<span class="t">'+hm(n.t||e.ts)+"</span> "+esc(T(BG_SHORT[n.bg]||""));
       if(n.x)s+=': <span class="u">'+esc(n.x)+"</span>";items.push(s)});
-    return'<tr class="dayrow"><td class="dt">'+ddmm(dayKey(e))+'</td><td colspan="8"><span class="bgdot" style="background:'+b[1]+'"></span><b>'+T("Фон дня:")+"</b> "+esc(T(b[0]))+
+    return'<tr class="dayrow"><td class="dt">'+ddmm(dayKey(e))+'</td><td colspan="9"><span class="bgdot" style="background:'+b[1]+'"></span><b>'+T("Фон дня:")+"</b> "+esc(T(b[0]))+
       (items.length?"<br>"+items.join("<br>"):"")+"</td></tr>"}
   var when=ddmm(dkey(e.ts))+'<br><span class="t">'+hm(e.ts)+"</span>";
   if(e.open)when+='<br><span class="t">'+T("в процессе")+"</span>";else if(isNum(e.endTs))when+='<br><span class="t">'+T("длилось")+" "+fmtDur(e.endTs-e.ts)+"</span>";
@@ -119,14 +119,14 @@ function entryCells(e){
   var trig=names("trig",e.trig),need=names("need",e.needs),ok=L().ok||{};
   if(need&&ok[e.needOk])need+=" ("+ok[e.needOk][LANG==="uk"?1:0]+")";
   var lv='<span style="background:'+lc+'">'+esc(lvl)+"</span>";
-  if(e.emo&&e.emo!=="anx"){var en=emoName(e.emo);if(en)lv='<span class="u">'+esc(en)+"</span><br>"+lv}
+  var st=emoName(e.emo||"anx")||T("тревога");  // старые записи без эмоции — «тревога»
   var sc=(Array.isArray(e.scales)?e.scales:[]).filter(function(x){return x&&typeof x==="object"&&isNum(x.v)&&emoName(x.e)}).map(function(x){return emoName(x.e)+" "+x.v});
   if(sc.length)lv+='<br><span class="u">'+esc(sc.join(", "))+"</span>";
   var zones=(Array.isArray(e.bodyMap)?e.bodyMap:[]).map(function(z){return BODY_ZONES[z]?T(BODY_ZONES[z]):""}).filter(Boolean).join(", ");
   var body=[zones,val(e,"body","bodyT")].filter(Boolean).join(" — ");
   return'<tr><td class="dt">'+when+"</td>"+td(esc(val(e,"sitQ","sit")))+td(esc(trig))+td(esc(body))+td(esc(val(e,"thQ","th")))+
-    '<td class="lv">'+lv+"</td>"+td(esc(val(e,"help","helpT")))+td(esc(need))+'<td class="u">'+note.join("<br>")+"</td></tr>"}
-function tableHead(){return'<table class="sheet"><thead><tr>'+["Дата","Ситуация","Триггер","Что я чувствую в теле","Какие мысли были?","Уровень тревоги (0–10)",
+    '<td class="u">'+esc(st)+"</td>"+'<td class="lv">'+lv+"</td>"+td(esc(val(e,"help","helpT")))+td(esc(need))+'<td class="u">'+note.join("<br>")+"</td></tr>"}
+function tableHead(){return'<table class="sheet"><thead><tr>'+["Дата","Ситуация","Триггер","Что я чувствую в теле","Какие мысли были?","Состояние","Уровень (0–10)",
   "Что помогло / Что я сделал?","Потребности","Комментарий"].map(function(h){return"<th>"+T(h)+"</th>"}).join("")+"</tr></thead><tbody>"}
 function monthGrid(y,m,byDay){var first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),cells=[];
   for(var i=0;i<(first.getDay()+6)%7;i++)cells.push('<span class="cd e"></span>');
@@ -193,7 +193,7 @@ gone:["Доступ закрыт или ссылка истекла.","Дост�
 badkey:["Ключ в ссылке неверный: данные не удалось расшифровать. Проверьте, что ссылка скопирована целиком.","Ключ у посиланні неправильний: дані не вдалося розшифрувати. Перевірте, що посилання скопійоване повністю."],
 net:["Не удалось загрузить данные. Проверьте интернет и обновите страницу.","Не вдалося завантажити дані. Перевірте інтернет і оновіть сторінку."]};
 function fail(k){var m=document.getElementById("main");m.innerHTML='<p class="empty" id="msg"></p>';document.getElementById("msg").textContent=ERR[k][LANG==="uk"?1:0];document.body.dataset.state=k}
-function setLang(l){LANG=l==="uk"?"uk":"ru";document.documentElement.lang=LANG;document.title=T("Дневник тревоги");document.getElementById("ttl").textContent=T("Дневник тревоги")}
+function setLang(l){LANG=l==="uk"?"uk":"ru";document.documentElement.lang=LANG;document.title=T("Дневник состояний");document.getElementById("ttl").textContent=T("Дневник состояний")}
 function keyFromHash(){var h=(location.hash||"").replace(/^#/,"");if(!h||!/^[A-Za-z0-9_-]+$/.test(h))return null;
   var s=h.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";try{var b=window.E2E.unb64(s);return b.length===32?b:null}catch(e){return null}}
 async function main(){

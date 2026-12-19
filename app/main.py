@@ -1392,7 +1392,7 @@ def entry_cells(e: dict, esc, lang: str = "ru") -> str:
             lab = BG_SHORT.get(n.get("bg"), "")
             items.append(f'<span class="t">{tm}</span> {esc(lab)}' + (f': <span class="u">{esc(str(n.get("x")))}</span>' if n.get("x") else ""))
         y, mo, d = (day_key(e).split("-") + ["", "", ""])[:3]
-        return (f'<tr class="dayrow"><td class="dt">{esc(f"{d}.{mo}")}</td><td colspan="8"><span class="bgdot" style="background:{b[1]}"></span>'
+        return (f'<tr class="dayrow"><td class="dt">{esc(f"{d}.{mo}")}</td><td colspan="9"><span class="bgdot" style="background:{b[1]}"></span>'
                 f'<b>Фон дня:</b> {esc(b[0])}' + ("<br>" + "<br>".join(items) if items else "") + "</td></tr>")
     dt = datetime.fromtimestamp(e.get("ts", 0) / 1000, TZ)
     when = f'{dt:%d.%m}<br><span class="t">{dt:%H:%M}</span>'
@@ -1421,10 +1421,9 @@ def entry_cells(e: dict, esc, lang: str = "ru") -> str:
     ok = LISTS.get("ok", {}).get(e.get("needOk")) if need else None
     if ok:
         need += f" ({ok[1 if lang == 'uk' else 0]})"
-    emo = e.get("emo")
+    # «Состояние»: имя эмоции уже на нужном языке (class="u" — не переводить ещё раз); старые записи без эмоции — тревога
+    state = emo_name(e.get("emo") or "anx", lang) or ("тривога" if lang == "uk" else "тревога")
     lv_html = f'<span style="background:{lc}">{esc(lvl)}</span>'
-    if emo and emo != "anx" and emo_name(emo, lang):
-        lv_html = f'<span class="u">{esc(emo_name(emo, lang))}</span><br>' + lv_html
     extra = []
     for sc in (e.get("scales") if isinstance(e.get("scales"), list) else []):
         if isinstance(sc, dict) and emo_name(sc.get("e"), lang) and isinstance(sc.get("v"), (int, float)):
@@ -1432,12 +1431,12 @@ def entry_cells(e: dict, esc, lang: str = "ru") -> str:
     if extra:
         lv_html += '<br><span class="u">' + esc(", ".join(extra)) + '</span>'
     return (f'<tr><td class="dt">{when}</td>{cell(val(e, "sitQ", "sit"))}{cell(trig)}{cell(body_val(e))}{cell(val(e, "thQ", "th"))}'
-            f'<td class="lv">{lv_html}</td>{cell(val(e, "help", "helpT"))}{cell(need)}'
+            f'<td class="u">{esc(state)}</td><td class="lv">{lv_html}</td>{cell(val(e, "help", "helpT"))}{cell(need)}'
             f'<td class="u">{"<br>".join(note)}</td></tr>')
 
 
 TABLE_HEAD = ('<table class="sheet"><thead><tr><th>Дата</th><th>Ситуация</th><th>Триггер</th><th>Что я чувствую в теле</th>'
-              '<th>Какие мысли были?</th><th>Уровень тревоги (0–10)</th><th>Что помогло / Что я сделал?</th><th>Потребности</th>'
+              '<th>Какие мысли были?</th><th>Состояние</th><th>Уровень (0–10)</th><th>Что помогло / Что я сделал?</th><th>Потребности</th>'
               '<th>Комментарий</th></tr></thead><tbody>')
 
 
@@ -1544,7 +1543,7 @@ def render_share_html(s: dict) -> str:
 
 
 SHARE_HTML = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Дневник тревоги — просмотр</title>
+<meta name="robots" content="noindex,nofollow"><title>Дневник состояний — просмотр</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#EEF3EF,#0E1714);--card:light-dark(#fff,#15211C);--ink:light-dark(#13201A,#E6EEE9);--mut:light-dark(#5A6B62,#8FA399);--g:light-dark(#1E6A45,#9BD8B0);--gs:light-dark(#E2ECE5,#1D2B25);--line:light-dark(#D3DED7,#263731)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -1585,7 +1584,7 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
  .wins{border:0}.wins li{border-top:1px solid #999;break-inside:avoid}.tw{border:0;overflow:visible}
  table.sheet{min-width:0}.sheet th{background:#eee}.sheet td,.sheet th{border:1px solid #999!important;padding:5px}tr{break-inside:avoid}
  .sheet td.lv span{color:#000;border:1px solid #999;background:none!important}}
-</style></head><body><header><div><h1>Дневник тревоги</h1><p>{SUB}</p></div></header>
+</style></head><body><header><div><h1>Дневник состояний</h1><p>{SUB}</p></div></header>
 <main>{BODY}<p class="note">Только просмотр. Доступ открыл владелец дневника и может закрыть его в любой момент.</p></main>
 <script>
 (function(){
@@ -1814,7 +1813,9 @@ async def check_reminders():
                 log.warning("stats to admin failed (он нажал /start в боте?)")
 
     # 3) вечером: если за день не было ни одной записи
-    if now.hour != REMIND_HOUR:
+    # цикл крутится раз в ~5 минут: без отметки весь час REMIND_HOUR он ~12 раз
+    # проходил бы по всем пользователям; отметка в meta переживает перезапуск
+    if now.hour != REMIND_HOUR or db.get_meta("remind_day") == today:
         return
     day_start = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
     for u in db.all_users():
@@ -1829,6 +1830,7 @@ async def check_reminders():
                                    reply_markup=open_kb())
         except Exception:
             log.warning("reminder failed")
+    db.set_meta("remind_day", today)  # после прохода: упавший проход повторится через 5 минут
 
 
 # ---------------------------------------------------------------- запуск
