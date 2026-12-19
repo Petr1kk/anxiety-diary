@@ -197,6 +197,66 @@ async def notify_trusted(uid: int, text: str) -> None:
             log.warning("trusted notify failed")
 
 
+PSY_EXPLAIN = (
+    "Тебя приглашают посмотреть личный дневник тревоги — обычно так делают для психолога.\n\n"
+    "Что это значит: если согласишься, записи владельца можно будет читать только из этого "
+    "Telegram-аккаунта, через кнопку бота. Переслать доступ другому человеку нельзя. "
+    "Владелец может закрыть доступ в любой момент — бот тебе об этом сообщит.")
+
+
+@dp.message(CommandStart(deep_link=True, magic=F.args.startswith("psy_")))
+async def cmd_start_psy(m: Message):
+    code = m.text.split(maxsplit=1)[1][len("psy_"):][:64]
+    inv = db.find_psy_invite(code)
+    if not inv:
+        return await m.answer("Приглашение недействительно или устарело. Попроси владельца дневника прислать новое.")
+    if inv["uid"] == m.from_user.id:
+        return await m.answer("Это приглашение нужно отправить психологу, а не открывать самому 🙂")
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Принять", callback_data="psyok:" + code),
+        InlineKeyboardButton(text="Отказаться", callback_data="psyno:" + code)]])
+    await m.answer(PSY_EXPLAIN, reply_markup=kb)
+
+
+def psy_open_kb(short_id: str) -> InlineKeyboardMarkup | None:
+    if not WEBAPP_URL:
+        return None
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text="Открыть дневник", web_app=WebAppInfo(url=f"{WEBAPP_URL}/p/{short_id}"))]])
+
+
+@dp.callback_query(F.data.startswith("psyok:") | F.data.startswith("psyno:"))
+async def cb_psy(c: CallbackQuery):
+    action, code = c.data.split(":", 1)
+    inv = db.find_psy_invite(code)
+    if not inv:
+        await c.message.edit_text("Приглашение недействительно или устарело.")
+        return await c.answer()
+    if inv["uid"] == c.from_user.id:
+        await c.message.edit_text("Своё приглашение принять нельзя — его нужно отправить психологу.")
+        return await c.answer()
+    if action == "psyno":
+        db.decline_psy_invite(code)
+        await c.message.edit_text("Ты отказался(ась). Доступа к дневнику нет.")
+        try:
+            await bot.send_message(inv["uid"], "Психолог отказался от доступа к дневнику. Можно создать новое приглашение.")
+        except Exception:
+            pass
+        return await c.answer()
+    name = (c.from_user.first_name or "Без имени")[:64]
+    got = db.accept_psy_invite(code, c.from_user.id, name)
+    if not got:
+        await c.message.edit_text("Приглашение недействительно или устарело.")
+        return await c.answer()
+    await c.message.edit_text("Готово, доступ открыт. Дневник открывается кнопкой ниже — только из этого аккаунта.",
+                              reply_markup=psy_open_kb(got["id"]))
+    try:
+        await bot.send_message(inv["uid"], f"✅ {name} принял(а) доступ к дневнику.")
+    except Exception:
+        pass
+    await c.answer()
+
+
 @dp.message(CommandStart())
 async def cmd_start(m: Message):
     if not allowed(m.from_user.id):
@@ -643,6 +703,10 @@ async def auth_mw(request: web.Request, handler):
     user = validate_init_data(request.headers.get("X-Telegram-Init-Data", ""), BOT_TOKEN)
     if not user:  # без подписи Telegram API для посторонних «не существует»
         raise web.HTTPNotFound()
+    if request.path.startswith("/api/psy/"):  # психолог: только подпись Telegram, без PIN и белого списка
+        request["uid"] = user["id"]
+        request["locked"] = False
+        return await handler(request)
     if not allowed(user["id"]):
         return web.json_response({"error": "forbidden"}, status=403)
     request["uid"] = user["id"]
@@ -679,7 +743,7 @@ def valid_id(eid: str) -> str:
 
 def share_view(x: dict) -> dict:
     x = dict(x)
-    x["url"] = f"{WEBAPP_URL}/s/{x.pop('token')}"
+    x.pop("token", None)
     return x
 
 
@@ -886,16 +950,36 @@ async def api_share_create(request):
     exp_days = int(body.get("expires_days", 30))
     if days not in (7, 14, 30, 90, 0) or exp_days not in (1, 7, 30, 90, 0):
         raise web.HTTPBadRequest(text="bad period")
+    if body.get("print"):  # PDF владельца: ссылка на сутки, без приглашения и без списка доступов
+        tok = secrets.token_urlsafe(24)
+        expires = int(time.time()) + 86400
+        if e2e:
+            sid = db.add_share(request["uid"], tok, days, expires, fmt=2, key_enc=share_blob(body.get("key_enc")),
+                               blob=share_blob(body.get("blob")))
+        else:
+            sid = db.add_share(request["uid"], tok, days, expires)
+        return web.json_response({"ok": True, "id": sid, "fmt": 2 if e2e else 1, "url": f"{WEBAPP_URL}/s/{tok}"})
     if len(db.list_shares(request["uid"])) >= 10:
         raise web.HTTPBadRequest(text="too many links")
-    tok = secrets.token_urlsafe(24)
+    if not BOT_USERNAME:
+        raise web.HTTPServiceUnavailable(text="bot username unknown")
+    tok = secrets.token_urlsafe(24)  # внутренний id; открыть по нему ничего нельзя — только приглашение в бота
+    code = secrets.token_urlsafe(16)
     expires = int(time.time()) + exp_days * 86400 if exp_days else None
     if e2e:
         blob, key_enc = share_blob(body.get("blob")), share_blob(body.get("key_enc"))
-        sid = db.add_share(request["uid"], tok, days, expires, fmt=2, key_enc=key_enc, blob=blob)
-        return web.json_response({"ok": True, "id": sid, "fmt": 2, "url": f"{WEBAPP_URL}/s/{tok}"})
-    sid = db.add_share(request["uid"], tok, days, expires)
-    return web.json_response({"ok": True, "id": sid, "fmt": 1, "url": f"{WEBAPP_URL}/s/{tok}"})
+        sid = db.add_share(request["uid"], tok, days, expires, fmt=2, key_enc=key_enc, blob=blob, invite=code)
+    else:
+        sid = db.add_share(request["uid"], tok, days, expires, invite=code)
+    invite = f"https://t.me/{BOT_USERNAME}?start=psy_{code}"
+    period = f"последние {days} дней" if days else "все записи"
+    try:
+        await bot.send_message(request["uid"], f"Приглашение для психолога ({period}). Перешли это сообщение психологу — "
+                               f"он(а) откроет бота и примет доступ. Приглашение одноразовое и действует 3 дня.\n{invite}",
+                               disable_web_page_preview=True)
+    except Exception:
+        pass
+    return web.json_response({"ok": True, "id": sid, "fmt": 2 if e2e else 1, "invite": invite})
 
 
 SHARE_MAX_BODY = 4 * 1024 * 1024
@@ -927,8 +1011,10 @@ async def api_share_update(request):
 
 async def api_share_public(request):
     """Этап 3: данные для share.html — зашифрованный снимок. Ключ в #фрагменте, сюда не приходит."""
-    s = db.open_share(request.match_info["token"][:64])
     headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
+    if db.is_legacy_share(request.match_info["token"][:64]):
+        return web.json_response({"error": "legacy", "text": LEGACY_TEXT}, status=410, headers=headers)
+    s = db.open_share(request.match_info["token"][:64])
     if not s or s.get("fmt") != 2:
         return web.json_response({"error": "not found"}, status=404, headers=headers)
     if s["first_view"]:
@@ -941,21 +1027,74 @@ async def api_share_public(request):
 
 
 async def api_share_delete(request):
-    db.delete_share(request["uid"], request.match_info["id"][:16])
+    sid = request.match_info["id"][:16]
+    chat = db.share_viewer_chat(request["uid"], sid)
+    db.delete_share(request["uid"], sid)
+    if chat:
+        try:
+            await bot.send_message(chat, "Доступ к дневнику закрыт владельцем.")
+        except Exception:
+            pass
     return web.json_response({"ok": True})
 
 
 async def api_share_send(request):
-    """Бот присылает ссылку в чат — её удобно переслать психологу."""
-    sid = request.match_info["id"][:16]
-    x = next((x for x in db.list_shares(request["uid"]) if x["id"] == sid), None)
-    if not x:
+    """Старые ссылки бот больше не пересылает: сервер хранит только хеш приглашения, переслать его повторно нельзя."""
+    raise web.HTTPGone(text="invite is single-use: create a new one")
+
+
+LEGACY_TEXT = "Эта ссылка устарела. Попросите у владельца дневника новое приглашение через бота."
+PSY_HEADERS = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
+
+
+async def psy_page(request):
+    return web.FileResponse(STATIC / "psy.html", headers=PSY_HEADERS)
+
+
+async def api_psy_get(request):
+    """Психолог открывает дневник из бота: доступ только тому Telegram-аккаунту, что принял приглашение."""
+    s = db.psy_share(request.match_info["id"][:16], request["uid"])
+    if not s:
+        return web.json_response({"error": "not found"}, status=404, headers=PSY_HEADERS)
+    if s["first_view"]:
+        try:
+            await bot.send_message(s["uid"], "👀 Психолог впервые открыл дневник.")
+        except Exception:
+            pass
+    out = {"id": s["id"], "days": s["days"], "expires": s["expires"], "fmt": s["fmt"],
+           "lang": db.get_lang(s["uid"]) or "ru"}
+    if s["fmt"] == 2:
+        out.update(blob=s["blob"], viewer_pub=s["viewer_pub"], psy_key=s["psy_key"])
+    else:
+        out["html"] = render_share_html(s)
+    return web.json_response(out, headers=PSY_HEADERS)
+
+
+async def api_psy_pub(request):
+    """Устройство психолога присылает свой публичный ключ — владелец запечатает им ключ снимка (сервер ключ не видит)."""
+    body = await read_json(request, 4096)
+    pub = body.get("pub") if isinstance(body, dict) else None
+    if not isinstance(pub, str) or not 40 <= len(pub) <= 200:
+        raise web.HTTPBadRequest(text="bad pub")
+    if not db.set_viewer_pub(request.match_info["id"][:16], request["uid"], pub):
         raise web.HTTPNotFound()
-    if x.get("fmt") == 2:  # ключ только во #фрагменте у владельца — бот ссылку целиком не знает
-        raise web.HTTPConflict(text="e2e: share from app")
-    period = f"последние {x['days']} дней" if x["days"] else "все записи"
-    await bot.send_message(request["uid"], f"Ссылка на дневник для психолога ({period}), только просмотр:\n{share_view(x)['url']}",
-                           disable_web_page_preview=True)
+    return web.json_response({"ok": True})
+
+
+async def api_share_psykey(request):
+    """Владелец запечатал ключ снимка публичным ключом психолога."""
+    body = await read_json(request, 8192)
+    if not isinstance(body, dict) or not isinstance(body.get("pub"), str):
+        raise web.HTTPBadRequest(text="bad body")
+    sealed = body.get("sealed")
+    try:
+        d = json.loads(sealed) if isinstance(sealed, str) and len(sealed) < 4096 else None
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or d.get("v") != 2 or not all(isinstance(d.get(k), str) for k in ("e", "n", "c")):
+        raise web.HTTPBadRequest(text="bad sealed")
+    if not db.set_psy_key(request["uid"], request.match_info["id"][:16], sealed, body["pub"]):
+        raise web.HTTPConflict(text="viewer key changed")
     return web.json_response({"ok": True})
 
 
@@ -1331,6 +1470,9 @@ def month_grid(y: int, m: int, by_day: dict) -> str:
 
 async def share_page(request):
     headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
+    if db.is_legacy_share(request.match_info["token"][:64]):  # старые ссылки /s/ заменены приглашениями через бота
+        return web.Response(text=SHARE_HTML.replace("{BODY}", f'<p class="empty">{html.escape(LEGACY_TEXT)}</p>').replace("{SUB}", ""),
+                            content_type="text/html", headers=headers, status=410)
     if db.share_fmt(request.match_info["token"][:64]) == 2:  # этап 3: расшифровка в браузере, просмотр считает /api/s
         return web.FileResponse(STATIC / "share.html", headers=headers)
     s = db.open_share(request.match_info["token"][:64])
@@ -1342,12 +1484,17 @@ async def share_page(request):
             await bot.send_message(s["uid"], "👀 Ссылку для психолога только что открыли впервые.")
         except Exception:
             pass
+    return web.Response(text=render_share_html(s), content_type="text/html", headers=headers)
+
+
+def render_share_html(s: dict) -> str:
+    """Страница записей для психолога, собранная сервером (формат 1, без шифрования на устройстве)."""
     if db.is_e2e(s["uid"]):  # записи зашифрованы на устройстве владельца — сервер их показать не может (этап 3)
         page = SHARE_HTML.replace("{BODY}", '<p class="empty">Владелец дневника включил шифрование на устройстве. '
                                             'Попросите у него новую ссылку.</p>').replace("{SUB}", "")
         if db.get_lang(s["uid"]) == "uk":
             page = uk_bot.tr_html(page).replace('<html lang="ru">', '<html lang="uk">')
-        return web.Response(text=page, content_type="text/html", headers=headers)
+        return page
     lang = db.get_lang(s["uid"]) or "ru"
     rows = [e for e in db.list_entries(s["uid"])
             if e.get("kind") in (None, "", "day") and (not s["days"] or e.get("ts", 0) >= (time.time() - s["days"] * 86400) * 1000)]
@@ -1393,7 +1540,7 @@ async def share_page(request):
     page = SHARE_HTML.replace("{SUB}", esc(sub)).replace("{BODY}", body)
     if db.get_lang(s["uid"]) == "uk":
         page = uk_bot.tr_html(page).replace('<html lang="ru">', '<html lang="uk">')
-    return web.Response(text=page, content_type="text/html", headers=headers)
+    return page
 
 
 SHARE_HTML = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1592,6 +1739,10 @@ def make_app() -> web.Application:
     app.router.add_put("/api/shares/{id}", api_share_update)
     app.router.add_get("/api/s/{token}", api_share_public)
     app.router.add_get("/s/{token}", share_page)
+    app.router.add_get("/p/{id}", psy_page)
+    app.router.add_get("/api/psy/{id}", api_psy_get)
+    app.router.add_put("/api/psy/{id}/pub", api_psy_pub)
+    app.router.add_put("/api/shares/{id}/psykey", api_share_psykey)
     app.router.add_post("/api/transcribe", api_transcribe)
     app.router.add_post("/api/pin/recover", api_pin_recover)
     app.router.add_post("/api/trust/invite", api_trust_invite)

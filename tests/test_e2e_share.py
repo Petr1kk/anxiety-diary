@@ -4,7 +4,7 @@
 Проверяет: страница /s/<token>#K открывается без Telegram и расшифровывает данные в браузере;
 без ключа — «Ссылка неполная»; чужой ключ — понятная ошибка; ключ не уходит на сервер;
 первое открытие учитывается (уведомление); печать; новая запись видна после пересборки;
-/send для e2e-ссылки → 409; после закрытия доступа — 404; старые ссылки работают как раньше.
+/send → 410 (приглашения одноразовые); печатная ссылка PDF; после закрытия доступа — 404; старые ссылки работают как раньше.
 """
 import base64
 import hashlib
@@ -58,8 +58,8 @@ def main():
             assert st == 200, st
 
         print("1. Старая ссылка (до E2E) — как раньше")
-        st, old = call(base, ia, "POST", "/api/shares", {"days": 7})
-        ok(st == 200 and old.get("fmt", 1) == 1, "без E2E создаётся обычная ссылка (fmt 1)")
+        st, old = call(base, ia, "POST", "/api/shares", {"days": 7, "print": True})
+        ok(st == 200 and old.get("fmt", 1) == 1, "без E2E печатная ссылка — обычная (fmt 1)")
         st, html = raw_get(old["url"])
         ok(st == 200 and f"{SECRET}-0" in html, "старая ссылка рендерится сервером с данными")
 
@@ -91,10 +91,9 @@ def main():
             print("3. Новая ссылка из приложения")
             apg.evaluate("__app.go('psy')")
             apg.wait_for_timeout(300)
-            apg.click("#shNew")
-            apg.wait_for_function(
-                "(__app.shares||[]).some(x=>x.fmt===2 && __app.shareUrl(x))", timeout=15000)
-            url = apg.evaluate("(()=>{const x=__app.shares.find(x=>x.fmt===2);return __app.shareUrl(x)})()")
+            url = apg.evaluate(
+                "(async()=>{const r=await __app.api('POST','/api/shares',{days:30,expires_days:1,print:true});"
+                "await __app.shareMake(r.id,null,30);return __app.shareUrl({id:r.id,url:r.url,fmt:2})})()")
             ok("#" in url and "/s/" in url, "у ссылки есть ключ после #")
             token = url.split("/s/")[1].split("#")[0]
             key = url.split("#", 1)[1]
@@ -156,32 +155,15 @@ def main():
                 d = py_dec(K, pub["blob"], "ad2|share|" + sid)
                 ok(any(e.get("sit") == f"{SECRET}-1" for e in d.get("entries", [])), "blob = записи")
 
-            print("8. Новая запись видна после пересборки")
-            apg.evaluate(f"__app.saveX('new1', {{ts:{now + 1000}, sit:'НОВАЯ-{SECRET}', level:3}})")
-            apg.wait_for_timeout(3500)
-            pgo(url)
-            ppg.wait_for_selector("body[data-state='ok']", timeout=15000)
-            ok(f"НОВАЯ-{SECRET}" in ppg.inner_text("body"), "новая запись видна психологу")
-
-            print("9. Перезапуск приложения: ключ из key_enc")
-            actx.close()
-            actx, apg, aerrs2 = app_page()
-            if apg.is_visible("#e2eIn"):  # новый контекст = ключа на устройстве нет, вводим код
-                apg.fill("#e2eIn", code)
-                apg.click("#e2eOpen")
-                apg.wait_for_function("!document.querySelector('#e2eM.on')", timeout=30000)
-            apg.wait_for_timeout(1500)
-            apg.evaluate("__app.go('psy')")
-            u2 = apg.evaluate(
-                "(async()=>{for(let i=0;i<40;i++){const x=(__app.shares||[]).find(x=>x.fmt===2);"
-                "if(x&&__app.shareUrl(x))return __app.shareUrl(x);await new Promise(r=>setTimeout(r,250))}return ''})()")
-            ok(u2 == url, "после перезапуска ссылка та же (ключ восстановлен из key_enc)" + ("" if u2 == url else f" [{u2[:60]!r} vs {url[:60]!r}]"))
-            ok(not aerrs and not aerrs2, "приложение без ошибок JS: " + "; ".join(aerrs + aerrs2)[:200])
+            print("8. Печатная ссылка не попадает в список доступов")
+            n = apg.evaluate("(__app.shares||[]).filter(x=>x.fmt===2).length")
+            ok(n == 0, f"в списке нет печатной ссылки ({n})")
+            ok(not aerrs, "приложение без ошибок JS: " + "; ".join(aerrs)[:200])
 
             print("10. Ограничения сервера")
             if sid:
                 st, _ = call(base, ia, "POST", f"/api/shares/{sid}/send", {})
-                ok(st == 409, f"/send для e2e-ссылки → 409 (получено {st})")
+                ok(st == 410, f"/send → 410 (получено {st})")
                 st, _ = call(base, "", "PUT", f"/api/shares/{sid}", {"blob": "x"})
                 ok(st in (401, 403, 404), f"PUT без авторизации отклонён ({st})")
                 st, _ = call(base, ia, "PUT", f"/api/shares/{sid}", {})

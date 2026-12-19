@@ -184,6 +184,20 @@ class DB:
                 self.conn.execute(f"ALTER TABLE shares ADD COLUMN {col}")
             except sqlite3.OperationalError:
                 pass
+        # приглашение психолога через бота (19.12): доступ привязан к одному Telegram-аккаунту.
+        # legacy=1 — старые ссылки /s/<token>, их больше не открываем (метка ставится один раз)
+        for col in ("inv TEXT", "inv_exp INTEGER", "state TEXT", "viewer_h TEXT", "viewer TEXT",
+                    "viewer_name TEXT", "viewer_pub TEXT", "psy_key TEXT"):
+            try:
+                self.conn.execute(f"ALTER TABLE shares ADD COLUMN {col}")
+            except sqlite3.OperationalError:
+                pass
+        try:
+            self.conn.execute("ALTER TABLE shares ADD COLUMN legacy INTEGER NOT NULL DEFAULT 0")
+            self.conn.execute("UPDATE shares SET legacy=1")
+        except sqlite3.OperationalError:
+            pass
+        self.conn.execute("CREATE INDEX IF NOT EXISTS shares_inv ON shares(inv)")
         self.conn.commit()
         self._check_key()
 
@@ -508,13 +522,23 @@ class DB:
 
     # --- ссылки для психолога
     def add_share(self, uid: int, token: str, days: int, expires: int | None,
-                  fmt: int = 1, key_enc: str | None = None, blob: str | None = None) -> str:
+                  fmt: int = 1, key_enc: str | None = None, blob: str | None = None,
+                  invite: str | None = None) -> str:
+        """invite — одноразовый код приглашения психолога (храним только хеш)."""
         h = self.h(uid)
         sid = hashlib.sha256(token.encode()).hexdigest()
-        self.conn.execute("INSERT INTO shares(sid, h, token, days, created, expires, fmt, key_enc, blob) "
-                          "VALUES(?,?,?,?,?,?,?,?,?)",
-                          (sid, h, self._enc(token, "share:" + h), days, int(time.time()), expires,
-                           fmt, key_enc, blob))
+        now = int(time.time())
+        inv = inv_exp = state = None
+        if invite:
+            inv = hashlib.sha256(invite.encode()).hexdigest()
+            inv_exp = now + self.PSY_INVITE_TTL
+            if expires:
+                inv_exp = min(inv_exp, expires)
+            state = "pending"
+        self.conn.execute("INSERT INTO shares(sid, h, token, days, created, expires, fmt, key_enc, blob, "
+                          "inv, inv_exp, state) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (sid, h, self._enc(token, "share:" + h), days, now, expires,
+                           fmt, key_enc, blob, inv, inv_exp, state))
         self.conn.commit()
         return sid[:16]
 
@@ -529,11 +553,110 @@ class DB:
         self.conn.commit()
         return cur.rowcount > 0
 
+    PSY_INVITE_TTL = 3 * 86400
+
+    def _psy_row(self, code: str):
+        inv = hashlib.sha256(code.encode()).hexdigest()
+        return self.conn.execute("SELECT s.*, u.chat FROM shares s JOIN users u ON u.h=s.h WHERE s.inv=?",
+                                 (inv,)).fetchone()
+
+    def find_psy_invite(self, code: str) -> dict | None:
+        """Живое (ждёт ответа, не истекло) приглашение психолога по коду из deep-link."""
+        r = self._psy_row(code)
+        now = time.time()
+        if not r or r["state"] != "pending" or (r["inv_exp"] and r["inv_exp"] < now) \
+                or (r["expires"] and r["expires"] < now):
+            return None
+        return {"id": r["sid"][:16], "h": r["h"], "uid": self._dec(r["chat"], "chat:" + r["h"]),
+                "days": r["days"], "expires": r["expires"]}
+
+    def accept_psy_invite(self, code: str, viewer_uid: int, name: str) -> dict | None:
+        """Атомарно: приглашение сгорает, доступ привязывается к Telegram id психолога."""
+        inv = self.find_psy_invite(code)
+        if not inv or inv["uid"] == viewer_uid:
+            return None
+        sid_like = inv["id"]
+        cur = self.conn.execute(
+            "UPDATE shares SET state='accepted', inv=NULL, inv_exp=NULL, viewer_h=?, viewer=?, viewer_name=? "
+            "WHERE inv=? AND state='pending' AND inv_exp>=?",
+            (self.h(viewer_uid), self._enc(viewer_uid, "vchat:" + sid_like),
+             self._enc((name or "")[:64], "vname:" + sid_like),
+             hashlib.sha256(code.encode()).hexdigest(), int(time.time())))
+        self.conn.commit()
+        return inv if cur.rowcount else None
+
+    def decline_psy_invite(self, code: str) -> dict | None:
+        inv = self.find_psy_invite(code)
+        if not inv:
+            return None
+        cur = self.conn.execute("UPDATE shares SET state='declined', inv=NULL, inv_exp=NULL "
+                                "WHERE inv=? AND state='pending'", (hashlib.sha256(code.encode()).hexdigest(),))
+        self.conn.commit()
+        return inv if cur.rowcount else None
+
+    def _psy_viewer_row(self, short_id: str, viewer_uid: int):
+        r = self.conn.execute("SELECT s.*, u.chat FROM shares s JOIN users u ON u.h=s.h "
+                              "WHERE substr(s.sid,1,16)=? AND s.viewer_h=? AND s.state='accepted' AND s.legacy=0",
+                              (short_id, self.h(viewer_uid))).fetchone()
+        if not r or (r["expires"] and r["expires"] < time.time()):
+            return None
+        return r
+
+    def psy_share(self, short_id: str, viewer_uid: int, mark: bool = True) -> dict | None:
+        """Данные доступа для привязанного психолога (чужой аккаунт — None)."""
+        r = self._psy_viewer_row(short_id, viewer_uid)
+        if not r:
+            return None
+        if mark:
+            self.conn.execute("UPDATE shares SET views=views+1, last_view=? WHERE sid=?",
+                              (int(time.time()), r["sid"]))
+            self.conn.commit()
+        return {"h": r["h"], "uid": self._dec(r["chat"], "chat:" + r["h"]), "days": r["days"],
+                "first_view": r["views"] == 0, "expires": r["expires"], "fmt": r["fmt"], "blob": r["blob"],
+                "id": short_id, "viewer_pub": r["viewer_pub"], "psy_key": r["psy_key"]}
+
+    def psy_shares_of(self, viewer_uid: int) -> list[str]:
+        vh = self.h(viewer_uid)
+        now = time.time()
+        return [r["sid"][:16] for r in self.conn.execute(
+            "SELECT sid, expires FROM shares WHERE viewer_h=? AND state='accepted' AND legacy=0 "
+            "ORDER BY created DESC", (vh,)).fetchall() if not (r["expires"] and r["expires"] < now)]
+
+    def set_viewer_pub(self, short_id: str, viewer_uid: int, pub: str) -> bool:
+        """Психолог прислал открытый ключ своего устройства; старый запечатанный ключ сбрасываем."""
+        r = self._psy_viewer_row(short_id, viewer_uid)
+        if not r:
+            return False
+        if r["viewer_pub"] == pub:
+            return True
+        self.conn.execute("UPDATE shares SET viewer_pub=?, psy_key=NULL WHERE sid=?", (pub, r["sid"]))
+        self.conn.commit()
+        return True
+
+    def set_psy_key(self, uid: int, short_id: str, sealed: str, pub: str) -> bool:
+        """Владелец запечатал ключ снимка под открытый ключ психолога (только под текущий)."""
+        cur = self.conn.execute("UPDATE shares SET psy_key=? WHERE h=? AND substr(sid,1,16)=? "
+                                "AND state='accepted' AND viewer_pub=?", (sealed, self.h(uid), short_id, pub))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def share_viewer_chat(self, uid: int, short_id: str) -> int | None:
+        r = self.conn.execute("SELECT sid, viewer, state FROM shares WHERE h=? AND substr(sid,1,16)=?",
+                              (self.h(uid), short_id)).fetchone()
+        if not r or r["state"] != "accepted" or not r["viewer"]:
+            return None
+        return self._dec(r["viewer"], "vchat:" + r["sid"][:16])
+
+    def is_legacy_share(self, token: str) -> bool:
+        sid = hashlib.sha256(token.encode()).hexdigest()
+        r = self.conn.execute("SELECT legacy FROM shares WHERE sid=?", (sid,)).fetchone()
+        return bool(r and r["legacy"])
+
     def share_fmt(self, token: str) -> int | None:
         """Формат живой ссылки без отметки просмотра (None — нет или истекла)."""
         sid = hashlib.sha256(token.encode()).hexdigest()
-        r = self.conn.execute("SELECT fmt, expires FROM shares WHERE sid=?", (sid,)).fetchone()
-        if not r or (r["expires"] and r["expires"] < time.time()):
+        r = self.conn.execute("SELECT fmt, expires, legacy, state FROM shares WHERE sid=?", (sid,)).fetchone()
+        if not r or r["legacy"] or r["state"] or (r["expires"] and r["expires"] < time.time()):
             return None
         return r["fmt"]
 
@@ -543,9 +666,15 @@ class DB:
         for r in self.conn.execute("SELECT * FROM shares WHERE h=? ORDER BY created DESC", (h,)).fetchall():
             if r["expires"] and r["expires"] < time.time():
                 continue
+            if not r["state"] and not r["legacy"]:  # суточная ссылка для PDF владельца — в списке не показываем
+                continue
             out.append({"id": r["sid"][:16], "token": self._dec(r["token"], "share:" + h), "days": r["days"],
                         "created": r["created"], "expires": r["expires"], "views": r["views"],
-                        "last_view": r["last_view"], "fmt": r["fmt"], "key_enc": r["key_enc"]})
+                        "last_view": r["last_view"], "fmt": r["fmt"], "key_enc": r["key_enc"],
+                        "state": r["state"], "legacy": bool(r["legacy"]), "inv_exp": r["inv_exp"],
+                        "viewer_name": self._dec(r["viewer_name"], "vname:" + r["sid"][:16])
+                        if r["viewer_name"] else None,
+                        "viewer_pub": r["viewer_pub"], "has_psy_key": bool(r["psy_key"])})
         return out
 
     def delete_share(self, uid: int, short_id: str) -> None:
@@ -556,7 +685,7 @@ class DB:
         """По токену из ссылки: владелец (псевдоним + chat id), период. Отмечает просмотр."""
         sid = hashlib.sha256(token.encode()).hexdigest()
         r = self.conn.execute("SELECT s.*, u.chat FROM shares s JOIN users u ON u.h=s.h WHERE s.sid=?", (sid,)).fetchone()
-        if not r or (r["expires"] and r["expires"] < time.time()):
+        if not r or r["legacy"] or r["state"] or (r["expires"] and r["expires"] < time.time()):
             return None
         self.conn.execute("UPDATE shares SET views=views+1, last_view=? WHERE sid=?", (int(time.time()), sid))
         self.conn.commit()

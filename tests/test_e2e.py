@@ -41,7 +41,7 @@ def start(port, db_path):
     env = {**os.environ, "BOT_TOKEN": TOKEN, "DB_PATH": db_path, "PORT": str(port), "MASTER_KEY": MK,
            "WEBAPP_URL": f"http://127.0.0.1:{port}", "ADMIN_IDS": str(ADMIN), "NO_PROXY": "*", "no_proxy": "*"}
     env.pop("E2E_USERS", None)
-    code = ("import sys;sys.path.insert(0,'app');import main;from aiohttp import web;"
+    code = ("import sys;sys.path.insert(0,'app');import main;main.BOT_USERNAME='testbot';from aiohttp import web;"
             f"web.run_app(main.make_app(),host='127.0.0.1',port={port},print=None)")
     p = subprocess.Popen([sys.executable, "-c", code], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     import socket
@@ -112,7 +112,7 @@ def main() -> int:
                 st, _ = call(base, init, "PUT", f"/api/entries/e{i}", {"ts": now - i * 60000, "sit": f"{SECRET}-{i}", "level": 4 + i, "open": i == 0})
                 assert st == 200, st
             call(base, init, "PUT", "/api/quick", QUICK)
-        _, sh = call(base, ia, "POST", "/api/shares", {"days": 30, "expires_days": 30})
+        _, sh = call(base, ia, "POST", "/api/shares", {"days": 30, "expires_days": 30, "print": True})
         share_url = sh["url"]
         with urllib.request.urlopen(share_url) as r:
             ok(SECRET in r.read().decode(), "ссылка для психолога до перехода показывает записи")
@@ -213,7 +213,7 @@ def main() -> int:
             st, _ = call(base, ia, "PUT", "/api/entries/e9", {"ts": now, "sit": "plain"})
             ok(st == 409, "PUT открытым текстом от E2E-пользователя → 409")
             st, r = call(base, ia, "POST", "/api/shares", {"days": 7})
-            ok(st == 200 and r.get("fmt") == 2, "ссылка для психолога у E2E создаётся в новом формате (fmt=2, этап 3)")
+            ok(st == 200 and r.get("fmt") == 2 and "start=psy_" in r.get("invite", ""), "приглашение для психолога у E2E создаётся в новом формате (fmt=2, этап 3)")
             d.put_entry(ADMIN, "bot1", {"ts": now + 1, "sit": "из бота " + SECRET, "open": True})  # как делает бот
             pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")  # как при возврате в приложение
             pg.wait_for_timeout(1500)

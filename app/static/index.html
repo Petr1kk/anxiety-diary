@@ -1132,23 +1132,24 @@ function renderSec(){
   const per=d=>d?`последние ${d} дней`:"все записи";
   const exp=x=>x.expires?`до ${new Date(x.expires*1000).toLocaleDateString("ru-RU",{day:"numeric",month:"short"})}`:"бессрочно";
   const seen=x=>x.views?`открывали ${x.views} раз, последний — ${fmt(x.last_view*1000)}`:"ещё не открывали";
-  $("shList").innerHTML=shares.map(x=>`<div class="shi" data-id="${esc(x.id)}"><b>Психолог · ${esc(per(x.days))}</b><span class="note">${esc(exp(x))} · ${esc(seen(x))}</span><div class="row"><button class="ghost" type="button" data-s="copy">Скопировать</button>${x.fmt===2?`<button class="ghost" type="button" data-s="tg">Поделиться</button>`:`<button class="ghost" type="button" data-s="send">В чат</button>`}<button class="ghost" type="button" data-s="del">Закрыть доступ</button></div></div>`).join("")}
+  const st=x=>x.legacy?"старая ссылка — больше не работает, закрой её":x.state==="pending"?`ждёт ответа психолога${x.inv_exp?" до "+new Date(x.inv_exp*1000).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}):""}`:x.state==="accepted"?`принял(а): ${x.viewer_name||"психолог"}${x.fmt===2&&!x.has_psy_key?" · готовлю доступ":""}`:x.state==="declined"?"отказался(ась)":"";
+  $("shList").innerHTML=shares.map(x=>`<div class="shi" data-id="${esc(x.id)}"><b>Психолог · ${esc(per(x.days))}</b><span class="note">${esc(st(x))}</span><span class="note">${esc(exp(x))} · ${esc(seen(x))}</span><div class="row">${x.state==="pending"&&x.invite?`<button class="ghost" type="button" data-s="tg">Переслать приглашение</button>`:""}<button class="ghost" type="button" data-s="del">Закрыть доступ</button></div></div>`).join("")}
 $("pinBtns").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
   if(b.dataset.p==="set"){showLock("set1");return}
   try{await api("DELETE","/api/pin");pinOn=false;if(!e2eOn){trusted=null;invitePending=false}renderTrust();pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}renderSec();flash("PIN-код убран")}catch(e){flash("Не получилось")}};
 const segVal=id=>+$(id).querySelector('[aria-pressed=true]').dataset.v;
 ["shDays","shExp"].forEach(id=>$(id).onclick=ev=>{const b=ev.target.closest("button");if(!b)return;$(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+const psyFwd=inv=>{const tg=window.Telegram&&Telegram.WebApp,su="https://t.me/share/url?url="+encodeURIComponent(inv);if(tg&&tg.openTelegramLink)tg.openTelegramLink(su);else window.open(su,"_blank")};
 $("shNew").onclick=async()=>{if(!online){flash("Открой дневник через бота");return}$("shNew").disabled=true;
-  try{const r=await api("POST","/api/shares",{days:segVal("shDays"),expires_days:segVal("shExp")});let u=r.url;
-    if(r.fmt===2)u=r.url+"#"+b64u(await shareMake(r.id,null,segVal("shDays")));await load();
-    try{await navigator.clipboard.writeText(u);flash("Ссылка создана и скопирована ✓")}catch(e){flash("Ссылка создана ✓")}}
-  catch(e){flash(e.status===400?"Слишком много ссылок — закрой ненужные":"Не получилось создать ссылку")}$("shNew").disabled=false};
+  try{const r=await api("POST","/api/shares",{days:segVal("shDays"),expires_days:segVal("shExp")});
+    if(r.fmt===2)await shareMake(r.id,null,segVal("shDays"));await load();
+    const x=shares.find(s=>s.id===r.id);if(x)x.invite=r.invite;renderSec();
+    try{await navigator.clipboard.writeText(r.invite)}catch(e){}
+    flash("Приглашение создано — оно в чате с ботом, перешли его психологу");psyFwd(r.invite)}
+  catch(e){flash(e.status===400?"Слишком много доступов — закрой ненужные":e.status===503?"Приглашения сейчас недоступны":"Не получилось создать приглашение")}$("shNew").disabled=false};
 let delShare=null;
 $("shList").onclick=async ev=>{const b=ev.target.closest("button[data-s]");if(!b)return;const id=b.closest(".shi").dataset.id;const x=shares.find(s=>s.id===id);if(!x)return;
-  if(b.dataset.s==="copy"||b.dataset.s==="tg"){if(x.fmt===2&&!shareKeys[id]){try{await shareMake(id,x.key_enc,x.days)}catch(e){flash("Не получилось подготовить ссылку");return}}const u=shareUrl(x);
-    if(b.dataset.s==="tg"){const tg=window.Telegram&&Telegram.WebApp,su="https://t.me/share/url?url="+encodeURIComponent(u);if(tg&&tg.openTelegramLink)tg.openTelegramLink(su);else window.open(su,"_blank");return}
-    try{await navigator.clipboard.writeText(u);flash("Ссылка скопирована")}catch(e){flash("Не получилось скопировать")}}
-  else if(b.dataset.s==="send"){try{await api("POST",`/api/shares/${id}/send`);flash("Ссылка в чате с ботом — перешли психологу")}catch(e){flash("Не получилось отправить")}}
+  if(b.dataset.s==="tg"){if(x.invite)psyFwd(x.invite);return}
   else if(delShare!==id){delShare=id;b.textContent="Точно закрыть?";setTimeout(()=>{if(delShare===id){delShare=null;renderSec()}},4000)}
   else{delShare=null;try{await api("DELETE",`/api/shares/${id}`);shares=shares.filter(s=>s.id!==id);renderSec();flash("Доступ закрыт")}catch(e){flash("Не получилось")}}};
 
@@ -1402,8 +1403,11 @@ async function shareMake(id,keyEnc,days){
   const blob=await E.enc(await E.importDek(K),{days:days||0,lang:LG,entries:all},"ad2|share|"+id);
   const body={blob};if(ke)body.key_enc=ke;
   await api("PUT","/api/shares/"+encodeURIComponent(id),body);shareKeys[id]=K;return K}
+async function psySeal(x,K){if(!x.viewer_pub||x.has_psy_key)return;
+  const sealed=await E.seal(x.viewer_pub,{k:E.b64(K)},"ad2|psykey|"+x.id);
+  await api("PUT",`/api/shares/${encodeURIComponent(x.id)}/psykey`,{pub:x.viewer_pub,sealed});x.has_psy_key=true}
 async function shareRefresh(){if(!e2eOn||!dek||!online)return;if(shareBusy)return shareBusy;
-  shareBusy=(async()=>{for(const x of shares.filter(s=>s.fmt===2)){try{await shareMake(x.id,x.key_enc,x.days)}catch(e){}}})();
+  shareBusy=(async()=>{for(const x of shares.filter(s=>s.fmt===2&&!s.legacy&&s.state!=="declined")){try{const K=await shareMake(x.id,x.key_enc,x.days);await psySeal(x,K)}catch(e){}}})();
   try{await shareBusy}finally{shareBusy=null}renderSec()}
 function shareSoon(){clearTimeout(shareT);shareT=setTimeout(()=>{shareRefresh()},1500)}
 window.__app={shareMake,shareUrl,get shares(){return shares},get entries(){return entries},get xtra(){return xtra},saveX,delX,LG,LS,EMO,emoName,trigName,needName,okName,scalesOf,toneOf,trigOf,needOf,sclStr,dayKey,plural,defEmo,go,renderV2,setEmo0:v=>{emo0=v},get cur(){return cur},get editing(){return !!editId},get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
@@ -1757,7 +1761,7 @@ $("defEmo").onclick=async ev=>{const b=ev.target.closest("[data-e]");if(!b)retur
 /* ---------- PDF для психолога ---------- */
 document.querySelector(".psyl").addEventListener("click",()=>setTimeout(()=>{const b=$("shareBox");b&&b.scrollIntoView({block:"start",behavior:"smooth"})},80));
 $("pdfB").onclick=async()=>{if(!A.online){A.go("psy");return}$("pdfB").disabled=true;
-  try{const r=await A.api("POST","/api/shares",{days:30,expires_days:1});const tg=window.Telegram&&Telegram.WebApp;let u=r.url;
+  try{const r=await A.api("POST","/api/shares",{days:30,expires_days:1,print:true});const tg=window.Telegram&&Telegram.WebApp;let u=r.url;
     if(r.fmt===2){await A.shareMake(r.id,null,30);u=A.shareUrl({id:r.id,url:r.url,fmt:2})}
     if(tg&&tg.openLink)tg.openLink(u);else window.open(u,"_blank");A.flash("Открыл таблицу — нажми там «Распечатать / PDF». Ссылка живёт сутки")}
   catch(e){A.flash(e&&e.status===400?"Слишком много ссылок — закрой старые в разделе «Психологу»":"Не получилось — попробуй в разделе «Психологу»")}

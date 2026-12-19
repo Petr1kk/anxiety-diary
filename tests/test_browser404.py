@@ -87,7 +87,7 @@ def main() -> int:
         hdr = {"X-Telegram-Init-Data": init, "Content-Type": "application/json"}
         st, body, _ = req(base, "/api/state", headers=hdr)
         ok(st == 200, f"/api/state с подписью → 200 ({st})")
-        st, body, _ = req(base, "/api/shares", "POST", hdr, json.dumps({"days": 30, "expires_days": 1}).encode())
+        st, body, _ = req(base, "/api/shares", "POST", hdr, json.dumps({"days": 30, "expires_days": 1, "print": True}).encode())
         share = json.loads(body).get("url", "") if st == 200 else ""
         ok(bool(share), f"ссылка психолога создана ({st})")
         if share:

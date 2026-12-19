@@ -75,6 +75,38 @@
     const k = await C.deriveKey({ name: "HKDF", hash: "SHA-256", salt: eph, info: te.encode("ad2-inbox") }, hk, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
     return JSON.parse(td.decode(await C.decrypt({ name: "AES-GCM", iv: unb64(o.n), additionalData: te.encode(aad) }, k, unb64(o.c))));
   }
+  // запечатать объект для чужого открытого ключа (владелец → психолог): то же, что делает сервер для «замка»
+  async function seal(pubB64, obj, aad) {
+    const pub = await C.importKey("raw", unb64(pubB64), { name: "ECDH", namedCurve: "P-256" }, false, []);
+    const e = await C.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    const eph = new Uint8Array(await C.exportKey("raw", e.publicKey));
+    const shared = await C.deriveBits({ name: "ECDH", public: pub }, e.privateKey, 256);
+    const hk = await C.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
+    const k = await C.deriveKey({ name: "HKDF", hash: "SHA-256", salt: eph, info: te.encode("ad2-inbox") }, hk, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+    const n = rnd(12);
+    const c = await C.encrypt({ name: "AES-GCM", iv: n, additionalData: te.encode(aad) }, k, te.encode(JSON.stringify(obj)));
+    return JSON.stringify({ v: 2, e: b64(eph), n: b64(n), c: b64(new Uint8Array(c)) });
+  }
+  // ключ психолога для одного доступа: приватный не извлекается и живёт только в IndexedDB его устройства
+  async function viewerKey(id) {
+    const open = () => new Promise((ok, no) => {
+      const r = indexedDB.open("ad2-psy", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("k");
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    });
+    const tx = (db, mode, f) => new Promise((ok, no) => {
+      const t = db.transaction("k", mode), q = f(t.objectStore("k"));
+      t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error);
+    });
+    const db = await open();
+    let rec = await tx(db, "readonly", s => s.get(id));
+    if (!rec) {
+      const p = await C.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+      rec = { priv: p.privateKey, pub: b64(new Uint8Array(await C.exportKey("raw", p.publicKey))) };
+      await tx(db, "readwrite", s => s.put(rec, id));
+    }
+    return rec;
+  }
   // проверка, что ключ подходит именно к этому аккаунту
   async function check(key, priv_enc) { await decRaw(key, priv_enc, "ad2|privkey"); return true }
 
@@ -120,6 +152,6 @@
     },
   };
 
-  window.E2E = { ITER, CROCK, codeGen, codeNorm, codeFmt, wrap, unwrap, resetToken, importDek, enc, dec, newLock, lockKey, openSealed, check, BadCode, store, b64, unb64, rnd,
+  window.E2E = { ITER, CROCK, codeGen, codeNorm, codeFmt, wrap, unwrap, resetToken, importDek, enc, dec, newLock, lockKey, openSealed, seal, viewerKey, check, BadCode, store, b64, unb64, rnd,
     entryAad: id => "ad2|entry|" + id, inboxAad: id => "ad2|inbox|" + id, QUICK: "ad2|quick" };
 })();
