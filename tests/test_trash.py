@@ -85,7 +85,7 @@ def api(base, db_path):
 
     # психолог: удалённая не видна
     call(base, ia, "DELETE", "/api/entries/e2")
-    st, r = call(base, ia, "POST", "/api/shares", {"days": 30, "expires_days": 30})
+    st, r = call(base, ia, "POST", "/api/shares", {"days": 30, "expires_days": 30, "print": True})
     ok(st == 200 and r.get("url"), "ссылка психологу создана")
     if r.get("url"):
         html = urllib.request.urlopen(r["url"], timeout=10).read().decode()
