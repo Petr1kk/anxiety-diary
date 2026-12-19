@@ -1073,6 +1073,63 @@ async def api_send_report(request):
     return web.json_response({"ok": True})
 
 
+# ---- «Сохранить на устройство»: Telegram.WebApp.downloadFile умеет качать только по https-ссылке,
+# поэтому готовый файл (собран в браузере) кладём в память на пару минут. Сервер его не читает,
+# на диск не пишет; ссылка случайная, живёт DL_TTL секунд.
+DL_TTL = 300
+DL_MAX_FILE = 15 * 1024 * 1024
+DL_MAX_TOTAL = 60 * 1024 * 1024
+DL_PER_USER = 3
+DL_FILES: dict[str, tuple[int, float, str, str, bytes]] = {}  # tok -> (uid, expires, name, ctype, data)
+DL_TYPES = {"png": "image/png", "csv": "text/csv; charset=utf-8"}
+
+
+def dl_gc(now: float | None = None) -> None:
+    now = now or time.time()
+    for t in [t for t, v in DL_FILES.items() if v[1] < now]:
+        DL_FILES.pop(t, None)
+
+
+def dl_safe_name(name: str) -> str:
+    base = "".join(c for c in (name or "") if c.isalnum() or c in "-_.")
+    while ".." in base:
+        base = base.replace("..", ".")
+    base = base[:80].strip(".") or "report.png"
+    return base if base.rsplit(".", 1)[-1].lower() in DL_TYPES else base + ".png"
+
+
+async def api_dl_put(request):
+    uid = request["uid"]
+    reader = await request.multipart()
+    field = await reader.next()
+    if field is None or field.name != "file":
+        raise web.HTTPBadRequest(text="no file")
+    data = await field.read(decode=False)
+    if len(data) > DL_MAX_FILE:
+        raise web.HTTPRequestEntityTooLarge(max_size=DL_MAX_FILE, actual_size=len(data))
+    name = dl_safe_name(field.filename or "")
+    dl_gc()
+    mine = sorted((v[1], t) for t, v in DL_FILES.items() if v[0] == uid)
+    for _, t in mine[:max(0, len(mine) - DL_PER_USER + 1)]:
+        DL_FILES.pop(t, None)
+    while DL_FILES and sum(len(v[4]) for v in DL_FILES.values()) + len(data) > DL_MAX_TOTAL:
+        DL_FILES.pop(min(DL_FILES, key=lambda t: DL_FILES[t][1]), None)
+    tok = secrets.token_urlsafe(24)
+    DL_FILES[tok] = (uid, time.time() + DL_TTL, name, DL_TYPES[name.rsplit(".", 1)[-1].lower()], data)
+    return web.json_response({"ok": True, "path": f"/dl/{tok}/{name}", "name": name, "ttl": DL_TTL})
+
+
+async def dl_get(request):
+    dl_gc()
+    v = DL_FILES.get(request.match_info["token"])
+    if not v:
+        raise web.HTTPNotFound()
+    _, _, name, ctype, data = v
+    return web.Response(body=data, headers={
+        "Content-Type": ctype, "Content-Disposition": f'attachment; filename="{name}"',
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
 async def api_send_voice(request):
     uid = request["uid"]
     if db.is_e2e(uid):  # сервер не читает запись: file_id и время присылает приложение
@@ -1523,6 +1580,8 @@ def make_app() -> web.Application:
     app.router.add_put("/api/settings", api_settings)
     app.router.add_post("/api/import", api_import)
     app.router.add_post("/api/send/report", api_send_report)
+    app.router.add_post("/api/dl", api_dl_put)
+    app.router.add_get("/dl/{token}/{name}", dl_get)
     app.router.add_post("/api/voice/{id}/{idx}", api_send_voice)
     app.router.add_post("/api/pin/unlock", api_pin_unlock)
     app.router.add_put("/api/pin", api_pin_set)

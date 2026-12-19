@@ -390,7 +390,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
     <b>Отчёт</b>
     <p style="margin-top:4px">Бот пришлёт отчёт тебе в чат — оттуда пересылаешь психологу.</p>
     <div class="seg" id="seg"><button type="button" data-d="7" aria-pressed="true">7 дней</button><button type="button" data-d="14" aria-pressed="false">14 дней</button><button type="button" data-d="0" aria-pressed="false">Всё</button></div>
-    <div class="row"><button class="ghost prim" id="imgB" type="button">Картинкой в чат</button><button class="ghost" id="copyB" type="button">Скопировать текстом</button><button class="ghost" id="csvB" type="button">Таблица в чат</button></div>
+    <div class="row"><button class="ghost prim" id="imgB" type="button">Картинкой в чат</button><button class="ghost" id="copyB" type="button">Скопировать текстом</button><button class="ghost" id="csvB" type="button">Таблица в чат</button><button class="ghost" id="saveB" type="button">Сохранить на устройство</button></div>
   </div>
   <div class="rep" id="shareBox" style="margin-top:12px">
     <b>Ссылка «только просмотр»</b>
@@ -958,6 +958,12 @@ const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth(
 $("imgB").onclick=async()=>{if(!period().length){flash("Нет записей за этот период");return}if(!online){flash("Открой дневник через бота");return}$("imgB").disabled=true;
   try{const b=await reportBlob();await sendFile(b,`dnevnik-trevogi-${stamp()}.png`,`Дневник тревоги ${rangeName()}`);flash("Отчёт в чате с ботом ✓")}catch(e){flash("Не получилось отправить")}$("imgB").disabled=false};
 $("csvB").onclick=async()=>{if(!period().length){flash("Нет записей за этот период");return}if(!online){flash("Открой дневник через бота");return}
+// сохранить на устройство: файл собран в браузере; Telegram 8.0+ качает его по временной ссылке, иначе «Поделиться» или обычная загрузка
+function tgDownload(url,name){return new Promise(res=>{try{TG.downloadFile({url,file_name:name},ok=>res(ok!==false))}catch(e){res(null)}})}
+async function saveFile(blob,name){if(online&&TG&&TG.downloadFile&&TG.isVersionAtLeast&&TG.isVersionAtLeast("8.0")){try{const fd=new FormData();fd.append("file",blob,name);const r=await api("POST","/api/dl",fd,true);const ok=await tgDownload(location.origin+r.path,name);if(ok!==null)return ok?"tg":"cancel"}catch(e){if(e&&e.message==="locked")throw e}}
+try{const f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return"share"}}catch(e){if(e&&e.name==="AbortError")return"cancel"}
+const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return"link"}
+$("saveB").onclick=async()=>{if(!period().length){flash("Нет записей за этот период");return}$("saveB").disabled=true;try{const b=await reportBlob();const how=await saveFile(b,`dnevnik-trevogi-${stamp()}.png`);if(how!=="cancel")flash(how==="tg"?"Файл сохранён ✓":"Файл готов ✓")}catch(e){flash("Не получилось сохранить файл")}$("saveB").disabled=false};
   try{await sendFile(new Blob([asCsv()],{type:"text/csv"}),`dnevnik-trevogi-${stamp()}.csv`,`Таблица ${rangeName()}`);flash("Таблица в чате с ботом ✓")}catch(e){flash("Не получилось отправить")}};
 // настройки
 function setRem(on){$("remB").setAttribute("aria-pressed",on);$("remB").textContent=on?"Вкл":"Выкл";$("remB").classList.toggle("prim",on)}
