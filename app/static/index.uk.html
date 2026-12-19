@@ -557,11 +557,14 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 </style>
 <div id="recM" role="dialog" aria-modal="true" aria-labelledby="recH"><div class="fin-in" style="text-align:center">
   <h2 id="recH">Говори</h2>
-  <p class="note" id="recSt">Натисни на кнопку й говори. Звук не зберігається — лише текст.</p>
+  <p class="note" id="recSt" aria-live="polite">Натисни на кнопку й говори. Звук не зберігається — лише текст.</p>
   <button type="button" id="recBtn" aria-label="Почати запис"><span></span></button>
   <div id="recT">0:00</div>
-  <div class="row" style="margin-top:14px"><button class="save" type="button" id="recDone" disabled>Готово — розшифрувати</button><button class="ghost" type="button" id="recNo">Скасувати</button></div>
+  <div id="recBusy" role="status" hidden><span class="rspin" aria-hidden="true"></span><span>Триває розшифрування…</span></div>
+  <div class="row" style="margin-top:14px"><button class="save" type="button" id="recDone" disabled>Готово — розшифрувати</button><button class="save" type="button" id="recRetry" hidden>Повторити</button><button class="ghost" type="button" id="recNo">Скасувати</button></div>
+  <p class="note" id="recHint" hidden>Вікно можна закрити — розшифрування продовжиться, текст сам потрапить у запис.</p>
 </div></div>
+<div id="recP" role="status" aria-live="polite" hidden><span class="rspin" id="recPS" aria-hidden="true"></span><span id="recPT">Розшифрування… 0%</span><button type="button" id="recPR" hidden>Повторити</button><button type="button" id="recPX" aria-label="Закрити" hidden>×</button></div>
 <style>
 #recM{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:14;display:none;align-items:flex-end;justify-content:center}#recM.on{display:flex}
 #recBtn{width:96px;height:96px;border-radius:50%;border:0;background:var(--g);margin:10px auto 6px;display:grid;place-items:center;cursor:pointer}
@@ -571,19 +574,57 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 #recT{font:700 22px/1.2 system-ui;font-variant-numeric:tabular-nums}
 #recM .row .save,#recM .row .ghost{flex:1;min-height:48px}
 .dict{margin-top:8px;width:100%;min-height:44px}
+#recBusy{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-weight:600;color:var(--g)}#recBusy[hidden]{display:none}
+#recHint{margin:10px 0 0;font-size:13px}
+.rspin{width:16px;height:16px;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rspin .8s linear infinite}
+@keyframes rspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rspin{animation-duration:2.4s}}
+#recP{position:fixed;left:12px;right:12px;bottom:calc(124px + env(safe-area-inset-bottom));z-index:10;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--card);color:var(--ink,inherit);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:14px}
+#recP[hidden]{display:none}
+#recP .rspin{color:var(--g)}#recP.err .rspin,#recP.ok .rspin{display:none}
+#recP.ok #recPT::before{content:"✓ ";color:var(--g);font-weight:700}
+#recPT{flex:1;min-width:0;line-height:1.3}
+#recPR{flex:none;border:0;border-radius:10px;padding:8px 12px;background:var(--g);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+#recPX{flex:none;border:0;background:none;color:inherit;font-size:22px;line-height:1;padding:2px 6px;cursor:pointer;opacity:.7}
+body.kb-open #recP{bottom:56px}
 </style>
 <script>
-/* Запись голоса в приложении → расшифровка на сервере → текст с пометкой. Звук не хранится. */
+/* Запись голоса в приложении → расшифровка на сервере → текст с пометкой. Звук не хранится.
+   Расшифровка идёт фоном: окно можно закрыть, внизу видна плашка с примерными процентами.
+   Проценты примерные: растут плавно и стоят на ~93%, пока не ответит сервер. */
 {
   const $=id=>document.getElementById(id),tg=window.Telegram&&Telegram.WebApp;
   let rec=null,chunks=[],stream=null,t0=0,tick=0,cb=null,busy=false;
-  const MAX=300;
+  let job=null; // {blob,cb,state:"busy"|"err",msg,retry:"send"|"rec",pct,timer}
+  const MAX=300,TOP=93;
   const fmtT=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
   const flash=t=>{const a=window.__app;if(a&&a.flash)a.flash(t)};
+  const isOpen=()=>$("recM").classList.contains("on");
+  const IDLE="Натисни на кнопку й говори. Звук не зберігається — лише текст.";
   function stopStream(){try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;clearInterval(tick)}
-  function close(){if(rec&&rec.state==="recording"){rec.onstop=null;rec.stop()}stopStream();rec=null;busy=false;$("recM").classList.remove("on")}
-  function open(onText){cb=onText;chunks=[];$("recT").textContent="0:00";$("recSt").textContent="Натисни на кнопку й говори. Звук не зберігається — лише текст.";
-    $("recDone").disabled=true;$("recBtn").classList.remove("on");$("recBtn").disabled=false;$("recM").classList.add("on")}
+  // Окно: показать состояние текущей расшифровки (или обычное «готов к записи»)
+  function paintM(){
+    const b=job&&job.state==="busy",er=job&&job.state==="err";
+    $("recBusy").hidden=!b;$("recHint").hidden=!b;
+    $("recRetry").hidden=!er;$("recRetry").textContent=er&&job.retry==="rec"?"Записати заново":"Повторити";
+    $("recDone").hidden=!!(b||er);
+    $("recBtn").disabled=!!b;$("recBtn").classList.toggle("on",!!(rec&&rec.state==="recording"));
+    $("recNo").textContent=b?"Згорнути":er?"Закрити":"Скасувати";
+    if(b)$("recSt").textContent="Надіслали запис на сервер.";else if(er)$("recSt").textContent=job.msg}
+  // Плашка внизу: видна, когда окно закрыто, а расшифровка идёт или упала
+  function paintP(){
+    const p=$("recP");if(!job||isOpen()){if(!p.classList.contains("ok"))p.hidden=true;return}
+    p.hidden=false;p.classList.remove("ok");p.classList.toggle("err",job.state==="err");
+    if(job.state==="busy"){$("recPT").textContent="Розшифрування… "+Math.floor(job.pct)+"%";$("recPR").hidden=true;$("recPX").hidden=true}
+    else{$("recPT").textContent=job.msg;$("recPR").hidden=false;$("recPR").textContent=job.retry==="rec"?"Записати заново":"Повторити";$("recPX").hidden=false}}
+  function paint(){paintM();paintP()}
+  function close(){
+    if(rec&&rec.state==="recording"){rec.onstop=null;rec.stop()}stopStream();rec=null;busy=false;
+    $("recM").classList.remove("on");paintP()}       // расшифровка (если идёт) продолжается — видна плашка
+  function open(onText){
+    if(job){$("recP").hidden=true;$("recM").classList.add("on");paint();return} // уже идёт расшифровка — показать её
+    cb=onText;chunks=[];$("recT").textContent="0:00";$("recSt").textContent=IDLE;
+    $("recDone").disabled=true;$("recDone").hidden=false;$("recBtn").classList.remove("on");$("recBtn").disabled=false;$("recM").classList.add("on");paintM()}
   async function start(){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){noMic();return}
     try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){noMic();return}
@@ -597,17 +638,39 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
     tick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$("recT").textContent=fmtT(s);if(s>=MAX)finish()},500)}
   function noMic(){close();flash("Мікрофон тут недоступний. Надішли голосове боту в чат — бот запитає, до якого запису його додати.")}
   function finish(){if(rec&&rec.state==="recording"){busy=true;rec.stop();stopStream()}}
-  async function send(){
-    const blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});
-    $("recBtn").classList.remove("on");$("recBtn").disabled=true;$("recDone").disabled=true;$("recSt").textContent="Розшифровую… зазвичай кілька секунд.";
-    try{const a=window.__app,fd=new FormData();fd.append("file",blob,"voice."+((blob.type.match(/mp4/)?"m4a":blob.type.match(/ogg/)?"ogg":"webm")));
-      const r=await a.api("POST","/api/transcribe",fd,true);
-      if(!r.text){$("recSt").textContent="Не вдалося розібрати мову. Спробуй ще раз трохи голосніше.";$("recBtn").disabled=false;busy=false;return}
-      const f=cb;close();f&&f(r.text)}
-    catch(e){$("recSt").textContent=e.status===503?"Розшифровку на сервері вимкнено.":"Не вдалося розшифрувати. Перевір інтернет і спробуй ще раз.";$("recBtn").disabled=false;busy=false}}
-  $("recBtn").onclick=()=>{if(rec&&rec.state==="recording")finish();else if(!busy)start()};
+  function send(){
+    const blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});rec=null;
+    job={blob,cb,state:"busy",pct:0,timer:0};run()}
+  async function run(){
+    const j=job;if(!j)return;
+    j.state="busy";j.pct=0;clearInterval(j.timer);
+    j.timer=setInterval(()=>{j.pct+=(TOP-j.pct)*.06;if(job===j)paintP()},300);
+    paint();
+    let r=null,msg="",retry="send";
+    try{const a=window.__app,fd=new FormData(),b=j.blob;fd.append("file",b,"voice."+((b.type.match(/mp4/)?"m4a":b.type.match(/ogg/)?"ogg":"webm")));
+      r=await a.api("POST","/api/transcribe",fd,true);
+      if(!r||!r.text){msg="Не вдалося розібрати мову. Спробуй ще раз трохи гучніше.";retry="rec"}}
+    catch(e){msg=e.status===503?"Розшифрування на сервері зараз вимкнене. Спробуй пізніше.":e.status===413?"Запис занадто довгий. Запиши коротше.":"Не вдалося розшифрувати — схоже, зник інтернет. Запис збережено, натисни «Повторити».";
+      if(e.status===413)retry="rec"}
+    clearInterval(j.timer);if(job!==j)return;      // задачу уже закрыли
+    busy=false;
+    if(msg){j.state="err";j.msg=msg;j.retry=retry;paint();return}
+    job=null;const wasOpen=isOpen();
+    if(wasOpen){$("recM").classList.remove("on")}
+    else{const p=$("recP");p.hidden=false;p.classList.remove("err");p.classList.add("ok");$("recPT").textContent="Готово · 100%";$("recPR").hidden=true;$("recPX").hidden=true;
+      setTimeout(()=>{if(!job){p.hidden=true;p.classList.remove("ok")}},2200)}
+    try{j.cb&&j.cb(r.text)}catch(e){flash("Не вдалося вставити текст: "+r.text)}}
+  function retryJob(){
+    if(!job)return;
+    if(job.retry==="rec"){const f=job.cb;job=null;$("recP").hidden=true;open(f);return}
+    run()}
+  function drop(){if(job)clearInterval(job.timer);job=null;$("recP").hidden=true;$("recP").classList.remove("err","ok")}
+  $("recBtn").onclick=()=>{if(rec&&rec.state==="recording")finish();else if(!busy&&!(job&&job.state==="busy")){if(job)drop();start()}};
   $("recDone").onclick=finish;
-  $("recNo").onclick=close;
+  $("recRetry").onclick=retryJob;
+  $("recNo").onclick=()=>{if(job&&job.state==="err"&&isOpen()){close();return}close()};
+  $("recPR").onclick=retryJob;
+  $("recPX").onclick=drop;
   window.__dictate=open;
   // «Надиктовать» в форме: текст с пометкой — в комментарий
   document.addEventListener("click",ev=>{const b=ev.target.closest("[data-dict]");if(!b)return;const ta=document.getElementById(b.dataset.dict);
@@ -1496,7 +1559,7 @@ body.native-btns.native-main-only #saveB{display:none}
   function close(){$("evt").classList.remove("on");id=null}
   window.__openEvent=open;
   $("evK").onclick=ev=>{const b=ev.target.closest("[data-k]");if(!b)return;editIdx=-1;
-    if(b.dataset.k==="voice"){window.__dictate&&window.__dictate(t=>{pick("voice",t)});return}
+    if(b.dataset.k==="voice"){const eid=id;window.__dictate&&window.__dictate(t=>{if(id!==eid){open(eid);if(!cur())return}pick("voice",t)});return}
     pick(b.dataset.k)};
   $("evChips").onclick=ev=>{const b=ev.target.closest("[data-v]");if(!b)return;const v=b.dataset.v;sel=sel.includes(v)?sel.filter(x=>x!==v):[...sel,v];b.setAttribute("aria-pressed",sel.includes(v))};
   $("evScale").onclick=ev=>{const b=ev.target.closest("[data-l]");if(b)add(+b.dataset.l)};
