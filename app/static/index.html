@@ -19,6 +19,7 @@ addEventListener("unhandledrejection",function(e){var r=e&&e.reason;send("promis
 <script>(function(){var P=document.documentElement.lang==="uk"?"uk":"ru",L=null;try{L=localStorage.getItem("lang")}catch(e){}
 if(L&&L!==P){location.replace((L==="uk"?"/uk":"/")+location.search+location.hash)}})()</script>
 <script>try{const t=window.Telegram&&Telegram.WebApp;if(t&&t.colorScheme)document.documentElement.dataset.theme=t.colorScheme}catch(e){}</script>
+<script>try{var d=document.documentElement;if(localStorage.getItem("ad_skin")==="winter")d.dataset.skin="winter";if(localStorage.getItem("ad_deco")==="off")d.dataset.deco="off"}catch(e){}</script>
 <style>
 /* VOICE: calm, private, quick — a pocket notebook, not a clinic form
    IDEA: the therapist's printed diary page turned into a one-thumb notebook
@@ -407,6 +408,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 <!-- НАСТРОЙКИ -->
 <div class="wrap scr" data-s="set" hidden>
   <!--NT--><div class="rep langc"><b>Язык · Мова</b><div class="seg" id="langSeg" style="margin-top:10px"><button type="button" data-lang="ru" aria-pressed="false">Русский</button><button type="button" data-lang="uk" aria-pressed="false">Українська</button></div></div><!--/NT-->
+  <div class="rep" id="skinRep"><b>Оформление</b><div class="seg" id="skinSeg" style="margin-top:10px"><button type="button" data-skin="" aria-pressed="false">Обычное</button><button type="button" data-skin="winter" aria-pressed="false">Зимнее ❄</button></div><div class="row" id="decoRow" style="justify-content:space-between;margin-top:12px"><span class="note">Гирлянда и снежинки</span><button class="ghost" id="decoB" type="button" aria-pressed="true">Вкл</button></div></div>
   <div class="rep"><b>Чувство по умолчанию в новой записи</b><br><span class="note">Шкалу можно сменить в самой записи</span><div class="chips" id="defEmo" style="margin-top:8px"></div></div>
   <div class="rep"><div class="row" style="justify-content:space-between"><span><b>Напоминания</b><br><span class="note">вечером, если за день не было записей, и если запись долго «в процессе»</span></span><button class="ghost" id="remB" type="button" aria-pressed="true">Вкл</button></div>
   <div class="row" style="justify-content:space-between;margin-top:14px"><span><b>PIN-код</b><br><span class="note" id="pinTxt">не установлен</span></span><span class="row" style="gap:8px" id="pinBtns"></span></div>
@@ -2082,5 +2084,99 @@ input[type=range]{accent-color:var(--rose);width:100%;min-height:36px}
 .pdfb{margin:12px 0 0}
 .psyl{display:block;width:100%;margin:10px 0 0;min-height:48px}
 </style>
+<style id="winter">
+/* winter */
+:root[data-skin=winter],:root[data-skin=winter][data-theme=light],:root[data-skin=winter][data-theme=dark]{color-scheme:dark;
+  --bg:#17212b;--card:#232e3c;--gs:rgba(94,181,247,.1);--line:rgba(140,180,220,.14);--ink:#fff;--mut:#8a9aad;
+  --g:#3e9bf0;--gi:#fff;--acc:#3e9bf0;--acc-ink:#fff;--rose:#5eb5f7;--rose2:#8fcbff;--deep:#1d4f80;--glass:#232e3c;
+  --serif:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--hand:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r-lg:22px;--r-md:18px;--r-sm:14px;--pos:#4fd18b;--neg:#ef5b5b}
+:root[data-skin=winter] html,html[data-skin=winter]{background:#17212b}
+[data-skin=winter] body{background:radial-gradient(90% 40% at 50% -8%,rgba(62,155,240,.22),transparent 70%),radial-gradient(70% 40% at 110% 100%,rgba(79,209,139,.08),transparent 70%),#17212b fixed!important;color:#fff}
+[data-skin=winter] .amb .spr{display:none}
+[data-skin=winter] .amb{background-image:radial-gradient(1px 1px at 12% 18%,rgba(255,255,255,.5),transparent 60%),radial-gradient(1px 1px at 78% 12%,rgba(255,255,255,.4),transparent 60%),radial-gradient(1.5px 1.5px at 40% 34%,rgba(255,255,255,.3),transparent 60%),radial-gradient(1px 1px at 88% 46%,rgba(255,255,255,.35),transparent 60%),radial-gradient(1px 1px at 20% 62%,rgba(255,255,255,.3),transparent 60%),radial-gradient(1.5px 1.5px at 65% 74%,rgba(255,255,255,.25),transparent 60%),radial-gradient(1px 1px at 8% 88%,rgba(255,255,255,.3),transparent 60%)}
+[data-skin=winter] header h1,[data-skin=winter] #hTitle,[data-skin=winter] .scr h2,[data-skin=winter] .wrap h2,[data-skin=winter] .fin-in h2,[data-skin=winter] .serif,[data-skin=winter] .tile b,[data-skin=winter] .progh b,[data-skin=winter] .glass .ch{font-family:var(--serif);font-weight:700;color:#fff}
+[data-skin=winter] .f,[data-skin=winter] .sec,[data-skin=winter] .tile,[data-skin=winter] .e,[data-skin=winter] .rep,[data-skin=winter] .op,[data-skin=winter] .big,[data-skin=winter] .shi,[data-skin=winter] .glass,[data-skin=winter] .cal.card,[data-skin=winter] .stat,[data-skin=winter] .dwc{background:#232e3c!important;border:0!important;border-radius:22px;backdrop-filter:none;-webkit-backdrop-filter:none}
+[data-skin=winter] .note,[data-skin=winter] small,[data-skin=winter] .hisub{color:#8a9aad}
+/* winter */
+[data-skin=winter] .save{background:#3e9bf0!important;color:#fff!important;border:0;box-shadow:0 6px 18px rgba(62,155,240,.3)}
+[data-skin=winter] .save.alt{background:rgba(94,181,247,.12)!important;color:#5eb5f7!important;box-shadow:none}
+[data-skin=winter] .ghost.prim,[data-skin=winter] .prim{background:#3e9bf0!important;color:#fff!important}
+[data-skin=winter] .ghost{border-color:transparent;background:rgba(94,181,247,.1);color:#5eb5f7}
+[data-skin=winter] .chip{border-color:transparent;background:#2b3848}
+[data-skin=winter] .chip[aria-pressed=true],[data-skin=winter] .chip.on{background:rgba(62,155,240,.25);border-color:#3e9bf0;color:#fff}
+[data-skin=winter] .seg{background:#1b2533;border:0}
+[data-skin=winter] .seg button[aria-pressed=true]{background:#3e9bf0;color:#fff;box-shadow:none}
+[data-skin=winter] textarea:focus,[data-skin=winter] input:focus{border-color:#3e9bf0!important;box-shadow:0 0 0 3px rgba(62,155,240,.2)!important}
+[data-skin=winter] .sec.done .si{background:#4fd18b;color:#10251a}
+[data-skin=winter] .mood[aria-pressed=true] i{background:linear-gradient(135deg,#5eb5f7,#3e9bf0);color:#fff}
+/* winter */
+[data-skin=winter] .hello{background:linear-gradient(135deg,#1f9d78,#22a9b8 60%,#2f86d6);border-radius:22px;padding:16px 16px 14px;margin-top:6px;overflow:hidden}
+[data-skin=winter] .hi{font-family:var(--serif);font-weight:800;font-size:30px;color:#fff}
+[data-skin=winter] .hi .hrt{color:#eafff6}
+[data-skin=winter] .hello .hisub{color:rgba(255,255,255,.85)}
+[data-skin=winter] .hello .deco{opacity:.35;filter:grayscale(1) brightness(2)}
+[data-skin=winter] .tile .tic{width:40px;height:40px;padding:9px;border-radius:14px;background:rgba(62,155,240,.16);color:#5eb5f7;box-sizing:border-box}
+[data-skin=winter] .tile .arr,[data-skin=winter] .progh .arr{background:rgba(94,181,247,.16);color:#5eb5f7}
+[data-skin=winter] .bar i b{background:linear-gradient(90deg,#2f86d6,#5eb5f7)}
+[data-skin=winter] .bar.pos i b{background:linear-gradient(90deg,#1f9d78,#4fd18b)}
+[data-skin=winter] .dl.up{background:rgba(79,209,139,.15);color:#4fd18b}
+[data-skin=winter] .dl.dn{background:rgba(239,91,91,.16);color:#ef5b5b}
+[data-skin=winter] .tip{background:rgba(62,155,240,.1);border-color:transparent}
+[data-skin=winter] .wst{background:rgba(62,155,240,.16);color:#5eb5f7}
+[data-skin=winter] .pickb{border-color:#3e9bf0;background:rgba(62,155,240,.08);color:#5eb5f7}
+[data-skin=winter] .pickf,[data-skin=winter] .fin-in{background:#1e2836}
+[data-skin=winter] .sd-in{background:linear-gradient(180deg,#1e2836,#17212b)}
+/* winter */
+[data-skin=winter] nav.tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));width:auto;border-radius:28px;background:rgba(35,46,60,.94)!important;border:0!important;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+[data-skin=winter] nav.tabs button{color:#8a9aad}
+[data-skin=winter] nav.tabs button[aria-current=page]{color:#fff}
+[data-skin=winter] nav.tabs button[aria-current=page] svg{background:rgba(62,155,240,.28)!important;color:#5eb5f7;border-radius:999px}
+/* winter */
+.wg,.snow{display:none}
+[data-skin=winter]:not([data-deco=off]) .wg,[data-skin=winter]:not([data-deco=off]) .snow{display:block}
+.wg{position:fixed;left:0;right:0;top:0;height:64px;pointer-events:none;z-index:3}
+.wg svg{width:100%;height:100%;display:block}
+.wg .b{animation:wgl 3.2s ease-in-out infinite}
+.wg .b2{animation-delay:-1.1s}.wg .b3{animation-delay:-2.2s}
+@keyframes wgl{0%,100%{opacity:.55}50%{opacity:1}}
+[data-skin=winter]:not([data-deco=off]) header{padding-top:22px}
+.snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:4}
+.snow i{position:absolute;top:-24px;color:rgba(235,245,255,.85);font-style:normal;line-height:1;will-change:transform;animation:wsn linear forwards}
+@keyframes wsn{to{transform:translate3d(var(--dx,20px),calc(100vh + 40px),0) rotate(200deg)}}
+:root:not([data-skin=winter]) #decoRow{display:none}
+@media (prefers-reduced-motion:reduce){.snow{display:none!important}.wg .b{animation:none}}
+</style>
+<div class="wg" aria-hidden="true"><svg viewBox="0 0 400 64" preserveAspectRatio="xMidYMin slice">
+<defs><radialGradient id="wgB"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#8fd0ff"/><stop offset="1" stop-color="#3e9bf0" stop-opacity="0"/></radialGradient>
+<radialGradient id="wgG"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#9ff0c4"/><stop offset="1" stop-color="#4fd18b" stop-opacity="0"/></radialGradient>
+<radialGradient id="wgY"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#ffe08a"/><stop offset="1" stop-color="#f5b942" stop-opacity="0"/></radialGradient></defs>
+<g fill="none" stroke="rgba(200,220,240,.45)" stroke-width="1.4" stroke-linecap="round" stroke-dasharray=".1 5">
+<path d="M-4 4 Q50 26 100 8 Q150 26 200 6 Q250 26 300 8 Q350 26 404 4"/>
+<path d="M62 16v18M162 16v26M238 16v14M338 16v22"/></g>
+<g fill="#ffe7a3"><path d="M30 12l1.6 3.4 3.7.4-2.8 2.5.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.8-2.5 3.7-.4z"/><path d="M130 12l1.6 3.4 3.7.4-2.8 2.5.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.8-2.5 3.7-.4z"/><path d="M270 12l1.6 3.4 3.7.4-2.8 2.5.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.8-2.5 3.7-.4z"/><path d="M370 12l1.6 3.4 3.7.4-2.8 2.5.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.8-2.5 3.7-.4z"/></g>
+<circle class="b" cx="62" cy="38" r="9" fill="url(#wgB)"/><circle class="b b2" cx="162" cy="46" r="10" fill="url(#wgY)"/><circle class="b b3" cx="238" cy="34" r="8" fill="url(#wgG)"/><circle class="b b2" cx="338" cy="42" r="9" fill="url(#wgB)"/>
+</svg></div>
+<div class="snow" aria-hidden="true" id="snowL"></div>
+<script>
+(function(){
+  const d=document.documentElement,$=id=>document.getElementById(id);
+  const rm=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
+  const st=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+  const on=()=>d.dataset.skin==="winter"&&d.dataset.deco!=="off"&&!rm.matches&&!document.hidden;
+  function flake(){const L=$("snowL");if(!L)return;const f=document.createElement("i");f.textContent="❄";
+    const s=8+Math.random()*10;f.style.cssText="left:"+(Math.random()*100)+"%;font-size:"+s+"px;opacity:"+(.4+Math.random()*.5)+";animation-duration:"+(9+Math.random()*6)+"s;--dx:"+(Math.random()*80-40)+"px";
+    f.addEventListener("animationend",()=>f.remove());L.appendChild(f)}
+  (function tick(){if(on()){const n=1+Math.floor(Math.random()*3);for(let i=0;i<n;i++)setTimeout(flake,i*700)}setTimeout(tick,3000+Math.random()*2500)})();
+  function paint(){const w=d.dataset.skin==="winter";
+    document.querySelectorAll("#skinSeg button").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.skin==="winter")===w)));
+    const b=$("decoB");if(b){const o=d.dataset.deco!=="off";b.setAttribute("aria-pressed",String(o));b.textContent=o?"Вкл":"Выкл"}
+    const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",w?"#17212b":"#13070C")}
+  const sg=$("skinSeg");if(sg)sg.onclick=e=>{const b=e.target.closest("button[data-skin]");if(!b)return;
+    if(b.dataset.skin==="winter")d.dataset.skin="winter";else delete d.dataset.skin;st("ad_skin",b.dataset.skin);paint()};
+  const db=$("decoB");if(db)db.onclick=()=>{if(d.dataset.deco==="off"){delete d.dataset.deco;st("ad_deco","")}else{d.dataset.deco="off";st("ad_deco","off")}paint()};
+  paint();
+})();
+</script>
 </body>
 </html>
