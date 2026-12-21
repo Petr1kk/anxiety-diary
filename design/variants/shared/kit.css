@@ -1,0 +1,72 @@
+/* Общая механика макетов: меню-шторка, скелетоны, появление карточек, шит, тост.
+   Анимируются ТОЛЬКО transform и opacity — так браузер не пересчитывает раскладку и держит 60 fps. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{min-height:100dvh;overscroll-behavior-y:none}
+.app{max-width:430px;margin:0 auto;min-height:100dvh;position:relative;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--focus,#8ab4ff);outline-offset:2px}
+
+/* --- Меню-шторка со стеклом --- */
+.drawer{position:fixed;inset:0;z-index:50;pointer-events:none}
+.drawer .scrim{position:absolute;inset:0;background:var(--scrim,rgba(10,4,8,.55));opacity:0;
+  -webkit-backdrop-filter:blur(6px) saturate(1.2);backdrop-filter:blur(6px) saturate(1.2);will-change:opacity}
+.drawer .panel{position:absolute;top:0;bottom:0;left:0;width:min(84vw,320px);transform:translate3d(-104%,0,0);
+  will-change:transform;background:var(--glass,rgba(40,16,28,.72));
+  -webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);
+  border-right:1px solid var(--glass-line,rgba(255,255,255,.12));box-shadow:24px 0 60px rgba(0,0,0,.35);
+  padding:max(18px,env(safe-area-inset-top)) 14px 18px;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+.drawer.open{pointer-events:auto}
+.drawer.anim .scrim{transition:opacity .32s cubic-bezier(.2,.8,.2,1)}
+.drawer.anim .panel{transition:transform .36s cubic-bezier(.2,.8,.2,1)}
+.drawer.open .scrim{opacity:1}
+.drawer.open .panel{transform:translate3d(0,0,0)}
+.drawer .panel>*{opacity:0;transform:translate3d(-10px,0,0);transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1)}
+.drawer.open .panel>*{opacity:1;transform:none;transition-delay:calc(var(--i,0)*28ms + 80ms)}
+.edge{position:fixed;left:0;top:0;bottom:0;width:22px;z-index:40;touch-action:pan-y}
+
+/* --- Скелетоны --- */
+.sk{position:relative;overflow:hidden;background:var(--sk,rgba(255,255,255,.07));border-radius:14px}
+.sk::after{content:"";position:absolute;inset:0;transform:translate3d(-100%,0,0);
+  background:linear-gradient(90deg,transparent,var(--sk-hi,rgba(255,255,255,.08)),transparent);animation:sk 1.3s infinite}
+@keyframes sk{to{transform:translate3d(100%,0,0)}}
+.skl{transition:opacity .25s}
+.loaded .skl{opacity:0;pointer-events:none}
+.real{opacity:0}
+.loaded .real{opacity:1}
+
+/* --- Появление карточек (по очереди) --- */
+.rv{opacity:0;transform:translate3d(0,14px,0) scale(.985)}
+.loaded .rv.in{opacity:1;transform:none;transition:opacity .42s cubic-bezier(.2,.8,.2,1),transform .5s cubic-bezier(.2,.8,.2,1);
+  transition-delay:calc(var(--i,0)*45ms)}
+
+/* --- Нажатие --- */
+.press{transition:transform .14s}
+.press:active{transform:scale(.97)}
+
+/* --- Экраны --- */
+.scr{display:none}
+.scr.on{display:block;animation:scrIn .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes scrIn{from{opacity:0;transform:translate3d(18px,0,0)}to{opacity:1;transform:none}}
+
+/* --- Нижний шит --- */
+.sheet{position:fixed;inset:0;z-index:60;pointer-events:none}
+.sheet .scrim{position:absolute;inset:0;background:var(--scrim,rgba(0,0,0,.5));opacity:0;transition:opacity .3s}
+.sheet .body{position:absolute;left:0;right:0;bottom:0;max-width:430px;margin:0 auto;transform:translate3d(0,104%,0);
+  transition:transform .38s cubic-bezier(.2,.8,.2,1);will-change:transform;border-radius:26px 26px 0 0;
+  padding:10px 18px calc(18px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
+.sheet .grab{width:40px;height:5px;border-radius:3px;margin:0 auto 12px;background:currentColor;opacity:.25}
+.sheet.open{pointer-events:auto}.sheet.open .scrim{opacity:1}.sheet.open .body{transform:none}
+
+/* --- Тост «вибро» (видно, что сработал HapticFeedback; в Telegram его не будет) --- */
+.htoast{position:fixed;left:50%;bottom:110px;z-index:80;transform:translate3d(-50%,10px,0);opacity:0;
+  padding:6px 12px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;font:600 12px system-ui;pointer-events:none;
+  transition:opacity .2s,transform .2s}
+.htoast.on{opacity:1;transform:translate3d(-50%,0,0)}
+.in-tg .htoast{display:none}
+
+/* --- Меньше движения: всё мгновенно, без сдвигов --- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
+  .rv{transform:none}.sk::after{display:none}
+}

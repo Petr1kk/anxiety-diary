@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>v5 · Лента и календарь — макет</title>
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/kit.js"></script>
+<style>
+/* v5 «Лента и календарь»: история как линия времени + месяц цветными днями + подсказка-закономерность */
+:root{color-scheme:dark;--bg:#110910;--card:#1C121A;--card-hi:#271A23;--line:#35252F;--ink:#F7EBF0;--mut:#B9A0AC;--acc:#EC93B5;--acc-ink:#2A0E1A;
+  --acc-soft:rgba(236,147,181,.14);--lo:#7FD1A6;--mid:#F2C46B;--hi:#F28B8B;--focus:#F4B3CB;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--head:Georgia,serif}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--ui)}
+.top{position:sticky;top:0;z-index:20;padding:max(14px,env(safe-area-inset-top)) 16px 12px;background:rgba(17,9,16,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.top h1{margin:0 0 12px;font:700 24px var(--head)}
+.seg{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:3px}
+.seg button{position:relative;z-index:1;border:0;background:none;min-height:38px;font-weight:700;color:var(--mut);transition:color .2s}
+.seg button.act{color:var(--ink)}
+.seg .ind{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:11px;background:var(--card-hi);transition:transform .3s cubic-bezier(.2,.8,.2,1);will-change:transform}
+.seg[data-on=cal] .ind{transform:translate3d(100%,0,0)}
+main{padding:6px 16px 60px;position:relative}
+.ins{display:flex;gap:12px;align-items:flex-start;background:linear-gradient(140deg,var(--acc-soft),transparent);border:1px solid var(--line);border-radius:18px;padding:14px;margin:6px 0 8px}
+.ins .i{flex:none;width:34px;height:34px;border-radius:11px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-weight:800}
+.ins b{display:block}.ins span{color:var(--mut);font-size:13px}
+.day{margin:18px 0 6px;display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.tl{position:relative;padding-left:26px}
+.tl::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;border-radius:1px;background:var(--line)}
+.ent{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+.ent::before{content:"";position:absolute;left:-24px;top:16px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--dot,var(--mid))}
+.ent header{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:12.5px}.ent .when{flex:1}
+.ent h3{margin:4px 0 2px;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ent .sit{margin:0}
+.ent .th{margin:4px 0 0;color:var(--mut);font-style:italic;font-size:13.5px}.ent .hp{margin:2px 0 0;color:var(--mut);font-size:13px}.hp b{color:var(--ink);font-weight:600}
+.emo{display:none}.tag{font-size:11.5px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);font-weight:600}
+.live{color:var(--acc);font-weight:700;font-size:11.5px}
+.lv{min-width:40px;text-align:center;padding:2px 8px;border-radius:9px;font-weight:800;color:#1a0a10}.lv i{font-style:normal;opacity:.6}
+.lv.lo{background:var(--lo)}.lv.mid{background:var(--mid)}.lv.hi{background:var(--hi)}
+.ent.open{border-style:dashed;border-color:var(--acc)}
+.month{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-top:6px}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.mh b{font:700 18px var(--head)}
+.mh button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:none}
+.g{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.wd{text-align:center;color:var(--mut);font-size:11.5px}
+.c{aspect-ratio:1;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--mut);background:var(--card-hi);border:0;transition:transform .14s}
+.c:active{transform:scale(.92)}.c.e{background:none}
+.c.l0{background:rgba(127,209,166,.85);color:#10251a}.c.l1{background:rgba(242,196,107,.9);color:#2a1d05}.c.l2{background:rgba(242,139,139,.92);color:#2b0d0d}
+.c.today{outline:2px solid var(--ink);outline-offset:1px}
+.lg{display:flex;gap:14px;justify-content:center;color:var(--mut);font-size:12px;margin-top:12px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.sel{margin-top:14px}
+.skl{position:absolute;left:16px;right:16px;top:6px}.skl .sk{margin-bottom:10px}
+</style></head>
+<body>
+<div class="app">
+  <div class="top">
+    <h1>Мои записи</h1>
+    <div class="seg" id="seg" data-on="feed"><span class="ind"></span><button class="act" data-go="feed">Лента</button><button data-go="cal">Календарь</button></div>
+  </div>
+  <main>
+    <div class="skl" aria-hidden="true"><div class="sk" style="height:70px"></div><div class="sk" style="height:14px;width:40%"></div><div class="sk" style="height:100px;margin-left:26px"></div><div class="sk" style="height:100px;margin-left:26px"></div><div class="sk" style="height:100px;margin-left:26px"></div></div>
+    <div class="real">
+      <section class="scr on" id="scr-feed">
+        <div class="ins rv"><span class="i">!</span><div><b>Чаще всего — на работе</b><span>3 из 8 записей. После записи тревога в среднем падает на 3 балла.</span></div></div>
+        <div id="feed"></div>
+      </section>
+      <section class="scr" id="scr-cal">
+        <div class="month rv"><div class="mh"><button aria-label="Прошлый месяц" data-haptic="select">‹</button><b id="mn"></b><button aria-label="Следующий месяц" data-haptic="select">›</button></div>
+          <div class="g" id="grid"></div>
+          <div class="lg"><span><i style="background:var(--lo)"></i>0–3</span><span><i style="background:var(--mid)"></i>4–6</span><span><i style="background:var(--hi)"></i>7–10</span></div>
+        </div>
+        <div class="sel rv" id="sel"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+(function(){var K=KIT,D=K.D;
+var col=function(l){return l>=7?"var(--hi)":l>=4?"var(--mid)":"var(--lo)"};
+var h="",last="";D.entries.forEach(function(e,i){var d=K.dayName(e.ts);if(d!==last){if(last)h+="</div>";h+='<div class="day rv"><span>'+d+'</span></div><div class="tl">';last=d}
+h+=K.entryCard(e,i,{noDay:true}).replace('<article class="','<article style="--dot:'+col(e.level)+'" class="')});h+="</div>";
+document.getElementById("feed").innerHTML=h;
+var now=new Date(),y=now.getFullYear(),m=now.getMonth();
+document.getElementById("mn").textContent=now.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}).replace(" г.","");
+var byDay={};D.entries.forEach(function(e){var d=new Date(e.ts);if(d.getMonth()===m){var k=d.getDate();byDay[k]=Math.max(byDay[k]||0,e.level)}});
+var first=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate(),g=["пн","вт","ср","чт","пт","сб","вс"].map(function(w){return'<span class="wd">'+w+'</span>'}).join("");
+for(var i=0;i<first;i++)g+='<span class="c e"></span>';
+for(var d=1;d<=n;d++){var l=byDay[d],c=l==null?"":l>=7?" l2":l>=4?" l1":" l0";g+='<button class="c'+c+(d===now.getDate()?" today":"")+'" data-d="'+d+'" data-haptic="select" aria-label="'+d+(l!=null?", максимум "+l:"")+'">'+d+'</button>'}
+document.getElementById("grid").innerHTML=g;
+function pick(d){var es=D.entries.filter(function(e){var x=new Date(e.ts);return x.getMonth()===m&&x.getDate()===d});
+document.getElementById("sel").innerHTML='<div class="day"><span>'+new Date(now.getFullYear(),now.getMonth(),d).toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+'</span><span>'+es.length+' зап.</span></div><div class="tl">'+es.map(function(e,i){return K.entryCard(e,i,{noDay:true,short:true}).replace('<article class="','<article style="--dot:'+col(e.level)+'" class="')}).join("")+"</div>";K.reveal()}
+document.getElementById("grid").addEventListener("click",function(e){var b=e.target.closest("[data-d]");if(b)pick(+b.dataset.d)});
+pick(new Date(D.entries[2].ts).getDate());
+document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(b){var s=document.getElementById("seg");s.dataset.on=b.dataset.go;s.querySelectorAll("button").forEach(function(x){x.classList.toggle("act",x===b)})}});
+var q=new URLSearchParams(location.search).get("go");if(q){var s=document.getElementById("seg");s.dataset.on=q;s.querySelectorAll("button").forEach(function(x){x.classList.toggle("act",x.dataset.go===q)})}
+})();
+</script>
+</body></html>

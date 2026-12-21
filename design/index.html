@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дневник тревоги — дизайн-разбор</title>
+<meta name="claude:search" content="Дизайн-разбор мини-приложения дневника тревоги в Telegram: оценки, найденные ошибки по экранам, сравнение с похожими приложениями и семь макетов новых вариантов со скриншотами. Тёмная сливовая страница с розовым акцентом, галереи телефонных экранов, таблицы предложений со сложностью и риском для данных.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=PT+Serif:wght@700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FBF4F6,#13070C);--card:light-dark(#fff,#1E1117);--line:light-dark(#ECD9E1,#36222C);--ink:light-dark(#22101A,#F7EBF0);--mut:light-dark(#76606B,#B9A0AC);--acc:light-dark(#B03F6A,#E98CAF);--soft:light-dark(#F7E3EB,#2A1620);--ok:#5FBF8D;--mid:#E8B54E;--bad:#E57A7A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"PT Serif",Georgia,serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,7vw,50px)}h2{font-size:clamp(24px,4.5vw,32px);margin:0 0 6px}h3{font-size:20px;margin:0 0 4px}
+a{color:var(--acc)}
+.w{max-width:1100px;margin:0 auto;padding:0 16px}
+header{padding:28px 0 8px}
+.lead{font-size:17px;max-width:66ch;color:var(--mut);margin:10px 0 0}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:14px 0;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:5}
+.nav a{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}
+section{padding:26px 0;border-top:1px solid var(--line)}
+.sub{color:var(--mut);margin:0 0 16px}
+.scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 6px}
+.scores div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.scores b{font:800 34px Inter;display:block}.scores b small{font-size:16px;color:var(--mut)}
+.scores span{font-weight:600}.scores i{display:block;height:6px;border-radius:3px;background:var(--line);margin:8px 0}
+.scores i em{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.scores p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.4}
+.hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.hero figure{margin:0}.hero img{width:100%;border-radius:22px;border:1px solid var(--line);display:block}
+.hero figcaption{font-size:13px;color:var(--mut);margin-top:6px;text-align:center}
+.top{counter-reset:t;list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.top li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px 12px 52px;position:relative}
+.top li::before{counter-increment:t;content:counter(t);position:absolute;left:14px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--bg);font-weight:800;display:grid;place-items:center;font-size:14px}
+.top b{display:block}.top span{color:var(--mut);font-size:14.5px}
+.var{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:14px}
+.var .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.var .n{font:800 14px Inter;color:var(--acc)}
+.var p{margin:6px 0 12px;color:var(--mut);font-size:15px}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.strip figure{flex:0 0 min(62%,260px);margin:0;scroll-snap-align:start}
+.strip img{width:100%;border-radius:18px;border:1px solid var(--line);display:block;background:#000}
+.strip figcaption{font-size:12.5px;color:var(--mut);margin-top:4px}
+.pick{display:inline-block;font-size:12px;font-weight:700;background:var(--soft);color:var(--acc);padding:2px 10px;border-radius:999px}
+.bugs{display:grid;gap:10px}
+.bug{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px}
+.bug img{width:100%;border-radius:12px;border:1px solid var(--line)}
+.bug ul{margin:4px 0 0;padding-left:18px}.bug li{margin:3px 0;font-size:15px}
+.t{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;white-space:nowrap}
+.t.ok{background:rgba(95,191,141,.18);color:light-dark(#23794c,#8FE0B6)}.t.pr{background:rgba(232,181,78,.2);color:light-dark(#8a5d00,#F2CF85)}.t.gs{background:var(--soft);color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;background:var(--card);border-radius:16px;overflow:hidden}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td b{font-weight:700}
+.yes{color:light-dark(#23794c,#8FE0B6);font-weight:700}.no{color:var(--bad);font-weight:700}.mb{color:light-dark(#8a5d00,#F2CF85);font-weight:700}
+.sz{font-weight:800;color:var(--acc)}
+.risk0{color:var(--mut)}.risk1{color:light-dark(#8a5d00,#F2CF85)}.risk2{color:var(--bad)}
+.note{background:var(--soft);border-radius:16px;padding:14px 16px;font-size:15px}
+.note p{margin:4px 0}
+footer{padding:26px 0 40px;color:var(--mut);font-size:14px}
+code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+@media(max-width:640px){.hero{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.scores{grid-template-columns:1fr}.bug{grid-template-columns:84px minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7em;color:var(--mut);font-size:12.5px;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<div class="w">
+<header>
+  <h1>Приложению хватает функций — мешают вёрстка и мелкие ошибки</h1>
+  <p class="lead">Дизайн-разбор мини-приложения «Дневник тревоги» (@moments_note_bot). Ниже: оценки, ошибки по экранам, 8 похожих приложений, 7 макетов новых вариантов и предложения со сложностью и риском для данных. Код приложения не менялся.</p>
+  <div class="scores" id="scores"></div>
+  <div class="hero">
+    <figure><img src="shots/current/dark-home.png" alt="Текущая главная"><figcaption>Сейчас</figcaption></figure>
+    <figure><img src="shots/v1.png" alt="Макет v1 Свеча"><figcaption>v1 «Свеча»</figcaption></figure>
+    <figure><img src="shots/v4-sheet.png" alt="Макет v4 быстрая запись"><figcaption>v4 «Быстрая запись»</figcaption></figure>
+  </div>
+</header>
+<nav class="nav" aria-label="Разделы"><a href="#top5">Топ-5</a><a href="#variants">Макеты</a><a href="#bugs">Ошибки</a><a href="#compare">Сравнение</a><a href="#ideas">Предложения</a><a href="#honest">Что не проверено</a></nav>
+
+<section id="top5"><h2>Что сделать в первую очередь</h2><p class="sub">По соотношению польза / цена. S — до дня, M — 2–4 дня.</p><ol class="top" id="top"></ol></section>
+
+<section id="variants"><h2>7 макетов</h2><p class="sub">Статичные страницы 390×844 на тех же демо-данных. Общее у всех: меню-шторка со стеклом и свайпом от края, анимации только через transform/opacity, скелетоны, появление карточек, вибро через Telegram HapticFeedback, отключение анимаций при reduced-motion. Снимки листаются вбок.</p><div id="vars"></div></section>
+
+<section id="bugs"><h2>Что мешает сейчас</h2><p class="sub">Метки: <span class="t ok">Точно</span> проверено на снимке или в коде, <span class="t pr">Вероятно</span> вывод, <span class="t gs">Догадка</span>.</p><div class="bugs" id="bl"></div></section>
+
+<section id="compare"><h2>Похожие приложения</h2><p class="sub">Берём только идеи — без логотипов, текстов и фирменного стиля.</p>
+<table class="stack"><thead><tr><th>Приложение</th><th>Что у них</th><th>Что у нас</th><th>Брать?</th></tr></thead><tbody id="cmp"></tbody></table>
+<p class="sub" style="margin-top:12px;font-size:13.5px" id="src"></p></section>
+
+<section id="ideas"><h2>Предложения</h2><p class="sub">Разделены на «только внешний вид» (база и API не меняются) и «новое поведение».</p>
+<h3>Только визуал</h3>
+<table class="stack"><thead><tr><th>Что</th><th>Зачем</th><th>Слож.</th><th>Риск для данных</th></tr></thead><tbody id="iv"></tbody></table>
+<h3 style="margin-top:22px">Функции</h3>
+<table class="stack"><thead><tr><th>Что</th><th>Зачем</th><th>Слож.</th><th>Риск для данных</th></tr></thead><tbody id="if"></tbody></table>
+</section>
+
+<section id="honest"><h2>Что не проверено</h2><div class="note">
+<p><b>Telegram на телефоне я проверить не могу.</b> Вибро, отступы под вырез экрана, плавность 60 fps и свайп от края внутри Telegram не проверены. В браузере вибро показано всплывающей подсказкой «вибро: …».</p>
+<p>Снимки сделаны через Playwright (Chromium) с локального сервера, а не во встроенном браузере: он не запускает локальные js-файлы, а макетам нужен общий <code>shared/kit.js</code>.</p>
+<p>Текущее приложение снято локально на пустой временной базе с демо-записями. Живую базу и сервер я не открывал.</p>
+</div></section>
+
+<footer>Ветка <code>design</code>, папка <code>design/</code>: <code>REPORT.md</code>, <code>variants/v1…v7</code>, <code>shots/</code>. Разработчик 27 · Дизайнер, 21 декабря 2026.</footer>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const scores=[["Логика",7,"Путь «записать → завершить → стало легче» верный. Мешают дубли меню и двусмысленные кнопки."],["Функции",8,"Много для бота: запись, голос, настроение, победы, колесо, E2E, психолог. Нет календаря и закономерностей."],["Визуал",6,"Своя хорошая гамма, но перегруженная главная, ошибки вёрстки и разнобой у страниц психолога."]];
+$("scores").innerHTML=scores.map(([n,v,t])=>`<div><span>${n}</span><b>${v}<small>/10</small></b><i><em style="width:${v*10}%"></em></i><p>${t}</p></div>`).join("");
+const top=[["Компактная главная + безопасная карточка","Настроение и «Записать» на первом экране; «Удалить» — в «⋯»; место отдельной меткой. S"],["Рабочая светлая тема","Сейчас светлый Telegram всё равно показывает тёмное приложение. M"],["Стеклянное меню со свайпом, скелетоны, вибро","Ощущение живого приложения, нет «прыжков» при загрузке. M"],["Страницы психолога в стиле приложения","Карточки вместо таблицы на 1100px, новые сверху, сводка, PDF. M"],["Быстрая запись шторкой + календарь месяца","Запись за 30 секунд с черновиком; тяжёлые дни видно цветом. Плюс зима без наложений. M"]];
+$("top").innerHTML=top.map(([b,s])=>`<li><b>${b}</b><span>${s}</span></li>`).join("");
+const V=[["v1","Свеча",1,"Та же слива, но собраннее: короткая шапка, сразу «Как ты сейчас?» и «Записать тревогу». Открытая запись — «Завершить / Дополнить / ⋯», удаление спрятано. Неделя: график + 3 числа. Меню сгруппировано и не повторяет нижнюю панель.",[["v1","главная"],["v1-menu","меню-стекло"],["v1-hist","записи"],["v1-skeleton","загрузка"]]],
+["v4","Быстрая запись",1,"Одна большая кнопка. Запись — шторка в 3 шага: уровень крупной цифрой со словом и вибро на слайдере; место-чипы отдельно от текста и «надиктовать»; тело и мысль. Черновик сохраняется сам.",[["v4","главная"],["v4-sheet","шаг 1"],["v4-step2","шаг 2"]]],
+["v5","Лента и календарь",1,"Переключатель «Лента / Календарь». Карточка-закономерность «чаще всего — на работе». Месяц раскрашен по самому тяжёлому уровню дня, тап по дню — его записи.",[["v5","лента"],["v5-cal","календарь"]]],
+["v6","Для психолога",1,"Новая страница по ссылке в стиле приложения: сводка, график, «где возникает», «что помогает», записи карточками — новые сверху. Кнопка PDF со своим светлым стилем печати.",[["v6","первый экран"],["v6-full","вся страница"]]],
+["v3","Иней (зима)",1,"Своя зимняя палитра — ночь и тёплое золото, а не цвета Telegram. Гирлянда в отдельной полосе над шапкой, дату не закрывает. Снег неровный и позади текста.",[["v3","главная"],["v3-menu","меню"]]],
+["v2","Рассвет",0,"Настоящая светлая тема: кремовый фон, тёмно-розовый акцент. Для тех, у кого Telegram светлый.",[["v2","главная"],["v2-menu","меню"]]],
+["v7","Ясный",0,"Режим «крупно и контрастно»: системный шрифт 17px, без размытия и засечек. Для слабого зрения и старых телефонов.",[["v7","главная"],["v7-menu","меню"]]]];
+$("vars").innerHTML=V.map(([id,n,p,t,sh])=>`<div class="var"><div class="hd"><span class="n">${id}</span><h3>${n}</h3>${p?'<span class="pick">рекомендую</span>':'<span class="pick">режим в настройках</span>'}</div><p>${t}</p><div class="strip">${sh.map(([f,c])=>`<figure><img loading="lazy" src="shots/${f}.png" alt="${n}: ${c}"><figcaption>${c}</figcaption></figure>`).join("")}</div></div>`).join("");
+const T={ok:"Точно",pr:"Вероятно",gs:"Догадка"};
+const B=[["Главная","dark-home",[["ok","Двухстрочный заголовок и большое фото оттесняют настроение и «Записать» вниз"],["ok","«Удалить» стоит над текстом карточки «В процессе», рядом с «Завершить» — легко нажать случайно"],["ok","Место склеивается с текстом: «Дома, Не мог уснуть…»"],["gs","Под нижней панелью ~80px пустоты — вероятно, запас под вырез экрана"]]],
+["Записи","dark-hist",[["ok","Фильтры переносятся в 2 строки"],["ok","Кнопка «+» закрывает текст последней карточки"],["ok","Оливковая метка открытой записи — низкий контраст"]]],
+["Меню","dark-menu",[["ok","Повторяет нижнюю панель"],["ok","Появляется рывком: нет затемнения, размытия, анимации и свайпа"]]],
+["Светлая тема","light-home",[["ok","В светлом Telegram приложение остаётся тёмным: стили принудительно ставят color-scheme: dark"]]],
+["Зима","winter-home",[["ok","Цвета повторяют тёмную тему Telegram"],["ok","Гирлянда и снежинка налезают на дату и заголовок"]]],
+["Запись","dark-rec",[["ok","Подпись «Тревога (0–10)» повторяет выбор уровня"],["pr","Длинная форма без черновика — текст можно потерять, если окно закроется"]]],
+["Состояние и настройки","dark-set",[["ok","Пустые показатели выводят «—»"],["ok","Большая розовая «Вкл» — непонятно, это состояние или действие"]]],
+["Страница психолога /s/","share-s",[["ok","Старый зелёный стиль, не похож на приложение"],["ok","Таблица шириной 1100px — на телефоне листать вбок"],["ok","Записи от старых к новым"]]]];
+$("bl").innerHTML=B.map(([n,img,l])=>`<div class="bug"><img loading="lazy" src="shots/current/${img}.png" alt="Сейчас: ${n}"><div><h3>${n}</h3><ul>${l.map(([k,s])=>`<li><span class="t ${k}">${T[k]}</span>${s}</li>`).join("")}</ul></div></div>`).join("")+`<div class="note"><b>Что хорошо:</b> своя узнаваемая гамма (слива + роза + засечки); запись по шагам КПТ — методически верно; «Колесо баланса» — самый аккуратный экран; уже есть reduced-motion и вибро; шифрование и отзываемая ссылка для психолога — сильная сторона, её стоит показывать в интерфейсе.</div>`;
+const C=[["How We Feel","Матрица «энергия × приятность», стратегии, виджеты, экспорт CSV","Чипы эмоций, «Мне плохо»","mb","Частично: подсказка-практика после записи, экспорт"],["Daylio","Настроение + занятия, «год в пикселях», статистика, PIN","Настроение 1–5, статистика, PIN","yes","Да: календарь по цвету (v5)"],["MindDoc","Вопросы 3 раза в день → сводка, курсы","Напоминания","mb","Короткие вопросы — да; сбор данных «для оценки» — нет (замечания по приватности)"],["Bearable","Свой трекинг и корреляции","Места, тело, что помогло","yes","Да: закономерности на своих данных (v5)"],["Finch","Питомец, цели, игровые серии","Благодарность, победы","no","Нет: серии давят на тревожных"],["Sanvello","КПТ-инструменты, переосмысление, сообщество","Шаги КПТ, дыхание","mb","Шаг «другой взгляд на мысль» — да; сообщество — нет"],["Moodnotes","«Ловушки мышления»","Поле «мысль»","yes","Да: необязательные чипы"],["Balm и др.","Мысль за 5 шагов, голос","Голос → текст в боте","yes","Да: «надиктовать» в форме (v4)"]];
+const W={yes:"Да",no:"Нет",mb:"Частично"};
+$("cmp").innerHTML=C.map(([a,b,c,k,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td><td><span class="${k}">${W[k]}.</span> ${d.replace(/^(Да|Нет|Частично):\s*/,"")}</td></tr>`).join("");
+const S=[["How We Feel","https://apps.apple.com/us/app/how-we-feel/id1562706384"],["Daylio","https://en.wikipedia.org/wiki/Daylio"],["MindDoc (Mozilla)","https://foundation.mozilla.org/privacynotincluded/minddoc/"],["Bearable","https://apps.apple.com/app/bearable/id1482581097"],["Finch","https://apps.apple.com/app/1528595748"],["Sanvello","https://www.choosingtherapy.com/sanvello-app-review"],["Moodnotes","https://apps.apple.com/mt/app/moodnotes/id1019230398"]];
+$("src").innerHTML="Источники: "+S.map(([n,u])=>`<a href="${u}">${n}</a>`).join(", ");
+const R=["risk0","risk1","risk2"];
+const IV=[["Компактная главная (v1)","Главное действие за 1 касание","S",0,"Нет"],["«Удалить» в «⋯» + подтверждение","Меньше случайных удалений","S",0,"Снижает риск"],["Место отдельной меткой","Исправить склейку в истории","S",0,"Нет"],["Шторка-меню: стекло, свайп, анимация","Живое приложение, без дублей","M",0,"Нет"],["Скелетоны, появление карточек, вибро","Нет пустого экрана и прыжков","S–M",0,"Нет"],["Уважать светлую тему (v2)","Сейчас светлая не работает","M",0,"Нет"],["Зима по v3","Убрать наложения и сходство с Telegram","S",0,"Нет"],["Записи: фильтры в строку, «+» не закрывает текст, контраст метки","Найденные ошибки","S",0,"Нет"],["Настройки: переключатель вместо «Вкл», скрыть пустые «—»","Понятность","S",0,"Нет"],["/s/ и /p/ по v6","Психолог читает с телефона","M",1,"Низкий: публичная по ссылке страница — проверить, что не выводится лишнее"],["Режим «крупно и контрастно» (v7)","Доступность","S",0,"Нет"],["Обновить DESIGN.md","Описывает старый зелёный стиль","S",0,"Нет"]];
+const IF=[["Быстрая запись шторкой с черновиком (v4)","Записать за 30 секунд, не потерять текст","M",1,"Средний: черновик только на устройстве или зашифрованным, удалять после сохранения"],["Календарь месяца, позже «год в пикселях» (v5)","Видеть тяжёлые периоды","M",0,"Низкий: считается на устройстве из расшифрованных записей"],["Закономерности: «чаще на работе», «после прогулки легче»","Пользователь видит связи","M",0,"Низкий, если считать на устройстве"],["Голос → текст в форме","Удобнее, чем идти в бот","M–L",1,"Средний: аудио уходит на расшифровку — сказать явно"],["«Ловушки мышления» на шаге мысли","Помощь в КПТ","S–M",0,"Низкий: новое поле в зашифрованной записи, нужна миграция формата"],["Практика после записи по уровню","Сразу помочь при ≥7","S",0,"Нет"],["Экспорт своих данных (CSV/PDF)","Контроль, для врача","M",1,"Средний: расшифрованный файл — предупреждать, не хранить на сервере"],["Выбор периода и разделов для психолога","Пользователь решает, что раскрыть","M",0,"Снижает риск"]];
+const row=([a,b,c,r,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td><span class="sz">${c}</span></td><td class="${R[r]}">${d}</td></tr>`;
+$("iv").innerHTML=IV.map(row).join("");$("if").innerHTML=IF.map(row).join("");
+}
+</script>
+</body></html>

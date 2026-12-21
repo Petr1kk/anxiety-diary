@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>v6 · Страница для психолога — макет</title>
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/kit.js"></script>
+<style>
+/* v6 «Для психолога»: та же гамма, что у приложения (сейчас /s/ и /p/ — старый зелёный стиль), карточки вместо широкой таблицы */
+:root{color-scheme:dark;--bg:#130A10;--card:#1D131A;--card-hi:#281B24;--line:#36262F;--ink:#F7EBF0;--mut:#B9A0AC;--acc:#EC93B5;--acc-soft:rgba(236,147,181,.14);
+  --lo:#7FD1A6;--mid:#F2C46B;--hi:#F28B8B;--focus:#F4B3CB;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--head:Georgia,serif}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--ui)}
+.app{max-width:760px}
+header.h{padding:max(18px,env(safe-area-inset-top)) 16px 6px}
+header.h small{color:var(--mut)}header.h h1{margin:2px 0 4px;font:700 26px var(--head)}
+.bar{display:flex;gap:8px;margin:10px 0 4px;overflow-x:auto;scrollbar-width:none}.bar .pr{margin-left:auto;flex:none}#sp svg{width:100%;height:auto;display:block}
+.bar button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px}
+.bar button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{padding:6px 16px 40px;position:relative}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 12px}
+.kp div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;text-align:center}
+.kp b{display:block;font:800 22px var(--ui)}.kp span{color:var(--mut);font-size:11.5px;line-height:1.2;display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font:700 17px var(--head)}
+.spark .line{fill:none;stroke:var(--acc);stroke-width:2.2}.spark .area{fill:var(--acc-soft)}.spark circle{fill:var(--bg);stroke:var(--acc);stroke-width:2}
+.bars div{display:grid;grid-template-columns:110px 1fr 24px;align-items:center;gap:10px;margin:6px 0;font-size:13.5px}
+.bars i{height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:block}
+.bars i em{display:block;height:100%;border-radius:5px;background:var(--acc);transform-origin:left;transform:scaleX(var(--w));transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+body:not(.loaded) .bars i em{transform:scaleX(0)}
+.bars b{text-align:right}
+.e{border-top:1px solid var(--line);padding:12px 0}.e:first-of-type{border-top:0;padding-top:2px}
+.e .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.e .t b{font-size:14px}.e .t span{color:var(--mut);font-size:12.5px}.e .t span:nth-child(2){flex:1}.e .t span.lvp{color:#1a0a10;font-size:13px}.e .t span.open{color:var(--acc);font-size:12px}
+.lvp{font-weight:800;font-size:13px;padding:2px 9px;border-radius:9px;color:#1a0a10}
+.lvp.lo{background:var(--lo)}.lvp.mid{background:var(--mid)}.lvp.hi{background:var(--hi)}
+dl{display:grid;grid-template-columns:86px 1fr;gap:4px 10px;margin:8px 0 0;font-size:14px}
+dt{color:var(--mut);font-size:12.5px;padding-top:1px}dd{margin:0}
+.open{color:var(--acc);font-weight:700;font-size:12px}
+.li{margin:0;padding-left:18px}.li li{margin:4px 0}.li small{color:var(--mut)}
+.note{color:var(--mut);font-size:12px;text-align:center;margin:18px 0}
+.skl{position:absolute;left:16px;right:16px;top:6px}.skl .sk{margin-bottom:12px}
+@media (min-width:700px){.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid2 .card{margin:0 0 12px}}
+@media print{:root{color-scheme:light;--bg:#fff;--card:#fff;--line:#ddd;--ink:#111;--mut:#555;--acc:#9b2f5a;--acc-soft:#f5dbe5}.bar,.skl{display:none}.rv{opacity:1!important;transform:none!important}.card{break-inside:avoid}}
+</style></head>
+<body>
+<div class="app">
+  <header class="h">
+    <small>Открыто клиентом по ссылке · только чтение</small>
+    <h1>Дневник за 30 дней</h1>
+    <small id="range"></small>
+    <div class="bar"><button class="on" data-haptic="select">Обзор</button><button data-haptic="select">Записи</button><button data-haptic="select">Победы</button><button class="pr" onclick="print()" aria-label="Печать или PDF">PDF</button></div>
+  </header>
+  <main>
+    <div class="skl" aria-hidden="true"><div class="sk" style="height:66px"></div><div class="sk" style="height:150px"></div><div class="sk" style="height:140px"></div><div class="sk" style="height:220px"></div></div>
+    <div class="real">
+      <div class="kp rv"><div><b>8</b><span>записей</span></div><div><b>5,1</b><span>средняя тревога</span></div><div><b>8</b><span>пик</span></div><div><b>−3</b><span>после записи</span></div></div>
+      <div class="card rv"><h2>Тревога по дням</h2><div id="sp"></div></div>
+      <div class="grid2">
+        <div class="card rv"><h2>Где возникает</h2><div class="bars" id="pl"></div></div>
+        <div class="card rv"><h2>Что помогает</h2><div class="bars" id="hp"></div></div>
+      </div>
+      <div class="card rv"><h2>Записи <small style="color:var(--mut);font:400 13px var(--ui)">новые сверху</small></h2><div id="ents"></div></div>
+      <div class="grid2">
+        <div class="card rv"><h2>Победы</h2><ul class="li" id="wn"></ul></div>
+        <div class="card rv"><h2>Благодарность</h2><ul class="li" id="gr"></ul></div>
+      </div>
+      <p class="note">Ссылку можно отозвать в приложении в любой момент. Данные расшифрованы только для этой ссылки.</p>
+    </div>
+  </main>
+</div>
+<script>
+(function(){var K=KIT,D=K.D,E=D.entries;
+document.getElementById("range").textContent=new Date(K.now-30*K.DAY).toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+" — "+new Date(K.now).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
+document.getElementById("sp").innerHTML=K.sparkline(700,120);
+function bars(id,obj){var a=Object.keys(obj).map(function(k){return[k,obj[k]]}).sort(function(x,y){return y[1]-x[1]}).slice(0,5),mx=a[0][1];
+document.getElementById(id).innerHTML=a.map(function(x){return'<div><span>'+K.esc(x[0])+'</span><i><em style="--w:'+(x[1]/mx).toFixed(2)+'"></em></i><b>'+x[1]+'</b></div>'}).join("")}
+var pl={},hp={};E.forEach(function(e){(e.place.length?e.place:["Не указано"]).forEach(function(p){pl[p]=(pl[p]||0)+1});e.help.forEach(function(h){hp[h]=(hp[h]||0)+1})});
+bars("pl",pl);bars("hp",hp);
+document.getElementById("ents").innerHTML=E.map(function(e){var lv=e.open?'<span class="lvp '+K.lvlClass(e.level)+'">'+e.level+'</span> <span class="open">в процессе</span>':'<span class="lvp '+K.lvlClass(e.levelEnd)+'">'+e.level+' → '+e.levelEnd+'</span>';
+return'<div class="e"><div class="t"><b>'+K.EMO[e.emo]+'</b><span>'+K.dayName(e.ts)+', '+K.hm(e.ts)+'</span>'+lv+'</div><dl>'+
+(e.place.length?'<dt>Где</dt><dd>'+K.esc(e.place.join(", "))+'</dd>':"")+'<dt>Ситуация</dt><dd>'+K.esc(e.sit)+'</dd>'+
+(e.body.length?'<dt>Тело</dt><dd>'+K.esc(e.body.join(", "))+'</dd>':"")+(e.th.length?'<dt>Мысль</dt><dd>«'+K.esc(e.th[0])+'»</dd>':"")+
+(e.help.length?'<dt>Помогло</dt><dd>'+K.esc(e.help.join(", "))+'</dd>':"")+'</dl></div>'}).join("");
+document.getElementById("wn").innerHTML=D.wins.map(function(w){return'<li>'+K.esc(w.t)+' <small>· '+K.dayName(w.ts)+'</small></li>'}).join("");
+document.getElementById("gr").innerHTML=D.grat.map(function(w){return'<li>'+K.esc(w.t)+' <small>· '+K.dayName(w.ts)+'</small></li>'}).join("");
+})();
+</script>
+</body></html>

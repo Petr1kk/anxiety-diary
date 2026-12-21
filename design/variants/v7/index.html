@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>v7 · Ясный (крупно и контрастно) — макет</title>
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/kit.js"></script>
+<style id="theme">
+/* v7 «Ясный»: доступность прежде всего — системный шрифт, крупнее, контраст AA+, без размытия и градиентов */
+:root{color-scheme:dark;--bg:#121014;--card:#1D1A21;--card-hi:#2A2630;--line:#3A3540;--ink:#FFFFFF;--mut:#D2CBD6;
+  --acc:#FFB0CD;--acc-ink:#2A0E1A;--acc-soft:#3A2230;--lo:#8EE0B4;--mid:#FFD27A;--hi:#FF9E9E;
+  --glass:#1D1A21;--glass-line:#3A3540;--scrim:rgba(0,0,0,.6);
+  --head:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--hand:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--sk:#24212A;--sk-hi:#2E2A35;--focus:#FFFFFF}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 var(--ui)}
+.drawer .scrim,.drawer .panel,nav.bar{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.hello b{font-weight:800;font-size:22px}.ttl h1{font-size:22px}.card h2,.sec h2{font-size:19px}
+.moods button{font-size:12.5px;min-height:64px}.tag{font-size:13px}.ent h3{font-size:18px}
+nav.bar button{font-size:12.5px;min-height:56px}.cta{min-height:60px;font-size:18px}
+.deco{display:none}
+</style>
+<style id="layout">
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 16px 10px;
+  background:linear-gradient(var(--bg) 60%,transparent)}
+.ib{width:42px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none}
+.ib svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.ttl{flex:1;min-width:0}.ttl small{display:block;color:var(--mut);font-size:12.5px}
+.ttl h1{margin:0;font:700 21px/1.15 var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync{width:8px;height:8px;border-radius:50%;background:var(--lo);box-shadow:0 0 0 4px rgba(127,209,166,.15)}
+main{padding:4px 16px 120px;position:relative}
+.hello{margin:6px 2px 14px;font-size:15px;color:var(--mut)}.hello b{font:400 26px/1 var(--hand);color:var(--acc);margin-right:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font:700 17px/1.25 var(--head)}
+.card .sub{color:var(--mut);font-size:13px;margin:-6px 0 12px}
+.moods{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.moods button{border:1px solid var(--line);background:transparent;border-radius:14px;padding:9px 2px 7px;display:grid;justify-items:center;gap:4px;font-size:11px;color:var(--mut);transition:transform .14s,background-color .2s}
+.moods button i{width:22px;height:22px;border-radius:50%;background:var(--m);opacity:.9}
+.moods button[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);color:var(--ink)}
+.moods button:active{transform:scale(.94)}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:0;border-radius:18px;background:var(--acc);color:var(--acc-ink);font:700 16px var(--ui);margin-bottom:12px;box-shadow:0 10px 30px -12px var(--acc)}
+.cta svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.ent{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:10px}
+.ent header{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:12.5px}
+.ent .when{flex:1}
+.ent .live{padding:2px 8px;border-radius:99px;background:var(--acc-soft);color:var(--acc);font-weight:700;font-size:11.5px}
+.lv{min-width:42px;text-align:center;padding:3px 8px;border-radius:10px;font:800 14px var(--ui);color:#1a0a10}
+.lv i{font-style:normal;opacity:.6;margin:0 2px}.lv.lo{background:var(--lo)}.lv.mid{background:var(--mid)}.lv.hi{background:var(--hi)}
+.ent h3{margin:8px 0 4px;font:700 16px var(--ui);display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.emo{width:10px;height:10px;border-radius:50%;background:var(--acc)}.emo-calm{background:var(--lo)}.emo-fear{background:#B79CF0}.emo-sad{background:#8FB3E8}.emo-irr{background:var(--mid)}
+.tag{font:600 11.5px var(--ui);padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.sit{margin:0;color:var(--ink)}.th{margin:6px 0 0;color:var(--mut);font-style:italic}.hp{margin:4px 0 0;color:var(--mut);font-size:13px}.hp b{color:var(--ink);font-weight:600}
+.ent.open{border-color:color-mix(in srgb,var(--acc) 45%,transparent);background:linear-gradient(160deg,var(--acc-soft),var(--card) 60%)}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{flex:1;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card-hi);font-weight:700}
+.acts .pri{background:var(--ink);color:var(--bg);border:0}.acts .more{flex:0 0 44px}
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 10px}
+.sec h2{margin:0;font:700 18px var(--head)}.sec a{color:var(--acc);font-size:13.5px;font-weight:600;text-decoration:none}
+.spark .line{fill:none;stroke:var(--acc);stroke-width:2.2;stroke-linejoin:round}.spark .area{fill:var(--acc-soft)}.spark circle{fill:var(--bg);stroke:var(--acc);stroke-width:2}
+.kpis{display:flex;gap:18px;margin-top:6px}.kpis div{font-size:12px;color:var(--mut)}.kpis b{display:block;font:700 20px var(--ui);color:var(--ink)}
+.tiles{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none}
+.tile{scroll-snap-align:start;flex:0 0 138px;min-height:104px;border-radius:20px;border:1px solid var(--line);background:var(--card);padding:14px;text-align:left;display:flex;flex-direction:column;justify-content:space-between}
+.tile b{font:700 15px/1.2 var(--ui)}.tile span{color:var(--mut);font-size:12px}
+.tile .ic{width:30px;height:30px;border-radius:10px;background:var(--acc-soft);display:grid;place-items:center;color:var(--acc);font-size:16px}
+nav.bar{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:430px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);border-top:1px solid var(--glass-line)}
+nav.bar button{border:0;background:none;display:grid;justify-items:center;gap:3px;padding:6px 0;color:var(--mut);font-size:11px;font-weight:600;border-radius:14px}
+nav.bar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.bar button.act{color:var(--acc)}
+nav.bar button.act svg{transform:translateY(-1px)}
+.panel .who{display:flex;align-items:center;gap:10px;padding:6px 6px 14px;border-bottom:1px solid var(--glass-line);margin-bottom:8px}
+.panel .who b{font:700 18px var(--head)}.panel .who small{display:block;color:var(--mut);font-size:12px}
+.panel .lbl{color:var(--mut);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;margin:12px 8px 4px}
+.panel a{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 10px;border-radius:14px;color:var(--ink);text-decoration:none;font-weight:600}
+.panel a span{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--card-hi)}
+.panel a.act{background:var(--acc-soft);color:var(--acc)}
+.panel .psy{margin-top:auto;min-height:48px;border-radius:16px;border:1px solid var(--acc);background:transparent;color:var(--acc);font-weight:700}
+.skl{position:absolute;left:16px;right:16px;top:4px}
+.skl .sk{margin-bottom:12px}
+.filters{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px;scrollbar-width:none}
+.filters button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-weight:600;font-size:13.5px}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dayh{margin:16px 4px 8px;color:var(--mut);font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+</style></head>
+<body>
+<div class="deco" aria-hidden="true"></div>
+<div class="app">
+  <div class="top">
+    <button class="ib press" data-open-drawer aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h16"/></svg></button>
+    <div class="ttl"><small id="dt"></small><h1 id="h1">Дневник</h1></div>
+    <span class="sync" title="Синхронизировано" aria-label="Синхронизировано"></span>
+  </div>
+  <main>
+    <div class="skl" aria-hidden="true">
+      <div class="sk" style="height:22px;width:55%"></div><div class="sk" style="height:118px"></div>
+      <div class="sk" style="height:56px"></div><div class="sk" style="height:150px"></div><div class="sk" style="height:110px"></div>
+    </div>
+    <div class="real">
+    <section class="scr on" id="scr-home">
+      <p class="hello rv"><b>Привет!</b>Как ты сейчас?</p>
+      <div class="card rv">
+        <h2>Настроение</h2><p class="sub">Одно касание — отметка в дневнике</p>
+        <div class="moods" id="moods"></div>
+      </div>
+      <button class="cta rv press" data-haptic="medium"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Записать тревогу</button>
+      <div id="openEnt"></div>
+      <div class="card rv">
+        <h2>Неделя</h2>
+        <div id="spark"></div>
+        <div class="kpis"><div><b>5,1</b>средняя тревога</div><div><b>−3</b>после записи</div><div><b>8</b>записей</div></div>
+      </div>
+      <div class="sec rv"><h2>Для тебя</h2></div>
+      <div class="tiles rv">
+        <button class="tile press" data-haptic="light"><span class="ic">≈</span><div><b>Самопомощь</b><br><span>дыхание, заземление</span></div></button>
+        <button class="tile press" data-haptic="light"><span class="ic">★</span><div><b>Мои победы</b><br><span>2 за неделю</span></div></button>
+        <button class="tile press" data-haptic="light"><span class="ic">♡</span><div><b>Благодарность</b><br><span>сегодня: 1</span></div></button>
+        <button class="tile press" data-haptic="light"><span class="ic">◎</span><div><b>Колесо баланса</b><br><span>5,5 из 10</span></div></button>
+      </div>
+      <div class="sec rv"><h2>Последние записи</h2><a href="#" data-go="hist">Все</a></div>
+      <div id="recent"></div>
+    </section>
+    <section class="scr" id="scr-hist">
+      <div class="filters rv" id="flt"></div>
+      <div id="hist"></div>
+    </section>
+    <section class="scr" id="scr-state"><div class="card rv"><h2>Моё состояние</h2><div id="spark2"></div></div></section>
+    <section class="scr" id="scr-set"><div class="card rv"><h2>Настройки</h2><p class="sub">Язык, оформление, PIN, напоминания</p></div></section>
+    </div>
+  </main>
+  <nav class="bar" aria-label="Разделы">
+    <button data-go="home" class="act"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Главная</button>
+    <button data-go="hist"><svg viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"/></svg>Записи</button>
+    <button data-go="state"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/></svg>Состояние</button>
+    <button data-go="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Настройки</button>
+  </nav>
+</div>
+<div class="drawer" aria-label="Меню">
+  <div class="scrim"></div>
+  <nav class="panel">
+    <div class="who"><div><b>Дневник</b><small>8 записей · зашифровано</small></div></div>
+    <div class="lbl">Дневник</div>
+    <a href="#" data-go="home" class="act"><span>⌂</span>Главная</a>
+    <a href="#" data-go="hist"><span>☰</span>Мои записи</a>
+    <a href="#" data-go="state"><span>↗</span>Моё состояние</a>
+    <div class="lbl">Практики</div>
+    <a href="#"><span>≈</span>Самопомощь</a>
+    <a href="#"><span>◎</span>Колесо баланса</a>
+    <a href="#"><span>★</span>Мои победы</a>
+    <a href="#"><span>♡</span>Благодарность</a>
+    <a href="#"><span>?</span>Самопознание</a>
+    <a href="#"><span>☎</span>Поддержка</a>
+    <button class="psy press" data-haptic="medium">Открыть дневник психологу</button>
+  </nav>
+</div>
+<script>
+(function(){var K=KIT,D=K.D;
+document.getElementById("dt").textContent=K.today();
+var mc=["#F28B8B","#F2A77B","#F2C46B","#B9D98A","#7FD1A6"];
+document.getElementById("moods").innerHTML=[1,2,3,4,5].map(function(v){return '<button aria-pressed="'+(v===3)+'" style="--m:'+mc[v-1]+'"><i></i>'+["","Тяжело","Плохо","Так себе","Хорошо","Отлично"][v]+'</button>';}).join("");
+document.getElementById("moods").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b)});K.haptic("select");});
+var op=D.entries.filter(function(e){return e.open})[0];
+document.getElementById("openEnt").innerHTML=K.entryCard(op,0,{short:true}).replace("</article>",'<div class="acts"><button class="pri" data-haptic="success">Завершить</button><button data-haptic="light">Дополнить</button><button class="more" aria-label="Ещё: удалить и другое">⋯</button></div></article>');
+document.getElementById("spark").innerHTML=K.sparkline(360,96);document.getElementById("spark2").innerHTML=K.sparkline(360,140);
+document.getElementById("recent").innerHTML=D.entries.filter(function(e){return!e.open}).slice(0,2).map(function(e,i){return K.entryCard(e,i,{short:true})}).join("");
+document.getElementById("flt").innerHTML=["Все","Тревога","Страх","Другие","Высокая 7+"].map(function(t,i){return '<button aria-pressed="'+(i===0)+'" data-haptic="select">'+t+'</button>'}).join("");
+var h="",last="";D.entries.forEach(function(e,i){var d=K.dayName(e.ts);if(d!==last){h+='<div class="dayh rv">'+d+'</div>';last=d}h+=K.entryCard(e,i,{noDay:true})});
+document.getElementById("hist").innerHTML=h;
+var titles={home:"Дневник",hist:"Мои записи",state:"Моё состояние",set:"Настройки"};
+document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(b)document.getElementById("h1").textContent=titles[b.dataset.go]||"Дневник"});
+})();
+</script>
+</body></html>

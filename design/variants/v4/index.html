@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>v4 · Быстрая запись — макет</title>
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/kit.js"></script>
+<style>
+/* v4 «Быстрая запись»: запись — нижний лист по шагам; главное действие под большим пальцем */
+:root{color-scheme:dark;--bg:#120A10;--card:#1E141B;--card-hi:#2A1C25;--line:#3A2833;--ink:#F8ECF1;--mut:#BFA3AF;--acc:#EC93B5;--acc-ink:#2A0E1A;
+  --acc-soft:rgba(236,147,181,.15);--lo:#7FD1A6;--mid:#F2C46B;--hi:#F28B8B;--scrim:rgba(8,2,6,.55);--focus:#F4B3CB;
+  --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--head:Georgia,"Times New Roman",serif}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--ui)}
+main{padding:max(18px,env(safe-area-inset-top)) 18px 140px}
+.d{color:var(--mut);font-size:13px}
+h1{font:700 30px/1.15 var(--head);margin:4px 0 18px}
+.big{display:block;width:100%;border:0;border-radius:28px;padding:22px 20px;text-align:left;color:var(--acc-ink);
+  background:linear-gradient(135deg,#F4B3CB,#E2799F);box-shadow:0 18px 40px -18px #E2799F;margin-bottom:14px}
+.big b{display:block;font:800 22px var(--ui)}.big span{opacity:.8;font-size:14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.sm{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:14px;text-align:left;min-height:84px}
+.sm b{display:block;font-size:15px}.sm span{color:var(--mut);font-size:12.5px}
+h2{font:700 17px var(--head);margin:18px 2px 10px}
+.ent{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:8px}
+.ent header{display:flex;gap:8px;color:var(--mut);font-size:12.5px;align-items:center}.ent .when{flex:1}
+.ent h3{margin:6px 0 2px;font-size:15px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ent .sit{margin:0;color:var(--mut)}
+.ent .th,.ent .hp{display:none}.emo{width:9px;height:9px;border-radius:50%;background:var(--acc)}
+.tag{font-size:11.5px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);font-weight:600}
+.live{color:var(--acc);font-weight:700;font-size:11.5px}
+.lv{min-width:40px;text-align:center;padding:2px 8px;border-radius:9px;font-weight:800;color:#1a0a10}.lv i{font-style:normal;opacity:.6}
+.lv.lo{background:var(--lo)}.lv.mid{background:var(--mid)}.lv.hi{background:var(--hi)}
+.sheet .body{background:#1C1219;color:var(--ink);border-top:1px solid var(--line)}
+.steps{display:flex;gap:6px;margin:0 0 14px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.steps i.on{background:var(--acc)}
+.q{font:700 22px/1.2 var(--head);margin:0 0 4px}.qs{color:var(--mut);margin:0 0 16px;font-size:13.5px}
+.meter{display:flex;align-items:flex-end;gap:14px;margin-bottom:8px}
+.meter output{font:800 64px/1 var(--ui);min-width:80px;transition:color .2s}
+.meter span{color:var(--mut);padding-bottom:10px}
+input[type=range]{width:100%;height:44px;-webkit-appearance:none;appearance:none;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--lo),var(--mid),var(--hi))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-11px;border-radius:50%;background:#fff;border:4px solid var(--bg);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.ticks{display:flex;justify-content:space-between;color:var(--mut);font-size:11px;padding:0 8px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chips button{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;transition:transform .14s}
+.chips button:active{transform:scale(.95)}
+.chips button[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
+textarea{width:100%;min-height:92px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px/1.4 var(--ui);padding:12px;resize:none}
+.mic{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px;margin:8px 0 16px}
+.mic button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card)}
+.foot{display:flex;gap:10px}.foot button{min-height:54px;border-radius:18px;font-weight:800;font-size:16px}
+.foot .nx{flex:1;border:0;background:var(--acc);color:var(--acc-ink)}.foot .bk{width:90px;border:1px solid var(--line);background:transparent}
+.step{display:none}.step.on{display:block;animation:stepIn .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes stepIn{from{opacity:0;transform:translate3d(24px,0,0)}to{opacity:1;transform:none}}
+.save{color:var(--mut);font-size:12px;text-align:center;margin-top:10px}
+.skl{position:absolute;left:18px;right:18px;top:60px}.skl .sk{margin-bottom:12px}
+</style></head>
+<body>
+<div class="app">
+<main style="position:relative">
+  <div class="skl" aria-hidden="true"><div class="sk" style="height:40px;width:60%"></div><div class="sk" style="height:96px;border-radius:28px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:64px"></div><div class="sk" style="height:64px"></div></div>
+  <div class="real">
+    <div class="d rv" id="dt"></div>
+    <h1 class="rv">Что сейчас<br>происходит?</h1>
+    <button class="big rv press" data-sheet="s1" data-haptic="medium"><b>Записать тревогу</b><span>30 секунд: уровень, чувство, ситуация</span></button>
+    <div class="row rv">
+      <button class="sm press" data-haptic="light"><b>Отметить настроение</b><span>одним касанием</span></button>
+      <button class="sm press" data-haptic="light"><b>Мне плохо сейчас</b><span>дыхание и заземление</span></button>
+    </div>
+    <h2 class="rv">Последние</h2>
+    <div id="list"></div>
+  </div>
+</main>
+</div>
+<div class="sheet" id="s1" role="dialog" aria-modal="true" aria-label="Новая запись">
+  <div class="scrim"></div>
+  <div class="body">
+    <div class="grab"></div>
+    <div class="steps" id="steps"><i class="on"></i><i></i><i></i></div>
+    <section class="step on" data-s="1">
+      <p class="q">Насколько сильно?</p><p class="qs">Тревога · можно сменить чувство ниже</p>
+      <div class="meter"><output id="lvOut">6</output><span id="lvTxt">заметно мешает</span></div>
+      <input type="range" min="0" max="10" value="6" id="lv" aria-label="Уровень от 0 до 10">
+      <div class="ticks"><span>0</span><span>5</span><span>10</span></div>
+      <div class="chips" id="emo"></div>
+    </section>
+    <section class="step" data-s="2">
+      <p class="q">Где и что случилось?</p><p class="qs">Метка места — отдельно от текста, так её видно в истории</p>
+      <div class="chips" id="place"></div>
+      <textarea placeholder="Пара слов о ситуации…">Совещание перенесли, начальник позвал «поговорить»</textarea>
+      <div class="mic"><button aria-label="Надиктовать" data-haptic="medium">🎙</button>или надиктуйте — расшифруем в текст</div>
+    </section>
+    <section class="step" data-s="3">
+      <p class="q">Что в теле и в мыслях?</p><p class="qs">Необязательно — можно сохранить сейчас и дополнить позже</p>
+      <div class="chips" id="body"></div>
+      <textarea placeholder="Какая мысль крутится?">Меня уволят</textarea>
+    </section>
+    <div class="foot"><button class="bk" id="bk" data-haptic="light">Назад</button><button class="nx" id="nx" data-haptic="light">Дальше</button></div>
+    <p class="save">Черновик сохраняется сам · запись зашифрована</p>
+  </div>
+</div>
+<script>
+(function(){var K=KIT,D=K.D;
+document.getElementById("dt").textContent=K.today();
+document.getElementById("list").innerHTML=D.entries.slice(0,4).map(function(e,i){return K.entryCard(e,i,{short:true})}).join("");
+function chips(id,arr,sel){document.getElementById(id).innerHTML=arr.map(function(t){return '<button aria-pressed="'+(sel.indexOf(t)>=0)+'">'+t+'</button>'}).join("")}
+chips("emo",["Тревога","Страх","Напряжение","Грусть","Раздражение","Стыд","+ ещё"],["Тревога"]);
+chips("place",["На работе","Дома","В транспорте","С людьми","Врач","+ своё"],["На работе"]);
+chips("body",["Сжатие в груди","Ком в горле","Сердцебиение","Напряжение в плечах","Потеют ладони","Дрожь"],["Сжатие в груди","Ком в горле"]);
+document.querySelectorAll(".chips").forEach(function(c){c.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true");K.haptic("select")})});
+var lv=document.getElementById("lv"),out=document.getElementById("lvOut"),tx=document.getElementById("lvTxt");
+var words=["спокойно","едва заметно","слегка","немного","ощутимо","средне","заметно мешает","сильно","очень сильно","почти невыносимо","максимум"];
+var cols=["#7FD1A6","#8FD3A0","#A6D394","#C2D184","#DCC874","#F2C46B","#F2AF72","#F29C7B","#F28B8B","#F07C7C","#EE6E6E"];
+function upd(){var v=+lv.value;out.textContent=v;tx.textContent=words[v];out.style.color=cols[v];K.haptic(v>=8?"medium":"select")}
+lv.addEventListener("input",upd);out.style.color=cols[6];
+var cur=1;function show(n){cur=Math.max(1,Math.min(3,n));document.querySelectorAll(".step").forEach(function(s){s.classList.toggle("on",+s.dataset.s===cur)});
+document.querySelectorAll("#steps i").forEach(function(s,i){s.classList.toggle("on",i<cur)});document.getElementById("nx").textContent=cur===3?"Сохранить":"Дальше";}
+document.getElementById("nx").addEventListener("click",function(){if(cur===3){K.haptic("success");this.closest(".sheet").classList.remove("open");show(1)}else show(cur+1)});
+document.getElementById("bk").addEventListener("click",function(){if(cur===1)this.closest(".sheet").classList.remove("open");else show(cur-1)});
+var st=new URLSearchParams(location.search).get("step");if(st)show(+st);
+})();
+</script>
+</body></html>
