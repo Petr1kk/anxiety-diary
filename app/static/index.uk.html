@@ -395,12 +395,17 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   </div>
   <div class="rep" id="shareBox" style="margin-top:12px">
     <b>Посилання «лише перегляд»</b>
-    <p style="margin-top:4px">Відкривається у звичайному браузері, без Telegram. Закрити доступ можна будь-коли.</p>
+    <p style="margin-top:4px">Психолог бачить записи, але не може їх змінювати. Закрити доступ можна будь-коли.</p>
     <div class="lab" style="font-size:14px;font-weight:700;margin-bottom:6px">Які записи показувати</div>
     <div class="seg" id="shDays"><button type="button" data-v="14" aria-pressed="false">14 днів</button><button type="button" data-v="30" aria-pressed="true">30 днів</button><button type="button" data-v="0" aria-pressed="false">Усі</button></div>
-    <div class="lab" style="font-size:14px;font-weight:700;margin-bottom:6px">Скільки діє посилання</div>
+    <div class="lab" style="font-size:14px;font-weight:700;margin:14px 0 6px">Через бота</div>
+    <p class="note" style="margin:0 0 6px">Психолог відкриє щоденник у своєму Telegram. Скільки діє доступ:</p>
     <div class="seg" id="shExp"><button type="button" data-v="7" aria-pressed="false">7 днів</button><button type="button" data-v="30" aria-pressed="true">30 днів</button><button type="button" data-v="0" aria-pressed="false">Поки не закрию</button></div>
     <button class="ghost prim" id="shNew" type="button" style="width:100%">Створити посилання</button>
+    <div id="blBox"><div class="lab" style="font-size:14px;font-weight:700;margin:14px 0 6px">Посилання для браузера</div>
+    <p class="note" style="margin:0 0 6px">Відкривається в будь-якому браузері, без Telegram. Хто отримає посилання, той побачить записи — надсилай його лише психологу. Скільки діє посилання:</p>
+    <div class="seg" id="blExp"><button type="button" data-v="1" aria-pressed="false">1 день</button><button type="button" data-v="7" aria-pressed="true">7 днів</button><button type="button" data-v="30" aria-pressed="false">30 днів</button></div>
+    <button class="ghost" id="blNew" type="button" style="width:100%">Посилання для браузера</button></div>
     <div id="shList" style="margin-top:12px;display:grid;gap:10px"></div>
   </div>
 </div>
@@ -1135,12 +1140,15 @@ function renderSec(){
   const exp=x=>x.expires?`до ${new Date(x.expires*1000).toLocaleDateString("uk-UA",{day:"numeric",month:"short"})}`:"безстроково";
   const seen=x=>x.views?`відкривали ${x.views} раз, востаннє — ${fmt(x.last_view*1000)}`:"ще не відкривали";
   const st=x=>x.legacy?"старе посилання — більше не працює, закрий його":x.state==="pending"?`чекає на відповідь психолога${x.inv_exp?" до "+new Date(x.inv_exp*1000).toLocaleDateString("uk-UA",{day:"numeric",month:"short"}):""}`:x.state==="accepted"?`прийняв(-ла): ${x.viewer_name||"психолог"}${x.fmt===2&&!x.has_psy_key?" · готую доступ":""}`:x.state==="declined"?"відмовився(-лась)":"";
-  $("shList").innerHTML=shares.map(x=>`<div class="shi" data-id="${esc(x.id)}"><b>Психолог · ${esc(per(x.days))}</b><span class="note">${esc(st(x))}</span><span class="note">${esc(exp(x))} · ${esc(seen(x))}</span><div class="row">${x.state==="pending"&&x.invite?`<button class="ghost" type="button" data-s="tg">Переслати запрошення</button>`:""}<button class="ghost" type="button" data-s="del">Закрити доступ</button></div></div>`).join("")}
+  const made=x=>x.created?`створено ${new Date(x.created*1000).toLocaleDateString("uk-UA",{day:"numeric",month:"short"})}`:"";
+  const left=x=>x.expires?`діє до ${fmt(x.expires*1000)}`:"";
+  $("blBox").hidden=!e2eOn;
+  $("shList").innerHTML=shares.map(x=>x.kind==="link"?`<div class="shi" data-id="${esc(x.id)}"><b>Посилання для браузера · ${esc(per(x.days))}</b><span class="note">${esc(made(x))} · ${esc(left(x))}</span><span class="note">${esc(seen(x))}</span><div class="row"><button class="ghost" type="button" data-s="copy">Скопіювати посилання</button><button class="ghost" type="button" data-s="del">Відкликати</button></div></div>`:`<div class="shi" data-id="${esc(x.id)}"><b>Психолог · ${esc(per(x.days))}</b><span class="note">${esc(st(x))}</span><span class="note">${esc(exp(x))} · ${esc(seen(x))}</span><div class="row">${x.state==="pending"&&x.invite?`<button class="ghost" type="button" data-s="tg">Переслати запрошення</button>`:""}<button class="ghost" type="button" data-s="del">Закрити доступ</button></div></div>`).join("")}
 $("pinBtns").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
   if(b.dataset.p==="set"){showLock("set1");return}
   try{await api("DELETE","/api/pin");pinOn=false;if(!e2eOn){trusted=null;invitePending=false}renderTrust();pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}renderSec();flash("PIN-код прибрано")}catch(e){flash("Не вдалося")}};
 const segVal=id=>+$(id).querySelector('[aria-pressed=true]').dataset.v;
-["shDays","shExp"].forEach(id=>$(id).onclick=ev=>{const b=ev.target.closest("button");if(!b)return;$(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+["shDays","shExp","blExp"].forEach(id=>$(id).onclick=ev=>{const b=ev.target.closest("button");if(!b)return;$(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
 const psyFwd=inv=>{const tg=window.Telegram&&Telegram.WebApp,su="https://t.me/share/url?url="+encodeURIComponent(inv);if(tg&&tg.openTelegramLink)tg.openTelegramLink(su);else window.open(su,"_blank")};
 $("shNew").onclick=async()=>{if(!online){flash("Відкрий щоденник через бота");return}$("shNew").disabled=true;
   try{const r=await api("POST","/api/shares",{days:segVal("shDays"),expires_days:segVal("shExp")});
@@ -1149,11 +1157,20 @@ $("shNew").onclick=async()=>{if(!online){flash("Відкрий щоденник 
     try{await navigator.clipboard.writeText(r.invite)}catch(e){}
     flash("Запрошення створено — воно в чаті з ботом, перешли його психологу");psyFwd(r.invite)}
   catch(e){flash(e.status===400?"Забагато доступів — закрий непотрібні":e.status===503?"Запрошення зараз недоступні":"Не вдалося створити запрошення")}$("shNew").disabled=false};
+async function linkCopy(x){let u=shareUrl(x);
+  if(!u&&x.key_enc&&dek){try{await shareMake(x.id,x.key_enc,x.days);u=shareUrl(x)}catch(e){}}
+  if(!u){flash("Не вдалося зібрати посилання");return}
+  try{await navigator.clipboard.writeText(u);flash("Посилання скопійовано — надішли його психологу")}catch(e){prompt("Скопіюй посилання:",u)}}
+$("blNew").onclick=async()=>{if(!online){flash("Відкрий щоденник через бота");return}if(!e2eOn||!dek){flash("Спершу увімкни шифрування на пристрої");return}$("blNew").disabled=true;
+  try{const days=segVal("shDays"),r=await api("POST","/api/shares",{link:true,days,expires_days:segVal("blExp")});
+    await shareMake(r.id,null,days);await load();const x=shares.find(s=>s.id===r.id)||{id:r.id,fmt:2,url:r.url,days};await linkCopy(x)}
+  catch(e){flash(e.status===400?"Забагато доступів — закрий непотрібні":e.status===409?"Спершу увімкни шифрування на пристрої":e.status===429?"Забагато запитів — зачекай хвилину":"Не вдалося створити посилання")}$("blNew").disabled=false};
 let delShare=null;
 $("shList").onclick=async ev=>{const b=ev.target.closest("button[data-s]");if(!b)return;const id=b.closest(".shi").dataset.id;const x=shares.find(s=>s.id===id);if(!x)return;
   if(b.dataset.s==="tg"){if(x.invite)psyFwd(x.invite);return}
-  else if(delShare!==id){delShare=id;b.textContent="Точно закрити?";setTimeout(()=>{if(delShare===id){delShare=null;renderSec()}},4000)}
-  else{delShare=null;try{await api("DELETE",`/api/shares/${id}`);shares=shares.filter(s=>s.id!==id);renderSec();flash("Доступ закрито")}catch(e){flash("Не вдалося")}}};
+  if(b.dataset.s==="copy"){linkCopy(x);return}
+  else if(delShare!==id){delShare=id;b.textContent=x.kind==="link"?"Точно відкликати?":"Точно закрити?";setTimeout(()=>{if(delShare===id){delShare=null;renderSec()}},4000)}
+  else{delShare=null;try{await api("DELETE",`/api/shares/${id}`);shares=shares.filter(s=>s.id!==id);renderSec();flash(x.kind==="link"?"Посилання відкликано — за ним більше нічого не відкриється":"Доступ закрито")}catch(e){flash("Не вдалося")}}};
 
 // экраны
 const plural=n=>{const a=n%10,b=n%100;return a===1&&b!==11?"запис":a>=2&&a<=4&&(b<12||b>14)?"записи":"записів"};

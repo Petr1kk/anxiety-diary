@@ -198,6 +198,13 @@ class DB:
         except sqlite3.OperationalError:
             pass
         self.conn.execute("CREATE INDEX IF NOT EXISTS shares_inv ON shares(inv)")
+        # ссылка для браузера (21.12): kind='link' — открывается без Telegram, ключ во #фрагменте.
+        # revoked — когда отозвана (строка остаётся, чтобы ответить 410), notified — последнее «👀 Ссылку открыли»
+        for col in ("kind TEXT", "revoked INTEGER", "notified INTEGER"):
+            try:
+                self.conn.execute(f"ALTER TABLE shares ADD COLUMN {col}")
+            except sqlite3.OperationalError:
+                pass
         self.conn.commit()
         self._check_key()
 
@@ -523,8 +530,8 @@ class DB:
     # --- ссылки для психолога
     def add_share(self, uid: int, token: str, days: int, expires: int | None,
                   fmt: int = 1, key_enc: str | None = None, blob: str | None = None,
-                  invite: str | None = None) -> str:
-        """invite — одноразовый код приглашения психолога (храним только хеш)."""
+                  invite: str | None = None, kind: str | None = None) -> str:
+        """invite — одноразовый код приглашения психолога (храним только хеш). kind='link' — ссылка для браузера."""
         h = self.h(uid)
         sid = hashlib.sha256(token.encode()).hexdigest()
         now = int(time.time())
@@ -536,16 +543,17 @@ class DB:
                 inv_exp = min(inv_exp, expires)
             state = "pending"
         self.conn.execute("INSERT INTO shares(sid, h, token, days, created, expires, fmt, key_enc, blob, "
-                          "inv, inv_exp, state) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                          "inv, inv_exp, state, kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                           (sid, h, self._enc(token, "share:" + h), days, now, expires,
-                           fmt, key_enc, blob, inv, inv_exp, state))
+                           fmt, key_enc, blob, inv, inv_exp, state, kind))
         self.conn.commit()
         return sid[:16]
 
     def set_share_blob(self, uid: int, short_id: str, blob: str, key_enc: str | None = None) -> bool:
         """Этап 3: клиент пересобрал снимок для ссылки (только fmt=2). key_enc пишется один раз."""
         h = self.h(uid)
-        cur = self.conn.execute("UPDATE shares SET blob=? WHERE h=? AND substr(sid,1,16)=? AND fmt=2",
+        cur = self.conn.execute("UPDATE shares SET blob=? WHERE h=? AND substr(sid,1,16)=? AND fmt=2 "
+                                "AND revoked IS NULL",
                                 (blob, h, short_id))
         if cur.rowcount and key_enc:
             self.conn.execute("UPDATE shares SET key_enc=? WHERE h=? AND substr(sid,1,16)=? AND key_enc IS NULL",
@@ -655,8 +663,8 @@ class DB:
     def share_fmt(self, token: str) -> int | None:
         """Формат живой ссылки без отметки просмотра (None — нет или истекла)."""
         sid = hashlib.sha256(token.encode()).hexdigest()
-        r = self.conn.execute("SELECT fmt, expires, legacy, state FROM shares WHERE sid=?", (sid,)).fetchone()
-        if not r or r["legacy"] or r["state"] or (r["expires"] and r["expires"] < time.time()):
+        r = self.conn.execute("SELECT fmt, expires, legacy, state, revoked FROM shares WHERE sid=?", (sid,)).fetchone()
+        if not r or r["legacy"] or r["state"] or r["revoked"] or (r["expires"] and r["expires"] < time.time()):
             return None
         return r["fmt"]
 
@@ -666,7 +674,9 @@ class DB:
         for r in self.conn.execute("SELECT * FROM shares WHERE h=? ORDER BY created DESC", (h,)).fetchall():
             if r["expires"] and r["expires"] < time.time():
                 continue
-            if not r["state"] and not r["legacy"]:  # суточная ссылка для PDF владельца — в списке не показываем
+            if r["revoked"]:  # отозванная ссылка для браузера — строка только для ответа 410
+                continue
+            if not r["state"] and not r["legacy"] and r["kind"] != "link":  # суточная ссылка для PDF — не показываем
                 continue
             out.append({"id": r["sid"][:16], "token": self._dec(r["token"], "share:" + h), "days": r["days"],
                         "created": r["created"], "expires": r["expires"], "views": r["views"],
@@ -674,24 +684,67 @@ class DB:
                         "state": r["state"], "legacy": bool(r["legacy"]), "inv_exp": r["inv_exp"],
                         "viewer_name": self._dec(r["viewer_name"], "vname:" + r["sid"][:16])
                         if r["viewer_name"] else None,
-                        "viewer_pub": r["viewer_pub"], "has_psy_key": bool(r["psy_key"])})
+                        "viewer_pub": r["viewer_pub"], "has_psy_key": bool(r["psy_key"]), "kind": r["kind"]})
         return out
 
     def delete_share(self, uid: int, short_id: str) -> None:
-        self.conn.execute("DELETE FROM shares WHERE h=? AND substr(sid,1,16)=?", (self.h(uid), short_id))
+        """Закрыть доступ. Ссылку для браузера отзываем (снимок стираем, строка остаётся — ответ 410), остальное удаляем."""
+        h = self.h(uid)
+        cur = self.conn.execute("UPDATE shares SET revoked=?, blob=NULL, key_enc=NULL WHERE h=? AND substr(sid,1,16)=? "
+                                "AND kind='link' AND revoked IS NULL", (int(time.time()), h, short_id))
+        if not cur.rowcount:
+            self.conn.execute("DELETE FROM shares WHERE h=? AND substr(sid,1,16)=? AND (kind IS NULL OR kind!='link')",
+                              (h, short_id))
         self.conn.commit()
 
     def open_share(self, token: str) -> dict | None:
         """По токену из ссылки: владелец (псевдоним + chat id), период. Отмечает просмотр."""
         sid = hashlib.sha256(token.encode()).hexdigest()
         r = self.conn.execute("SELECT s.*, u.chat FROM shares s JOIN users u ON u.h=s.h WHERE s.sid=?", (sid,)).fetchone()
-        if not r or r["legacy"] or r["state"] or (r["expires"] and r["expires"] < time.time()):
+        if not r or r["legacy"] or r["state"] or r["revoked"] or (r["expires"] and r["expires"] < time.time()):
             return None
         self.conn.execute("UPDATE shares SET views=views+1, last_view=? WHERE sid=?", (int(time.time()), sid))
         self.conn.commit()
         return {"h": r["h"], "uid": self._dec(r["chat"], "chat:" + r["h"]), "days": r["days"],
                 "first_view": r["views"] == 0, "expires": r["expires"], "fmt": r["fmt"], "blob": r["blob"],
-                "id": r["sid"][:16]}
+                "id": r["sid"][:16], "kind": r["kind"]}
+
+    @staticmethod
+    def _sid(token: str) -> str:
+        """sha256 токена. Ищем по хешу, поэтому время поиска не выдаёт, сколько первых знаков угадано."""
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    def share_status(self, token: str) -> str | None:
+        """Без отметки просмотра: None — такой ссылки нет; live / expired / revoked / legacy / bot
+        (bot — доступ через бота, по /s/ не открывается)."""
+        sid = self._sid(token)
+        r = self.conn.execute("SELECT sid, legacy, state, revoked, expires FROM shares WHERE sid=?", (sid,)).fetchone()
+        if not r or not hmac.compare_digest(r["sid"], sid):
+            return None
+        if r["legacy"]:
+            return "legacy"
+        if r["state"]:
+            return "bot"
+        if r["revoked"]:
+            return "revoked"
+        if r["expires"] and r["expires"] < time.time():
+            return "expired"
+        return "live"
+
+    def link_notify_due(self, short_id: str, every_s: int) -> bool:
+        """«👀 Ссылку открыли» — не чаще раза в every_s секунд на одну ссылку (атомарно)."""
+        now = int(time.time())
+        cur = self.conn.execute("UPDATE shares SET notified=? WHERE substr(sid,1,16)=? AND kind='link' "
+                                "AND (notified IS NULL OR notified<=?)", (now, short_id, now - every_s))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def purge_links(self) -> int:
+        """Просроченные и отозванные ссылки для браузера: стираем зашифрованный снимок, строку оставляем (для 410)."""
+        cur = self.conn.execute("UPDATE shares SET blob=NULL, key_enc=NULL WHERE kind='link' AND blob IS NOT NULL "
+                                "AND (revoked IS NOT NULL OR (expires IS NOT NULL AND expires<?))", (int(time.time()),))
+        self.conn.commit()
+        return cur.rowcount
 
     # --- доверенный человек (хранит копию кода восстановления, не записи)
     def create_invite(self, uid: int, token: str) -> None:

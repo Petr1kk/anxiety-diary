@@ -189,6 +189,9 @@ function initUI(){
 }
 var ERR={nokey:["Ссылка неполная: в ней нет ключа после знака #. Попросите владельца дневника прислать ссылку целиком.","Посилання неповне: у ньому немає ключа після знака #. Попросіть власника щоденника надіслати посилання повністю."],
 gone:["Доступ закрыт или ссылка истекла.","Доступ закрито або посилання застаріло."],
+expired:["Срок действия ссылки истёк. Попросите у владельца дневника новую.","Термін дії посилання минув. Попросіть у власника щоденника нове."],
+revoked:["Владелец дневника закрыл доступ по этой ссылке.","Власник щоденника закрив доступ за цим посиланням."],
+rate:["Слишком много запросов. Подождите минуту и обновите страницу.","Забагато запитів. Зачекайте хвилину й оновіть сторінку."],
 badkey:["Ключ в ссылке неверный: данные не удалось расшифровать. Проверьте, что ссылка скопирована целиком.","Ключ у посиланні неправильний: дані не вдалося розшифрувати. Перевірте, що посилання скопійоване повністю."],
 net:["Не удалось загрузить данные. Проверьте интернет и обновите страницу.","Не вдалося завантажити дані. Перевірте інтернет і оновіть сторінку."]};
 function fail(k){var m=document.getElementById("main");m.innerHTML='<p class="empty" id="msg"></p>';document.getElementById("msg").textContent=ERR[k][LANG==="uk"?1:0];document.body.dataset.state=k}
@@ -200,7 +203,9 @@ async function main(){
   var token=(location.pathname.match(/\/s\/([A-Za-z0-9_-]{1,64})/)||[])[1];
   var K=keyFromHash();if(!token||!K)return fail("nokey");
   var r;try{r=await fetch("/api/s/"+encodeURIComponent(token),{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"})}catch(e){return fail("net")}
-  if(r.status===404||r.status===410)return fail("gone");if(!r.ok)return fail("net");
+  if(r.status===429)return fail("rate");
+  if(r.status===410){var g=null;try{g=(await r.json()).error}catch(e){}return fail(g==="expired"||g==="revoked"?g:"gone")}
+  if(r.status===404)return fail("gone");if(!r.ok)return fail("net");
   var j;try{j=await r.json()}catch(e){return fail("net")}
   if(j.lang)setLang(j.lang);
   var data;try{var key=await window.E2E.importDek(K);data=await window.E2E.dec(key,j.blob,"ad2|share|"+j.id)}catch(e){return fail("badkey")}

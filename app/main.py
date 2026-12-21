@@ -28,6 +28,7 @@ import transcribe
 import uk_bot
 import patchnote
 import errlog
+import ratelimit
 from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -683,7 +684,7 @@ def clientlog_allowed(key: str) -> bool:
 async def api_clientlog(request):
     if request.content_length is None or request.content_length > CLIENTLOG_MAX:
         return web.Response(status=413)
-    ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote or "?")
+    ip = ratelimit.client_ip(request)  # XFF — только от Caddy, иначе адрес подделывается
     if not clientlog_allowed(ip):
         return web.Response(status=429)
     try:
@@ -743,7 +744,9 @@ def valid_id(eid: str) -> str:
 
 def share_view(x: dict) -> dict:
     x = dict(x)
-    x.pop("token", None)
+    tok = x.pop("token", None)
+    if x.get("kind") == "link" and tok and WEBAPP_URL:  # ссылка для браузера: владельцу нужна, чтобы скопировать снова
+        x["url"] = f"{WEBAPP_URL}/s/{tok}"
     return x
 
 
@@ -961,6 +964,17 @@ async def api_share_create(request):
         return web.json_response({"ok": True, "id": sid, "fmt": 2 if e2e else 1, "url": f"{WEBAPP_URL}/s/{tok}"})
     if len(db.list_shares(request["uid"])) >= 10:
         raise web.HTTPBadRequest(text="too many links")
+    if body.get("link"):  # ссылка для браузера: только чтение, без Telegram, ключ расшифровки во #фрагменте
+        if not e2e:  # без шифрования на устройстве снимок пришлось бы собирать серверу — так не делаем
+            return web.json_response({"error": "e2e required"}, status=409)
+        if exp_days not in LINK_DAYS:
+            raise web.HTTPBadRequest(text="bad period")
+        tok = secrets.token_urlsafe(32)  # 256 бит случайности — перебором не найти
+        expires = int(time.time()) + exp_days * 86400
+        sid = db.add_share(request["uid"], tok, days, expires, fmt=2, key_enc=share_blob(body.get("key_enc")),
+                           blob=share_blob(body.get("blob")), kind="link")
+        return web.json_response({"ok": True, "id": sid, "fmt": 2, "kind": "link", "expires": expires,
+                                  "url": f"{WEBAPP_URL}/s/{tok}"})
     if not BOT_USERNAME:
         raise web.HTTPServiceUnavailable(text="bot username unknown")
     tok = secrets.token_urlsafe(24)  # внутренний id; открыть по нему ничего нельзя — только приглашение в бота
@@ -983,6 +997,15 @@ async def api_share_create(request):
 
 
 SHARE_MAX_BODY = 4 * 1024 * 1024
+LINK_DAYS = (1, 7, 30)  # срок жизни ссылки для браузера на выбор
+SHARE_NOTIFY_MIN = int(os.environ.get("SHARE_NOTIFY_MIN", "30"))  # «👀 Ссылку открыли» — не чаще раза в N минут
+TOKEN_OK = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+
+
+def share_token(request) -> str | None:
+    """Токен из адреса: base64url до 64 знаков. Мусор отсекаем до запроса к базе."""
+    t = request.match_info.get("token", "")
+    return t if 0 < len(t) <= 64 and all(c in TOKEN_OK for c in t) else None
 
 
 def share_blob(v) -> str | None:
@@ -1011,13 +1034,24 @@ async def api_share_update(request):
 
 async def api_share_public(request):
     """Этап 3: данные для share.html — зашифрованный снимок. Ключ в #фрагменте, сюда не приходит."""
-    headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
-    if db.is_legacy_share(request.match_info["token"][:64]):
+    headers = SHARE_HEADERS
+    tok = share_token(request)
+    st = db.share_status(tok) if tok else None
+    if st == "legacy":
         return web.json_response({"error": "legacy", "text": LEGACY_TEXT}, status=410, headers=headers)
-    s = db.open_share(request.match_info["token"][:64])
+    if st in ("expired", "revoked"):
+        return web.json_response({"error": st}, status=410, headers=headers)
+    s = db.open_share(tok) if st == "live" else None
     if not s or s.get("fmt") != 2:
         return web.json_response({"error": "not found"}, status=404, headers=headers)
-    if s["first_view"]:
+    if s.get("kind") == "link":
+        if db.link_notify_due(s["id"], SHARE_NOTIFY_MIN * 60):
+            try:
+                await bot.send_message(s["uid"], "👀 Ссылку открыли (ссылка для браузера). "
+                                                 "Закрыть доступ можно в приложении: Ещё → Доступ для психолога.")
+            except Exception:
+                pass
+    elif s["first_view"]:
         try:
             await bot.send_message(s["uid"], "👀 Ссылку для психолога только что открыли впервые.")
         except Exception:
@@ -1045,6 +1079,14 @@ async def api_share_send(request):
 
 LEGACY_TEXT = "Эта ссылка устарела. Попросите у владельца дневника новое приглашение через бота."
 PSY_HEADERS = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
+# страница /s/ и /api/s/: те же PSY_HEADERS + запрет встраивания и внешних скриптов (share.html всё грузит со своего сайта)
+SHARE_HEADERS = PSY_HEADERS | {
+    "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+                               "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
+                               "frame-ancestors 'none'"}
+GONE_TEXT = {"expired": "Срок действия ссылки истёк. Попросите у владельца дневника новую.",
+             "revoked": "Владелец дневника закрыл доступ по этой ссылке."}
 
 
 async def psy_page(request):
@@ -1468,13 +1510,18 @@ def month_grid(y: int, m: int, by_day: dict) -> str:
 
 
 async def share_page(request):
-    headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
-    if db.is_legacy_share(request.match_info["token"][:64]):  # старые ссылки /s/ заменены приглашениями через бота
+    headers = SHARE_HEADERS
+    tok = share_token(request)
+    st = db.share_status(tok) if tok else None
+    if st == "legacy":  # старые ссылки /s/ заменены приглашениями через бота
         return web.Response(text=SHARE_HTML.replace("{BODY}", f'<p class="empty">{html.escape(LEGACY_TEXT)}</p>').replace("{SUB}", ""),
                             content_type="text/html", headers=headers, status=410)
-    if db.share_fmt(request.match_info["token"][:64]) == 2:  # этап 3: расшифровка в браузере, просмотр считает /api/s
+    if st in GONE_TEXT:  # просрочена или отозвана — 410 и понятная страница
+        return web.Response(text=SHARE_HTML.replace("{BODY}", f'<p class="empty">{GONE_TEXT[st]}</p>').replace("{SUB}", ""),
+                            content_type="text/html", headers=headers, status=410)
+    if st == "live" and db.share_fmt(tok) == 2:  # этап 3: расшифровка в браузере, просмотр считает /api/s
         return web.FileResponse(STATIC / "share.html", headers=headers)
-    s = db.open_share(request.match_info["token"][:64])
+    s = db.open_share(tok) if st == "live" else None
     if not s:
         return web.Response(text=SHARE_HTML.replace("{BODY}", '<p class="empty">Ссылка недействительна или доступ закрыт.</p>')
                             .replace("{SUB}", ""), content_type="text/html", headers=headers, status=404)
@@ -1702,7 +1749,7 @@ async def health(request):
 
 
 def make_app() -> web.Application:
-    app = web.Application(middlewares=[errors_mw, auth_mw], client_max_size=16 * 1024 * 1024)
+    app = web.Application(middlewares=[ratelimit.rate_mw, errors_mw, auth_mw], client_max_size=16 * 1024 * 1024)
     app.router.add_get("/", index)
     app.router.add_get("/uk", index_uk)
     app.router.add_get("/lists.js", lists_js)
@@ -1800,6 +1847,9 @@ async def check_reminders():
         n = db.purge_trash()
         if n:
             log.info("purged %d entries from trash", n)
+        n = db.purge_links()  # просроченные/отозванные ссылки для браузера: стираем снимок
+        if n:
+            log.info("purged %d browser links", n)
 
     # 2) статистика админам раз в день
     today = now.strftime("%Y-%m-%d")
@@ -1850,6 +1900,7 @@ async def main():
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
     log.info("web on :%s, webapp url %s", PORT, WEBAPP_URL or "(не задан)")
+    db.purge_links()  # при старте: снимки просроченных ссылок для браузера
     n = db.purge_trash()  # при старте: просроченное из корзин
     if n:
         log.info("purged %d entries from trash", n)
