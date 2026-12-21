@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>psy-d · Лента с фильтрами + состояния ссылки — макет</title>
+<script src="../psy-shared/psy.js"></script>
+<style>
+/* psy-d «Лента»: сначала телефон (психолог часто открывает между сессиями с телефона).
+   Компактные строки, раскрытие по нажатию, фильтры-чипы, на десктопе — список слева и запись справа.
+   ?state=expired|revoked|wait|loading — экраны состояний ссылки (срок, отзыв, ожидание ключа, загрузка). */
+:root{--bg:#FFFDF8;--card:#fff;--line:#EEE6D8;--ink:#241E16;--mut:#7A6F60;--acc:#B5651D;--soft:#FBF0E2;--lo:#2E9E6A;--mid:#C98A12;--hi:#D14B4B;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.dark{--bg:#15110C;--card:#1E1912;--line:#342B20;--ink:#F3ECE1;--mut:#B3A691;--acc:#F0B072;--soft:rgba(240,176,114,.13);--lo:#7FD1A6;--mid:#F2C46B;--hi:#F28B8B}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 var(--ui)}
+header{position:sticky;top:0;z-index:3;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header .in{max-width:1200px;margin:0 auto;padding:12px 18px 10px}
+.t{display:flex;align-items:center;gap:10px}.t h1{margin:0;font:750 19px var(--ui)}.t small{margin-left:auto;color:var(--mut);font-size:12.5px;text-align:right;line-height:1.3}
+.chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin-top:10px}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13.5px var(--ui)}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.dark .chip.on,.dark .lv i{color:#1E1912}
+.lay{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:420px minmax(0,1fr);gap:0}
+.feed{border-right:1px solid var(--line);min-height:80vh}
+.wk{padding:14px 18px 4px;color:var(--mut);font:600 12px var(--ui);letter-spacing:.06em;text-transform:uppercase}
+.it{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;padding:11px 18px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
+.it.sel{background:var(--soft)}
+.it .d{text-align:center;line-height:1.1}.it .d b{display:block;font:800 18px var(--ui)}.it .d small{color:var(--mut);font-size:11.5px}
+.it h3{margin:0;font:600 15px/1.3 var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it p{margin:1px 0 0;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv{display:flex;gap:4px;align-items:center;font:800 14px var(--ui)}.lv i{width:30px;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;color:#fff}
+.hi{background:var(--hi)}.mid{background:var(--mid)}.lo{background:var(--lo)}.lv span{color:var(--mut);font-weight:400}
+.det{padding:26px 34px}
+.det .m{color:var(--mut);font-size:13.5px}.det h2{margin:4px 0 14px;font:700 24px/1.3 var(--ui)}
+.sc{display:flex;gap:10px;margin-bottom:18px}.sc div{flex:1;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}.sc b{font:800 24px var(--ui)}.sc small{display:block;color:var(--mut)}
+.f{border-top:1px solid var(--line);padding:12px 0}.f small{display:block;color:var(--mut);font-size:12.5px;margin-bottom:2px}
+.tag{display:inline-block;background:var(--soft);color:var(--acc);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;margin-right:4px}
+.note{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:8px}
+.open{display:none}
+/* состояния */
+.state{max-width:440px;margin:12vh auto;padding:0 22px;text-align:center}
+.state .ic{width:64px;height:64px;border-radius:20px;margin:0 auto 16px;display:grid;place-items:center;font-size:30px;background:var(--soft)}
+.state h1{font:750 22px var(--ui);margin:0 0 8px}.state p{color:var(--mut);margin:0 0 16px}
+.state .btn{display:inline-block;border-radius:12px;background:var(--acc);color:#fff;padding:11px 18px;font-weight:700;text-decoration:none}
+.dark .state .btn{color:#1E1912}
+.sk{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--soft),var(--line));background-size:200% 100%;animation:sh 1.2s infinite linear;margin:10px 0}
+@keyframes sh{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}}
+@media(max-width:860px){.lay{display:block}.feed{border:0}.det{display:none}.it.sel+.open{display:block}
+  .open{padding:4px 18px 14px 74px;border-bottom:1px solid var(--line);background:var(--soft);font-size:14.5px}.open .f{padding:8px 0}}
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+var st=PSY.q.get('state'),R=document.getElementById('root'),E=PSY.entries,x=PSY.esc;
+var S={
+ expired:['⏳','Срок доступа закончился','Аня открывала дневник до 27 декабря. Чтобы смотреть дальше, попросите новое приглашение — клиент отправит его через бота.'],
+ revoked:['🔒','Клиент закрыл доступ','Аня отозвала приглашение 20 декабря. Записи больше не показываются.'],
+ wait:['🔑','Ждём ключ от клиента','Приглашение принято. Записи появятся, когда у Ани откроется приложение и оно передаст ключ — обычно в течение дня. Страницу можно не обновлять.']};
+if(st&&S[st]){R.innerHTML='<div class="state"><div class="ic">'+S[st][0]+'</div><h1>'+S[st][1]+'</h1><p>'+S[st][2]+'</p>'+(st==='wait'?'':'<a class="btn" href="#">Открыть бота</a>')+'</div>'}
+else if(st==='loading'){R.innerHTML='<header><div class="in"><div class="t"><h1>Дневник Ани</h1></div></div></header><div style="max-width:560px;margin:0 auto;padding:18px">'+
+  '<div class="sk" style="width:40%"></div>'+Array(6).join('<div class="sk" style="height:58px;border-radius:14px"></div>')+'<p style="color:var(--mut);text-align:center">Расшифровываем записи на этом устройстве…</p></div>'}
+else{
+ var fl=['Все','Пик ≥ 7','Тревога','Страх','Паника','С заметкой','Дом','Работа'];
+ var h='<header><div class="in"><div class="t"><h1>Дневник Ани</h1><small>12 записей · до 27 дек<br>просмотр</small></div><div class="chips">'+fl.map(function(f,i){return '<button class="chip'+(i?'':' on')+'">'+f+'</button>'}).join('')+'</div></div></header><div class="lay"><div class="feed">';
+ var wk='';
+ function det(e){return '<div class="f"><small>Тело</small>'+x(e.body)+'</div><div class="f"><small>Мысли</small>'+x(e.th)+'</div><div class="f"><small>Эмоции</small>'+e.emo.map(function(t){return '<span class="tag">'+t+'</span>'}).join('')+'</div>'+
+   (e.trig?'<div class="f"><small>Триггер</small>'+x(e.trig)+'</div>':'')+'<div class="f"><small>Что помогло</small>'+x(e.help)+'</div>'+(e.needs?'<div class="f"><small>Потребность</small>'+x(e.needs)+'</div>':'')+(e.note?'<div class="note">💬 '+x(e.note)+'</div>':'')}
+ E.forEach(function(e,i){var d=new Date(e.d),w=e.d>='2026-12-14'?'Эта неделя и прошлая':e.d>='2026-12-01'?'Начало декабря':'Ноябрь';
+  if(w!==wk){h+='<div class="wk">'+w+'</div>';wk=w}
+  h+='<div class="it'+(i===0?' sel':'')+'"><div class="d"><b>'+d.getDate()+'</b><small>'+PSY.MON[d.getMonth()]+'</small></div><div><h3>'+x(e.sit)+'</h3><p>'+PSY.tm(e.d)+' · '+x(e.place)+' · '+e.emo.join(', ')+'</p></div>'+
+   '<div class="lv"><i class="'+PSY.lv(e.l0)+'">'+e.l0+'</i><span>→</span><i class="'+PSY.lv(e.l1)+'">'+e.l1+'</i></div></div>'+(i===0?'<div class="open">'+det(e)+'</div>':'')});
+ var e=E[0];h+='</div><div class="det"><div class="m">'+PSY.wd(e.d)+', '+PSY.dt(e.d)+' · '+PSY.tm(e.d)+' · '+x(e.place)+'</div><h2>'+x(e.sit)+'</h2>'+
+  '<div class="sc"><div><small>Пик</small><b style="color:var(--hi)">'+e.l0+'</b>/10</div><div><small>После</small><b style="color:var(--mid)">'+e.l1+'</b>/10</div><div><small>Снижение</small><b>−'+(e.l0-e.l1)+'</b></div></div>'+det(e)+'</div></div>';
+ R.innerHTML=h;
+}
+</script></body></html>

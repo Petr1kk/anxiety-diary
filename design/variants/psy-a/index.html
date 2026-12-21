@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>psy-a · Сводка + карточки — макет</title>
+<script src="../psy-shared/psy.js"></script>
+<style>
+/* psy-a «Сводка + карточки»: гамма приложения (v6), сначала короткая сводка, ниже записи карточками, новые сверху.
+   Пустые поля не показываются. Пик → после видно в каждой записи. */
+:root{--bg:#FFF7F9;--card:#fff;--line:#F0DCE4;--ink:#2A1720;--mut:#7D6470;--acc:#C2477A;--soft:#FCE7EF;--lo:#2E9E6A;--mid:#C98A12;--hi:#D14B4B;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--head:Georgia,serif}
+.dark{--bg:#130A10;--card:#1D131A;--line:#36262F;--ink:#F7EBF0;--mut:#B9A0AC;--acc:#EC93B5;--soft:rgba(236,147,181,.14);--lo:#7FD1A6;--mid:#F2C46B;--hi:#F28B8B}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 var(--ui)}
+.w{max-width:1180px;margin:0 auto;padding:28px 28px 60px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;margin-bottom:18px}
+header small{color:var(--mut);display:block}h1{margin:2px 0 0;font:700 30px/1.2 var(--head)}
+.acc{display:flex;gap:8px;align-items:center;margin-left:auto;font-size:13.5px;color:var(--mut)}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13.5px;color:var(--ink);white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--lo)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;min-height:40px;padding:0 14px;font:600 14px var(--ui);cursor:pointer}
+.grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;align-items:start}
+aside{position:sticky;top:16px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
+.card h2{margin:0 0 10px;font:700 16px var(--head)}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kp div{text-align:center;background:var(--soft);border-radius:14px;padding:10px 4px}.kp b{display:block;font:800 22px var(--ui)}.kp span{font-size:11.5px;color:var(--mut);line-height:1.2;display:block}
+svg{width:100%;height:auto;display:block}.gl{stroke:var(--line)}.gt{fill:var(--mut);font-size:9px}
+.l0{fill:none;stroke:var(--hi);stroke-width:2;opacity:.8}.l1{fill:none;stroke:var(--lo);stroke-width:2}.d0{fill:var(--card);stroke:var(--hi);stroke-width:2}.d1{fill:var(--lo)}
+.lg{display:flex;gap:14px;font-size:12.5px;color:var(--mut);margin-top:6px}.lg i{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.bars div{display:grid;grid-template-columns:1fr 90px 20px;gap:8px;align-items:center;font-size:13.5px;margin:5px 0}
+.bars i{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.bars em{display:block;height:100%;background:var(--acc);border-radius:4px}
+.bars b{text-align:right;color:var(--mut);font-weight:600}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font:600 13.5px var(--ui);cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.search{flex:1;min-width:180px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 12px;font:15px var(--ui)}
+.day{color:var(--mut);font:600 12.5px var(--ui);letter-spacing:.06em;text-transform:uppercase;margin:18px 4px 8px}
+.e{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 18px;margin-bottom:10px;display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:6px 18px}
+.e h3{margin:0;font:650 16.5px/1.35 var(--ui)}.e .meta{color:var(--mut);font-size:13px}
+.lvl{grid-row:1/span 3;grid-column:2;text-align:right}
+.lvl b{font:800 26px var(--ui)}.lvl b.hi{color:var(--hi)}.lvl b.mid{color:var(--mid)}.lvl b.lo{color:var(--lo)}.lvl span{color:var(--mut);font-size:12px;display:block}
+dl{margin:6px 0 0;display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 14px;font-size:14.5px}dt{color:var(--mut)}dd{margin:0}
+.tag{display:inline-block;background:var(--soft);color:var(--acc);border-radius:999px;padding:1px 9px;font-size:13px;font-weight:600;margin:0 4px 2px 0}
+.note{grid-column:1/-1;background:var(--soft);border-radius:12px;padding:8px 12px;font-size:14px}
+foot,.foot{display:block;color:var(--mut);font-size:13px;margin-top:22px;text-align:center}
+@media(max-width:860px){.w{padding:16px 14px 40px}h1{font-size:24px}.grid{display:block}aside{position:static;margin-bottom:14px}
+  .acc{margin-left:0;width:100%;flex-wrap:wrap}.e{grid-template-columns:1fr 64px;padding:12px 14px}.lvl b{font-size:22px}
+  dl{grid-template-columns:1fr;gap:0}dt{font-size:12.5px;margin-top:6px}.bars-card{display:none}.tools{flex-wrap:nowrap;overflow-x:auto}.search{min-width:150px}}
+@media print{aside{position:static}.tools,.acc .btn{display:none}.grid{display:block}.e{break-inside:avoid}}
+</style></head>
+<body><div class="w">
+<header>
+  <div><small>Дневник клиента · только просмотр</small><h1>Дневник Ани</h1><small id="per"></small></div>
+  <div class="acc"><span class="pill"><i></i>Доступ до 27 дек · просмотров 3</span><button class="btn" onclick="print()">PDF</button></div>
+</header>
+<div class="grid">
+  <aside>
+    <div class="card"><h2>Коротко за месяц</h2><div class="kp" id="kp"></div></div>
+    <div class="card"><h2>Уровень тревоги</h2><div id="sp"></div><div class="lg"><span><i style="background:var(--hi)"></i>пик</span><span><i style="background:var(--lo)"></i>после</span></div></div>
+    <div class="card bars-card"><h2>Частые триггеры</h2><div class="bars" id="tr"></div></div>
+    <div class="card bars-card"><h2>Частые потребности</h2><div class="bars" id="hp"></div></div>
+  </aside>
+  <main>
+    <div class="tools"><input class="search" placeholder="Поиск по записям"><button class="chip on">Все</button><button class="chip">Пик ≥ 7</button><button class="chip">Тревога</button><button class="chip">Страх</button><button class="chip">С заметкой</button></div>
+    <div id="list"></div>
+    <span class="foot">Только просмотр. Дневник ведёт клиент, править записи нельзя.</span>
+  </main>
+</div></div>
+<script>
+var E=PSY.entries;
+document.getElementById('per').textContent='21 ноя – 20 дек · '+E.length+' записей';
+document.getElementById('kp').innerHTML='<div><b>'+E.length+'</b><span>записей</span></div><div><b>'+PSY.avg('l0')+'</b><span>средний пик</span></div><div><b>−'+(PSY.avg('l0').replace(',','.')-PSY.avg('l1').replace(',','.')).toFixed(1).replace('.',',')+'</b><span>снижение после</span></div>';
+document.getElementById('sp').innerHTML=PSY.spark(300,120);
+function bars(id,k){var c=PSY.count(k).slice(0,4),m=c[0][1];document.getElementById(id).innerHTML=c.map(function(x){return '<div><span>'+PSY.esc(x[0])+'</span><i><em style="width:'+(x[1]/m*100)+'%"></em></i><b>'+x[1]+'</b></div>'}).join('')}
+bars('tr','trig');bars('hp','needs');
+var last='',h='';
+E.forEach(function(e){var dd=PSY.dt(e.d);if(dd!==last){h+='<div class="day">'+PSY.wd(e.d)+', '+dd+'</div>';last=dd}
+  var rows=[['Тело',e.body],['Мысли',e.th],['Что помогло',e.help],['Потребность',e.needs],['Триггер',e.trig]].filter(function(r){return r[1]});
+  h+='<article class="e"><div class="meta">'+PSY.tm(e.d)+' · '+PSY.esc(e.place)+'</div><h3>'+PSY.esc(e.sit)+'</h3>'+
+   '<div class="lvl"><b class="'+PSY.lv(e.l0)+'">'+e.l0+'</b> → <b class="'+PSY.lv(e.l1)+'">'+e.l1+'</b><span>пик → после</span></div>'+
+   '<div>'+e.emo.map(function(x){return '<span class="tag">'+x+'</span>'}).join('')+'</div>'+
+   '<dl style="grid-column:1/-1">'+rows.map(function(r){return '<dt>'+r[0]+'</dt><dd>'+PSY.esc(r[1])+'</dd>'}).join('')+'</dl>'+
+   (e.note?'<div class="note">💬 '+PSY.esc(e.note)+'</div>':'')+'</article>'});
+document.getElementById('list').innerHTML=h;
+</script></body></html>

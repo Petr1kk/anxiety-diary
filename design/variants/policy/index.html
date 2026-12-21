@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Политика конфиденциальности — макет</title>
+<style>
+/* Макет политики. Текст вставлен из app/static/help.html (#privacy) без правок генератором tools/build_policy.py.
+   Меняется только вид: оглавление, отступы, ширина строки, тема.
+   ?style=doc — «Документ» (спокойный, для чтения), ?style=app — «Как в приложении» (гамма v6/v1).
+   ?theme=light|dark — принудительно; без параметра — как в системе. ?toc=1 — открыть оглавление на телефоне. */
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;-webkit-text-size-adjust:100%}
+:root{color-scheme:light dark}
+/* --- doc --- */
+.doc{--bg:#FBFAF7;--paper:#FFFFFF;--ink:#1F1D1A;--mut:#6B665E;--line:#E7E2D9;--acc:#2F6B55;--acc-soft:#E6F0EB;--warn-bg:#FFF4E5;--warn-line:#F0B35B;--warn-ink:#5A3A0C;
+  --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.doc.dark{--bg:#141513;--paper:#1B1D1A;--ink:#ECEAE4;--mut:#A39F96;--line:#2E312C;--acc:#8CCBAF;--acc-soft:#1F2D27;--warn-bg:#2B2215;--warn-line:#B98536;--warn-ink:#F3D9AE}
+/* --- app --- */
+.app{--bg:#FFF7F9;--paper:#FFFFFF;--ink:#2A1720;--mut:#7D6470;--line:#F0DCE4;--acc:#C2477A;--acc-soft:#FCE7EF;--warn-bg:#FFF1E6;--warn-line:#F2A65A;--warn-ink:#5B2E0B;
+  --serif:Georgia,serif;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app.dark{--bg:#130A10;--paper:#1D131A;--ink:#F7EBF0;--mut:#B9A0AC;--line:#36262F;--acc:#EC93B5;--acc-soft:rgba(236,147,181,.14);--warn-bg:#2A1A12;--warn-line:#C9844A;--warn-ink:#F6D7BD}
+body{background:var(--bg);color:var(--ink);font:17px/1.65 var(--ui)}
+a{color:var(--acc)}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .in{max-width:1120px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:12px 20px}
+.top b{font-weight:700;font-size:15px}.top span{color:var(--mut);font-size:14px}
+.top button{margin-left:auto;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px var(--ui);display:none;min-height:40px}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 80px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:56px}
+nav.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;font-size:14.5px}
+nav.toc p{margin:0 0 8px;color:var(--mut);font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase}
+nav.toc ol{list-style:none;margin:0;padding:0;counter-reset:t}
+nav.toc li{counter-increment:t}
+nav.toc a{display:flex;gap:10px;padding:7px 10px;border-radius:10px;color:var(--ink);text-decoration:none;line-height:1.35}
+nav.toc a::before{content:counter(t);color:var(--mut);font-variant-numeric:tabular-nums;min-width:1.4em}
+nav.toc a:hover{background:var(--acc-soft)}nav.toc a.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
+article{max-width:68ch}
+article h1{font:700 40px/1.15 var(--serif);margin:0 0 6px;letter-spacing:-.01em}
+.app article h1{font-size:34px}
+.dates{color:var(--mut);font-size:15px;margin:0 0 24px}
+.glance{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:0 0 36px}
+.glance a{display:block;padding:12px 14px;border:1px solid var(--line);background:var(--paper);border-radius:14px;color:var(--ink);text-decoration:none;font-size:14.5px;line-height:1.35}
+.glance a small{display:block;color:var(--mut);font-size:12px;margin-bottom:2px}
+.app .glance a{border-radius:18px}
+section.s{padding:28px 0 8px;border-top:1px solid var(--line)}
+.app section.s{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:22px 24px 10px;margin-bottom:16px}
+section.s h2{font:700 24px/1.25 var(--serif);margin:0 0 12px;display:flex;gap:12px;align-items:baseline}
+section.s h2 i{font:600 13px var(--ui);color:var(--acc);font-style:normal;min-width:1.8em}
+section.s p,section.s li{margin:0 0 12px}
+section.s ul{padding-left:1.2em;margin:0 0 14px}
+section.s li{padding-left:.2em}section.s li::marker{color:var(--acc)}
+section.s b{font-weight:650}
+.warn{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);border-radius:14px;padding:14px 16px;margin:4px 0 18px;line-height:1.55}
+.app .warn{border-radius:18px}
+.up{display:inline-block;margin-top:8px;color:var(--mut);font-size:14px;text-decoration:none}
+@media (max-width:860px){
+  .top span{display:none}.glance a{padding:10px 12px;font-size:14px}
+  body{font-size:16.5px}
+  .wrap{display:block;padding:20px 18px 60px}
+  .top button{display:inline-block}
+  nav.toc{position:fixed;inset:auto 0 0 0;top:auto;max-height:72vh;background:var(--paper);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));
+    box-shadow:0 -20px 60px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:9;font-size:16px}
+  nav.toc a{padding:11px 10px}
+  body.tocopen nav.toc{transform:none}
+  body.tocopen::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:8}
+  article h1{font-size:30px}.app article h1{font-size:28px}
+  .glance{grid-template-columns:1fr 1fr}
+  .app section.s{padding:18px 16px 6px;border-radius:18px}
+  section.s h2{font-size:21px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}nav.toc{transition:none}}
+</style></head>
+<body>
+<div class="top"><div class="in"><b>Дневник тревоги</b><span>· Политика конфиденциальности</span><button id="tb" aria-expanded="false" aria-controls="toc">Содержание</button></div></div>
+<div class="wrap">
+  <nav class="toc" id="toc" aria-label="Содержание"><p>Содержание</p><ol id="tl"></ol></nav>
+  <article id="art"></article>
+</div>
+<template id="src"><section id="privacy">
+  <h2>Политика конфиденциальности</h2>
+  <p class="mut">Действует с 11 декабря 2026 г., обновлена 18 декабря 2026 г.</p>
+  <h3>Кто обрабатывает данные</h3>
+  <p>Бот и сервер принадлежат частному лицу — владельцу бота. Сервер арендован у хостинга netcup и находится в Германии (Нюрнберг). Входить на сервер может только владелец, по ключу; вход по паролю выключен. Данные никому не продаются и не передаются.</p>
+
+  <h3>Новая защита: шифрование на устройстве</h3>
+  <p>Мы переходим на шифрование прямо на твоём устройстве. Включаем <b>постепенно</b>: сейчас оно работает только для части аккаунтов (первыми — аккаунты владельца). Когда очередь дойдёт до тебя, приложение само предложит перейти. Пока ты не перешёл, записи защищены по-старому (см. «Что хранится»).</p>
+  <ul>
+    <li>Ключ к дневнику создаётся на твоём устройстве и хранится там же — в защищённом хранилище Telegram. Где такого хранилища нет (например, Telegram на компьютере), ключ живёт, пока открыто приложение, или запоминается на этом компьютере, если ты сам это выберешь.</li>
+    <li>Записи, отметки и быстрые ответы шифруются <b>до отправки</b> (AES-256-GCM). Сервер хранит только зашифрованное, ключа у него нет. Ни владелец, ни тот, кто взломает сервер, прочитать их не сможет.</li>
+    <li><b>Код восстановления</b> (28 символов) приложение показывает один раз. Им дневник открывается на новом устройстве и сбрасывается PIN. Сам код на сервер не отправляется: там лежит только ключ, зашифрованный этим кодом.</li>
+    <li>Бот не хранит код и не пересылает его доверенному человеку — копию передаёшь ты сам.</li>
+  </ul>
+  <div class="warn"><b>Если потерять и устройство, и код восстановления, записи не вернёт никто — даже владелец.</b> Сохрани код вне телефона: менеджер паролей, бумажка дома. Можно отдать копию доверенному человеку.</div>
+  <p><b>Что пока работает по-старому</b> (до следующих этапов):</p>
+  <ul>
+    <li>Сообщения и голосовые, которые ты отправляешь боту, сервер получает открыто — так устроен Telegram. Он сразу запирает их твоим «замком» (открытым ключом) и открытыми не хранит: открыть их может только твоё приложение, оно и добавляет их в запись. Голос в текст расшифровывает наш сервер — звук и текст только в памяти. Сами сообщения остаются в чате с ботом в Telegram. Напоминания текст записи не цитируют.</li>
+    <li>Для ссылки психолога сервер хранит копию выбранных записей, но только в зашифрованном виде. Ключ лежит в самой ссылке после знака # и на сервер не попадает. Старые ссылки, созданные до перехода, перестают работать — нужно создать новую.</li>
+    <li>Отчёт (картинку или таблицу) приложение собирает само, а в чат его отправляет наш сервер. Он видит файл в момент отправки и не сохраняет его.</li>
+    <li>Сервер по-прежнему видит время записей, их количество и отметку «в процессе» — для напоминаний и статистики.</li>
+    <li>Код приложения загружается с нашего сервера. Изменённая версия могла бы украсть ключ. Сверить, что работает именно открытый код, можно только частично — см. «Открытый код».</li>
+    <li>Старые копии записей (в прежней защите) после перехода остаются на сервере, пока владелец не убедится, что всё открывается по-новому. Потом он удаляет их командой. В резервных копиях они живут ещё до 30 дней, а в копиях на компьютере владельца — пока он их не удалит.</li>
+  </ul>
+
+  <h3>Что хранится</h3>
+  <ul>
+    <li>Если ты ещё не перешёл на новую защиту: твои записи, отметки настроения, победы, дневник благодарности, колесо баланса, быстрые ответы и настройки — <b>в зашифрованном виде</b> ключом сервера (AES-256-GCM, у каждой записи свой случайный nonce, запись привязана к своему владельцу).</li>
+    <li>Вместо Telegram ID — псевдоним (HMAC-SHA256). По нему нельзя узнать, кто ты.</li>
+    <li>Чтобы бот мог тебе написать — зашифрованный идентификатор чата.</li>
+    <li>Время записи и отметка «в процессе» — открыто, это нужно для сортировки и напоминаний.</li>
+    <li>PIN-код и код восстановления — только как хэш (scrypt). Ссылки для психолога — только как хэш; на новой защите копия записей для ссылки хранится зашифрованной, ключ — только в самой ссылке.</li>
+    <li>Если есть доверенный человек — его имя из Telegram и идентификатор чата, зашифрованные.</li>
+    <li>Голосовые остаются на серверах Telegram; у нас — только ссылка на файл, зашифрованная. Расшифровку в текст делает наш сервер сам — звук не передаётся никаким сторонним сервисам. Голос, записанный в приложении, не сохраняется — только получившийся текст.</li>
+    <li>Недописанная запись (черновик) хранится <b>на твоём телефоне</b>, в памяти Telegram, без шифрования — чтобы не пропала, если приложение закрылось. Она удаляется после сохранения записи.</li>
+  </ul>
+  <h3>Что не хранится</h3>
+  <ul>
+    <li>Твоё имя, номер телефона, юзернейм, фото.</li>
+  </ul>
+
+  <h3>Журнал ошибок</h3>
+  <p>Чтобы чинить сбои, сервер ведёт журнал ошибок: что и где сломалось, время, версия приложения, платформа Telegram и экран приложения. Перед записью из него вырезаются Telegram ID и другие длинные числа, токены ссылок для психолога, данные входа из Telegram, адреса страниц с параметрами и секреты сервера; в журнал прокси не пишутся IP-адреса и заголовки запросов. Тексты записей и сообщений мы в журнал не пишем.</p>
+  <p>Каждый журнал занимает не больше 5 файлов по 5 МБ — старое стирается само. Журнал прокси, кроме того, хранится не дольше 30 дней.</p>
+
+  <h3>Статистика</h3>
+  <p>Владелец бота ежедневно видит только количества: сколько всего пользователей, новых, активных за день и неделю, сколько записей и сколько было технических ошибок. Содержимое записей и личности пользователей в статистике не видны. Отметки активности старше 60 дней удаляются.</p>
+  <h3>Кто может прочитать записи</h3>
+  <ul>
+    <li>Ты — в приложении.</li>
+    <li>Тот, кому ты дал ссылку для психолога, — только выбранный период и только пока ссылка действует.</li>
+    <li>В прежней защите ключ шифрования хранится на сервере, иначе бот не смог бы показывать тебе записи. Поэтому тот, кто полностью контролирует сервер (владелец, хостинг или взломщик всего сервера), технически может их расшифровать. Шифрование защищает от утечки файла базы и бэкапов. Владелец обязуется не читать записи пользователей.</li>
+    <li>В новой защите ключа на сервере нет, и записи может открыть только тот, у кого твоё устройство или код восстановления. Исключения — в списке «Что пока работает по-старому».</li>
+    <li>Сервер на новой защите не может прочитать запись, но может её удалить или не отдать — прочитать её это не помогает.</li>
+  </ul>
+  <h3>Открытый код</h3>
+  <p>Весь код бота и приложения открыт: <a href="https://github.com/Petr1kk/anxiety-diary">github.com/Petr1kk/anxiety-diary</a>. Там можно проверить, как шифруются записи, что хранится и что видно владельцу в статистике.</p>
+  <p>Сейчас на сервере работает версия <b>v…</b> — по этому номеру её можно найти в истории изменений на GitHub. Честно: открытый код показывает, как всё устроено, но сам по себе не доказывает, что сервер запускает именно его. Это вопрос доверия к владельцу.</p>
+  <h3>Третьи стороны</h3>
+  <p>Telegram — через него работает бот и передаются сообщения; на него распространяется политика Telegram. Хостинг netcup — на его оборудовании стоит сервер. Других сервисов, аналитики и рекламы нет.</p>
+
+  <h3>Бэкапы</h3>
+  <ul>
+    <li>Каждый день в 4:00 (по времени Германии) на сервере делается копия всей базы. Копии старше 30 дней удаляются автоматически.</li>
+    <li>Раз в неделю копии скачиваются на компьютер владельца. Там они сами не удаляются — владелец стирает их вручную. Перед крупными обновлениями владелец делает ещё одну копию, она тоже хранится до ручного удаления.</li>
+    <li>Копия — это тот же файл базы: всё, что зашифровано в базе, зашифровано и в копии. Ключа сервера в копиях нет, он хранится отдельно. Записи в новой защите и в копиях остаются шифротекстом без ключа. Сам файл копии дополнительно не шифруется.</li>
+  </ul>
+  <h3>Сроки и удаление</h3>
+  <p>Записи хранятся, пока ты их не удалишь, или в пределах срока, выбранного в настройках. Удалить всё — Настройки → «Удалить все мои данные»: с сервера данные удаляются сразу, вместе со старыми копиями после перехода; из ежедневных копий на сервере — в течение 30 дней; из копий на компьютере владельца — когда он их удалит.</p>
+  <h3>Вопросы</h3>
+  <p>Вопросы о данных — владельцу бота. Удалить свои данные можно и без него: Настройки → «Удалить все мои данные».</p>
+</section></template>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search), b=document.body;
+  b.classList.add(q.get('style')==='app'?'app':'doc');
+  var th=q.get('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  if(th==='dark')b.classList.add('dark');
+  var src=document.getElementById('src').content.querySelector('section'), art=document.getElementById('art'), tl=document.getElementById('tl');
+  var kids=[].slice.call(src.childNodes), cur=null, n=0, glance=document.createElement('div'); glance.className='glance';
+  kids.forEach(function(k){
+    if(k.nodeType===1&&k.tagName==='H2'){var h=document.createElement('h1');h.innerHTML=k.innerHTML;art.appendChild(h);return}
+    if(k.nodeType===1&&k.classList&&k.classList.contains('mut')&&!cur){var d=document.createElement('p');d.className='dates';d.innerHTML=k.innerHTML;art.appendChild(d);art.appendChild(glance);return}
+    if(k.nodeType===1&&k.tagName==='H3'){n++;cur=document.createElement('section');cur.className='s';cur.id='p'+n;
+      var h2=document.createElement('h2');h2.innerHTML='<i>'+n+'</i><span>'+k.innerHTML+'</span>';cur.appendChild(h2);art.appendChild(cur);
+      var li=document.createElement('li');li.innerHTML='<a href="#p'+n+'">'+k.textContent+'</a>';tl.appendChild(li);
+      var g=document.createElement('a');g.href='#p'+n;g.innerHTML='<small>'+n+'</small>'+k.textContent;glance.appendChild(g);return}
+    if(cur)cur.appendChild(k.cloneNode(true));
+  });
+  [].forEach.call(art.querySelectorAll('section.s'),function(s){var u=document.createElement('a');u.className='up';u.href='#top';u.textContent='↑ К содержанию';u.onclick=function(e){e.preventDefault();scrollTo(0,0)};s.appendChild(u)});
+  var tb=document.getElementById('tb');
+  function tog(v){b.classList.toggle('tocopen',v);tb.setAttribute('aria-expanded',v)}
+  tb.onclick=function(){tog(!b.classList.contains('tocopen'))};
+  tl.onclick=function(e){if(e.target.closest('a'))tog(false)};
+  document.addEventListener('click',function(e){if(b.classList.contains('tocopen')&&!e.target.closest('nav.toc')&&e.target!==tb)tog(false)});
+  if(q.get('toc')==='1')tog(true);
+  var links=[].slice.call(tl.querySelectorAll('a'));
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});
+  [].forEach.call(art.querySelectorAll('section.s'),function(s){io.observe(s)});
+  if(q.get('at')){var t=document.getElementById(q.get('at'));if(t)t.scrollIntoView()}
+})();
+</script>
+</body></html>

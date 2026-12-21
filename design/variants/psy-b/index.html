@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>psy-b · Документ-таблица — макет</title>
+<script src="../psy-shared/psy.js"></script>
+<style>
+/* psy-b «Документ»: привычная психологу таблица дневника (как бланк КПТ), но читаемая.
+   Пустые столбцы скрыты, слова не рвутся, новые сверху, пик и после — отдельные столбцы.
+   На телефоне строки таблицы превращаются в блоки (без горизонтальной прокрутки). Печать A4 альбом. */
+:root{--bg:#F6F5F2;--paper:#fff;--ink:#1E1E1C;--mut:#6A6862;--line:#E3E0D8;--head:#F1EFE9;--acc:#2F6B55;--lo:#2E8B57;--mid:#B7791F;--hi:#C53030;
+  --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--serif:"Iowan Old Style","Palatino Linotype",Georgia,serif}
+.dark{--bg:#121311;--paper:#1A1C19;--ink:#ECEBE6;--mut:#A29F97;--line:#2D302B;--head:#22251F;--acc:#8CCBAF;--lo:#7FD1A6;--mid:#F2C46B;--hi:#F28B8B}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--ui)}
+.page{max-width:1320px;margin:24px auto;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:32px 36px 28px}
+.hd{display:flex;align-items:flex-start;gap:20px;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:14px}
+.hd h1{margin:0;font:700 28px/1.2 var(--serif)}.hd p{margin:4px 0 0;color:var(--mut)}
+.hd .r{margin-left:auto;text-align:right;color:var(--mut);font-size:13.5px}
+.hd .r b{color:var(--ink)}
+.btn{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;min-height:38px;padding:0 14px;font:600 14px var(--ui);cursor:pointer;margin-top:8px}
+.sum{display:flex;gap:28px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:0 0 16px}.sum b{color:var(--ink);font-size:16px}
+.ctl{display:flex;gap:10px;align-items:center;margin-bottom:10px;font-size:14px;color:var(--mut);flex-wrap:wrap}
+.ctl label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 11px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--head);text-align:left;font:600 12.5px var(--ui);color:var(--mut);padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:bottom;position:sticky;top:0}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:break-word;hyphens:auto}
+td.dt{white-space:nowrap;color:var(--mut)}td.dt b{display:block;color:var(--ink)}
+td.n{text-align:center;font:700 16px var(--ui);white-space:nowrap}.hi{color:var(--hi)}.mid{color:var(--mid)}.lo{color:var(--lo)}
+td .pl{display:block;color:var(--mut);font-size:12.5px}
+.foot{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;margin-top:16px}
+@media(max-width:860px){.page{margin:0;border:0;border-radius:0;padding:18px 14px}.hd{flex-direction:column;gap:6px}.hd .r{margin:0;text-align:left}.hd h1{font-size:23px}
+  thead{display:none}table,tbody,tr,td{display:block}tr{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+  td{border:0;padding:3px 0}td[data-h]::before{content:attr(data-h);display:block;color:var(--mut);font-size:12px}
+  td.dt{display:flex;gap:8px;align-items:baseline}td.n{display:inline-block;text-align:left;margin-right:14px}td.n::before{display:inline!important;margin-right:6px}
+  .foot{flex-direction:column;gap:4px}.sum{gap:4px 18px}}
+@media print{body{background:#fff}.page{border:0;margin:0;padding:0;max-width:none}.btn,.ctl{display:none}@page{size:A4 landscape;margin:12mm}tr{break-inside:avoid}}
+</style></head>
+<body><div class="page">
+<div class="hd"><div><h1>Дневник состояний — Аня</h1><p>21 ноября – 20 декабря 2026 · новые записи сверху</p></div>
+  <div class="r">Доступ открыт до <b>27 декабря</b><br>Клиент может закрыть доступ в любой момент<br><button class="btn" onclick="print()">Распечатать / PDF</button></div></div>
+<div class="sum"><span><b id="n"></b> записей</span><span>Средний пик <b id="a0"></b></span><span>Средний после <b id="a1"></b></span><span>Частый триггер <b>Неопределённость</b> (4)</span></div>
+<div class="ctl"><label><input type="checkbox" checked> Скрыть пустые столбцы</label><label><input type="checkbox"> Старые сверху</label><span>Скрыт пустой столбец «Комментарий» (заметки — значком в строке)</span></div>
+<table><thead><tr><th style="width:90px">Дата</th><th style="width:19%">Ситуация</th><th style="width:9%">Триггер</th><th style="width:11%">Тело</th><th style="width:15%">Мысли</th><th style="width:10%">Эмоции</th><th style="width:52px">Пик</th><th style="width:60px">После</th><th style="width:13%">Что помогло</th><th style="width:9%">Потребность</th></tr></thead>
+<tbody id="tb"></tbody></table>
+<div class="foot"><span>Только просмотр. Записи ведёт клиент.</span><span>Шкала 0–10: 0 — спокойно, 10 — максимум тревоги</span></div>
+</div>
+<script>
+var E=PSY.entries;document.getElementById('n').textContent=E.length;document.getElementById('a0').textContent=PSY.avg('l0');document.getElementById('a1').textContent=PSY.avg('l1');
+document.getElementById('tb').innerHTML=E.map(function(e){var x=PSY.esc;return '<tr><td class="dt"><b>'+PSY.dt(e.d)+'</b>'+PSY.wd(e.d)+', '+PSY.tm(e.d)+'</td>'+
+ '<td data-h="Ситуация"><span class="pl">'+x(e.place)+'</span>'+x(e.sit)+'</td><td data-h="Триггер">'+(x(e.trig)||'—')+'</td><td data-h="Тело">'+x(e.body)+'</td><td data-h="Мысли">'+x(e.th)+'</td>'+
+ '<td data-h="Эмоции">'+e.emo.join(', ')+'</td><td class="n '+PSY.lv(e.l0)+'" data-h="Пик">'+e.l0+'</td><td class="n '+PSY.lv(e.l1)+'" data-h="После">'+e.l1+'</td><td data-h="Что помогло">'+x(e.help)+'</td><td data-h="Потребность">'+(x(e.needs)||'—')+'</td></tr>'}).join('');
+</script></body></html>

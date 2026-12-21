@@ -62,6 +62,15 @@ code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:5px;ove
 @media(max-width:640px){.hero{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.scores{grid-template-columns:1fr}.bug{grid-template-columns:84px minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7em;color:var(--mut);font-size:12.5px;white-space:normal}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.strip figure.wd{flex-basis:min(92%,620px)}
+.strip figure.wd img{background:transparent}
+#psy .strip img,#policy .strip img{height:420px;object-fit:cover;object-position:top}
+#psy .strip figure:not(.wd),#policy .strip figure:not(.wd){flex-basis:194px}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.cols2 figure{margin:0}.cols2 img{width:100%;border-radius:14px;border:1px solid var(--line)}
+.cols2 figcaption{font-size:12.5px;color:var(--mut);margin-top:4px}
+ol.amb li{margin:6px 0;font-size:15px}
+@media(max-width:640px){.cols2{grid-template-columns:1fr}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <div class="w">
@@ -75,7 +84,7 @@ code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:5px;ove
     <figure><img src="shots/v4-sheet.png" alt="Макет v4 быстрая запись"><figcaption>v4 «Быстрая запись»</figcaption></figure>
   </div>
 </header>
-<nav class="nav" aria-label="Разделы"><a href="#top5">Топ-5</a><a href="#variants">Макеты</a><a href="#bugs">Ошибки</a><a href="#compare">Сравнение</a><a href="#ideas">Предложения</a><a href="#honest">Что не проверено</a></nav>
+<nav class="nav" aria-label="Разделы"><a href="#top5">Топ-5</a><a href="#variants">Макеты</a><a href="#bugs">Ошибки</a><a href="#compare">Сравнение</a><a href="#ideas">Предложения</a><a href="#psy">Психолог</a><a href="#policy">Политика</a><a href="#honest">Что не проверено</a></nav>
 
 <section id="top5"><h2>Что сделать в первую очередь</h2><p class="sub">По соотношению польза / цена. S — до дня, M — 2–4 дня.</p><ol class="top" id="top"></ol></section>
 
@@ -94,13 +103,34 @@ code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:5px;ove
 <table class="stack"><thead><tr><th>Что</th><th>Зачем</th><th>Слож.</th><th>Риск для данных</th></tr></thead><tbody id="if"></tbody></table>
 </section>
 
+<section id="psy"><h2>Страница для психолога</h2><p class="sub"><code>/p/…</code> открывается из приглашения в боте (нужен Telegram), <code>/s/…</code> — ссылка с ключом после <code>#</code> (старые отдают 410). Параллельно её меняет разработчик «Ссылка для браузера» (срок жизни, отзыв, rate limit) — здесь только примерки в <code>design/</code>, код не менялся.</p>
+<div class="scores" id="pscores"></div>
+<div class="cols2"><figure><img loading="lazy" src="shots/psy-current/s-d-light-table.png" alt="Сейчас: таблица на десктопе"><figcaption>Сейчас, десктоп 1440</figcaption></figure><figure><img loading="lazy" src="shots/psy-current/s-d-light-cal.png" alt="Сейчас: календарь"><figcaption>Сейчас, календарь (красится по «после»)</figcaption></figure></div>
+<div class="strip"><figure><img loading="lazy" src="shots/psy-current/s-m-light-table.png" alt=""><figcaption>Телефон: таблица вбок</figcaption></figure><figure><img loading="lazy" src="shots/psy-current/s-m-dark-table.png" alt=""><figcaption>Тёмная</figcaption></figure><figure><img loading="lazy" src="shots/psy-current/p-m-notg.png" alt=""><figcaption>/p/ без Telegram</figcaption></figure><figure><img loading="lazy" src="shots/psy-current/s-m-404.png" alt=""><figcaption>Неверная ссылка</figcaption></figure></div>
+<h3 style="margin-top:18px">Что мешает</h3><ul id="pbugs"></ul>
+<h3 style="margin-top:18px">Как это делают другие</h3>
+<table class="stack"><thead><tr><th>Сервис</th><th>Как психолог видит дневник</th><th>Что брать</th></tr></thead><tbody id="pcmp"></tbody></table>
+<p class="sub" style="margin-top:12px;font-size:13.5px" id="psrc"></p>
+<h3 style="margin-top:22px">4 варианта</h3><p class="sub">Десктоп 1440 и телефон 390, светлая и тёмная тема. Демо-данные: 12 записей за месяц. Снимки листаются вбок.</p><div id="pvars"></div>
+<h3 style="margin-top:22px">Предложения по функциям</h3>
+<table class="stack"><thead><tr><th>Что</th><th>Зачем</th><th>Слож.</th><th>Риск для данных</th></tr></thead><tbody id="pif"></tbody></table>
+</section>
+
+<section id="policy"><h2>Политика конфиденциальности</h2><p class="sub">Сейчас — раздел <code>#privacy</code> внутри <code>app/static/help.html</code> (и копия в <code>help.uk.html</code>); ссылки из бота <code>/help</code>, <code>/privacy</code> и из мини-аппа. Макет собирается из живого текста без правок: меняется только вёрстка.</p>
+<div class="cols2"><figure><img loading="lazy" src="shots/psy-current/policy-d-light.png" alt=""><figcaption>Сейчас, десктоп</figcaption></figure><figure><img loading="lazy" src="shots/psy/policy-doc-mid-d-light.png" alt=""><figcaption>Макет «документ»: оглавление сбоку, подсветка раздела</figcaption></figure></div>
+<ul id="polbugs"></ul>
+<div class="var"><div class="hd"><span class="n">policy</span><h3>Документ и стиль приложения</h3><span class="pick">два стиля, обе темы</span></div><p>Нумерованные разделы 1–12, обзор-карточки в начале, «↑ К содержанию». Десктоп — оглавление сбоку; телефон — шторка «Содержание». <code>?style=doc|app</code>, <code>?theme=light|dark</code>.</p><div class="strip" id="polstrip"></div></div>
+<h3 style="margin-top:18px">Неясности и устаревшие места в тексте</h3><p class="sub">Текст я не менял — решать владельцу. Это не юридическая консультация.</p><ol class="amb" id="amb"></ol>
+</section>
+
 <section id="honest"><h2>Что не проверено</h2><div class="note">
 <p><b>Telegram на телефоне я проверить не могу.</b> Вибро, отступы под вырез экрана, плавность 60 fps и свайп от края внутри Telegram не проверены. В браузере вибро показано всплывающей подсказкой «вибро: …».</p>
 <p>Снимки сделаны через Playwright (Chromium) с локального сервера, а не во встроенном браузере: он не запускает локальные js-файлы, а макетам нужен общий <code>shared/kit.js</code>.</p>
 <p>Текущее приложение снято локально на пустой временной базе с демо-записями. Живую базу и сервер я не открывал.</p>
+<p>Страница психолога и политика: текущий вид снят локально на демо-данных; макеты <code>psy-a…d</code> — статичные, дельты в показателях psy-c — демо. Открытие <code>/p/</code> внутри Telegram не проверено.</p>
 </div></section>
 
-<footer>Ветка <code>design</code>, папка <code>design/</code>: <code>REPORT.md</code>, <code>variants/v1…v7</code>, <code>shots/</code>. Разработчик 27 · Дизайнер, 21 декабря 2026.</footer>
+<footer>Ветка <code>design</code>, папка <code>design/</code>: <code>REPORT.md</code>, <code>variants/v1…v7</code>, <code>variants/psy-a…d</code>, <code>variants/policy</code>, <code>shots/</code>. Разработчик 27 · Дизайнер, 21 декабря 2026.</footer>
 </div>
 <script>
 {
@@ -137,6 +167,28 @@ const IV=[["Компактная главная (v1)","Главное дейст
 const IF=[["Быстрая запись шторкой с черновиком (v4)","Записать за 30 секунд, не потерять текст","M",1,"Средний: черновик только на устройстве или зашифрованным, удалять после сохранения"],["Календарь месяца, позже «год в пикселях» (v5)","Видеть тяжёлые периоды","M",0,"Низкий: считается на устройстве из расшифрованных записей"],["Закономерности: «чаще на работе», «после прогулки легче»","Пользователь видит связи","M",0,"Низкий, если считать на устройстве"],["Голос → текст в форме","Удобнее, чем идти в бот","M–L",1,"Средний: аудио уходит на расшифровку — сказать явно"],["«Ловушки мышления» на шаге мысли","Помощь в КПТ","S–M",0,"Низкий: новое поле в зашифрованной записи, нужна миграция формата"],["Практика после записи по уровню","Сразу помочь при ≥7","S",0,"Нет"],["Экспорт своих данных (CSV/PDF)","Контроль, для врача","M",1,"Средний: расшифрованный файл — предупреждать, не хранить на сервере"],["Выбор периода и разделов для психолога","Пользователь решает, что раскрыть","M",0,"Снижает риск"]];
 const row=([a,b,c,r,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td><span class="sz">${c}</span></td><td class="${R[r]}">${d}</td></tr>`;
 $("iv").innerHTML=IV.map(row).join("");$("if").innerHTML=IF.map(row).join("");
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id),T={ok:"Точно",pr:"Вероятно",gs:"Догадка"};
+$("pscores").innerHTML=[["Логика",6,"Ключ у клиента и доступ по приглашению — хорошо. Но два пути /p/ и /s/, а справка обещает «браузер без Telegram»."],["Функции",5,"Таблица, календарь, победы, печать. Нет поиска, фильтров, сводки, графика, комментариев клиента, срока доступа."],["Визуал",4,"Старый зелёный стиль, слова рвутся, на телефоне таблица листается вбок."]].map(([n,v,t])=>`<div><span>${n}</span><b>${v}<small>/10</small></b><i><em style="width:${v*10}%"></em></i><p>${t}</p></div>`).join("");
+const li=a=>a.map(([k,x])=>`<li><span class="t ${k}">${T[k]}</span>${x}</li>`).join("");
+$("pbugs").innerHTML=li([["ok","Шапка на десктопе не выровнена с таблицей"],["ok","Слова рвутся посередине («Раздражен|ие»), заголовок «Комментарии» обрезан, пустые столбцы занимают место"],["ok","Записи от старых к новым"],["ok","Место склеено с ситуацией, в «Тело» — «грудь — …»"],["ok","Календарь красится по уровню «после» (8→5 показан как 5), а не по пику"],["ok","Телефон: таблица вбок, видно 2–3 столбца, кнопка печати переносится"],["ok","Нет сводки, графика, частых триггеров и «что помогало»"],["ok","Справка: «открывается в обычном браузере, Telegram не нужен», а /p/ без Telegram не открывается"]]);
+$("pcmp").innerHTML=[["Quenza","Общие заметки, комментарии с двух сторон, клиент решает, чем делиться","Флаг «обсудить» и комментарий клиента"],["SimplePractice","Дневники через портал клиента, график настроения, PDF","Сводка + PDF для сессии"],["Bearable","Отчёт с трендами и связями, экспорт","Тренд, частые факторы"],["MindDoc (Moodpath)","Отчёт за 2 недели для специалиста","Готовая сводка за период"],["Calmia","Связь по коду, выбор типов записей, отвязать в любой момент","Видимый срок и отзыв доступа"],["Therachat","Терапевт видит активность и даты","Календарь активности"],["Thought Diary / CBT Companion","Запись мыслей по КПТ, отправка по почте","Порядок полей КПТ"],["TheraTrack (исследование)","Дашборд терапевта из виджетов","Подготовка к сессии одним экраном"]].map(([a,b,c])=>`<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td></tr>`).join("");
+$("psrc").innerHTML="Источники: "+[["Quenza notes","https://quenza.com/features/notes"],["Quenza for therapists","https://quenza.com/quenza-for-therapists"],["SimplePractice journals","https://support.simplepractice.com/hc/en-us/articles/360006855032-Creating-and-sending-journals"],["SimplePractice mood chart","https://www.simplepractice.com/resource/daily-mood-chart/"],["Bearable","https://play.google.com/store/apps/details?id=com.bearable"],["Moodpath","https://apps.apple.com/app/moodpath/id1052216403"],["APA о Moodpath","https://psychiatry.org/psychiatrists/practice/mental-health-apps/evaluations/moodpath"],["Calmia","https://play.google.com/store/apps/details?id=com.rpdapp.app"],["Therachat","https://therachat.freshdesk.com/support/solutions/articles/151000119081-journal-activity-"],["Thought Diary","https://apps.apple.com/za/app/thought-diary/id385433207"],["CBT Companion","https://apps.apple.com/us/app/cbt-companion/id1445499245"],["TheraTrack","https://arxiv.org/html/2601.18179v1"]].map(([n,u])=>`<a href="${u}">${n}</a>`).join(", ");
+const fig=(f,c)=>`<figure class="${f.includes('-d-')?'wd':''}"><a href="shots/psy/${f}.png" target="_blank"><img loading="lazy" src="shots/psy/${f}.png" alt="${c}"></a><figcaption>${c} · открыть целиком</figcaption></figure>`;
+const set=id=>[[`${id}-d-light`,"десктоп, светлая"],[`${id}-d-dark`,"десктоп, тёмная"],[`${id}-m-light`,"телефон, светлая"],[`${id}-m-dark`,"телефон, тёмная"]];
+const PV=[["psy-a","Сводка + карточки",1,"Палитра приложения. Слева сводка: число записей, средний пик, «стало легче на», график пик/после, частые триггеры и потребности. Справа поиск, фильтры, карточки по дням — новые сверху, пустые поля скрыты. В шапке «Доступ до … · просмотров N» и PDF.",set("psy-a")],
+["psy-b","Документ-таблица",0,"Для тех, кто привык к таблице: бумажный вид, «скрыть пустые столбцы», «старые сверху», слова не рвутся. На телефоне строки становятся блоками. Печать A4 альбомом.",set("psy-b")],
+["psy-c","Подготовка к сессии",0,"Дашборд: 4 показателя (дельты — демо), график, календарь месяца по пику, частые эмоции, где случалось, комментарии клиента, последние записи. Вкладки Сводка / Записи / Календарь / Победы.",set("psy-c")],
+["psy-d","Лента + состояния",1,"Для телефона: лента по периодам, строка «дата — суть — пик→после», раскрытие на месте; на десктопе — панель деталей справа. Экраны: срок истёк, доступ закрыт, ждём клиента, расшифровка. Тексты состояний сверить с «Ссылкой для браузера».",[...set("psy-d"),["psy-d-expired-m-light","срок истёк"],["psy-d-revoked-m-dark","доступ закрыт"],["psy-d-wait-m-light","ждём клиента"],["psy-d-loading-m-dark","расшифровка"]]]];
+$("pvars").innerHTML=PV.map(([id,n,p,t,sh])=>`<div class="var"><div class="hd"><span class="n">${id}</span><h3>${n}</h3>${p?'<span class="pick">рекомендую</span>':''}</div><p>${t}</p><div class="strip">${sh.map(([f,c])=>fig(f,c)).join("")}</div></div>`).join("");
+const R=["risk0","risk1","risk2"];
+$("pif").innerHTML=[["Новые сверху + переключатель","Психолог смотрит последнее","S",0,"Нет"],["Сводка за период и график пик/после","Понять неделю за 10 секунд","M",0,"Низкий: считается в браузере после расшифровки"],["Фильтры по триггеру, эмоции, уровню; поиск","Найти повторяющееся","M",0,"Нет"],["Скрывать пустые столбцы и поля","Меньше шума","S",0,"Нет"],["Календарь по пику","Сейчас тяжёлые дни выглядят лёгкими","S",0,"Нет"],["Флаг «обсудить» и комментарий клиента","Клиент сам выбирает темы сессии","M",1,"Средний: новое поле, шифровать как запись"],["PDF-сводка для сессии","Распечатать или сохранить","M",1,"Средний: файл с расшифрованными данными — предупреждать"],["Срок доступа, просмотры, «клиент может закрыть» на экране","Прозрачность для обеих сторон","S",0,"Нет — согласовать с «Ссылкой для браузера»"],["Экраны состояний","Понятно, что случилось","S",0,"Нет"],["Телефон без прокрутки вбок","Читать с телефона","M",0,"Нет"],["Исправить справку про «обычный браузер»","Не обещать того, чего нет","S",0,"Нет"]].map(([a,b,c,r,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td><span class="sz">${c}</span></td><td class="${R[r]}">${d}</td></tr>`).join("");
+$("polbugs").innerHTML=li([["ok","Вся политика — одна карточка внутри справки, своего оглавления нет"],["ok","Полоса разделов справки на телефоне обрезана"],["ok","Подзаголовки 16 px почти не отличаются от текста, длинные списки без обзора"],["ok","На десктопе навигация прижата влево, а текст по центру"]]);
+$("polstrip").innerHTML=[["policy-doc-d-light","документ, десктоп"],["policy-doc-d-dark","документ, тёмная"],["policy-app-d-light","стиль приложения"],["policy-app-d-dark","приложение, тёмная"],["policy-doc-m-light","телефон, документ"],["policy-app-m-dark","телефон, приложение"],["policy-app-toc-m-light","шторка «Содержание»"],["policy-doc-mid-m-dark","середина, тёмная"]].map(([f,c])=>fig(f,c)).join("");
+$("amb").innerHTML=[["ok","Описана ссылка «с ключом после #» для «того, кому ты дал ссылку». Сейчас доступ — через приглашение в боте, привязан к Telegram психолога; старые /s/ отдают 410."],["ok","В «Что хранится» нет данных психолога: хэш, зашифрованный chat id, имя, публичный ключ, счётчик просмотров."],["ok","«Не хранится: имя» спорит с хранением имени доверенного человека (зашифрованно)."],["pr","Дата «обновлена 18 декабря», вероятно, устарела."],["ok","Нет контакта для вопросов о данных, кроме бота."],["pr","Нет: как сообщают об изменениях, возрастного ограничения, правового основания и прав по GDPR (сервер в Германии)."],["ok","Разный голос: «мы», «владелец», «ты»."],["ok","help.uk.html нужно править синхронно."],["pr","После работы «Ссылки для браузера» (срок, отзыв) политику и справку нужно обновить."]].map(([k,x])=>`<li><span class="t ${k}">${T[k]}</span>${x}</li>`).join("");
 }
 </script>
 </body></html>

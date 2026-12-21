@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>psy-c · Подготовка к сессии — макет</title>
+<script src="../psy-shared/psy.js"></script>
+<style>
+/* psy-c «Подготовка к сессии»: дашборд на один экран — что изменилось с прошлой встречи,
+   график пик/после, тепловой календарь по ПИКУ (не по итогу), частые триггеры/эмоции, отмеченное клиентом «обсудить».
+   Ниже — список записей с раскрытием. Гамма «Иней» (холодная, спокойная). */
+:root{--bg:#F3F6FA;--card:#fff;--line:#DFE6EE;--ink:#14202E;--mut:#5E6B7A;--acc:#3D6FD8;--soft:#E8EFFC;--lo:#2E9E6A;--mid:#C98A12;--hi:#D14B4B;--ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.dark{--bg:#0D1219;--card:#151C26;--line:#25303D;--ink:#E7EDF5;--mut:#93A1B3;--acc:#8FB0FF;--soft:rgba(143,176,255,.13);--lo:#7FD1A6;--mid:#F2C46B;--hi:#F28B8B}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--ui)}
+.w{max-width:1320px;margin:0 auto;padding:22px 28px 50px}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.av{width:44px;height:44px;border-radius:14px;background:var(--soft);color:var(--acc);display:grid;place-items:center;font:800 18px var(--ui)}
+.top h1{margin:0;font:750 22px var(--ui)}.top small{color:var(--mut);display:block}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin-left:auto}
+.seg button{border:0;background:none;color:var(--mut);font:600 13.5px var(--ui);padding:7px 12px;border-radius:9px;cursor:pointer}.seg .on{background:var(--soft);color:var(--acc)}
+.st{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--card)}
+.g{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.c h2{margin:0 0 10px;font:650 14px var(--ui);color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.k{grid-column:span 3}.k b{font:800 30px var(--ui);display:block}.k span{color:var(--mut);font-size:13.5px}.k em{font-style:normal;font-weight:700;font-size:13px}
+.up{color:var(--hi)}.down{color:var(--lo)}
+.ch{grid-column:span 8}.hm{grid-column:span 4}.t1{grid-column:span 4}.t2{grid-column:span 4}.t3{grid-column:span 4}
+svg{width:100%;height:auto;display:block}.gl{stroke:var(--line)}.gt{fill:var(--mut);font-size:9px}
+.l0{fill:none;stroke:var(--hi);stroke-width:2}.l1{fill:none;stroke:var(--lo);stroke-width:2}.d0{fill:var(--card);stroke:var(--hi);stroke-width:2}.d1{fill:var(--lo)}
+.lg{display:flex;gap:14px;font-size:12.5px;color:var(--mut)}.lg i{display:inline-block;width:10px;height:3px;vertical-align:middle;margin-right:5px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:11px;text-align:center}
+.cal span{color:var(--mut)}.cal div{aspect-ratio:1;border-radius:7px;background:var(--soft);display:grid;place-items:center;font-weight:600;color:var(--mut)}
+.cal div.x{background:none}.dark .cal div[data-l]{color:#10151c!important}.cal div[data-l]{color:#fff}
+.bars div{display:grid;grid-template-columns:1fr 1fr 18px;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bars i{height:8px;border-radius:4px;background:var(--soft)}.bars em{display:block;height:100%;border-radius:4px;background:var(--acc)}.bars b{color:var(--mut);text-align:right}
+.flag{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.flag:first-of-type{border:0}.flag small{color:var(--mut);white-space:nowrap}
+.list{grid-column:1/-1}
+.row{display:grid;grid-template-columns:110px minmax(0,1fr) 180px 80px;gap:14px;padding:11px 4px;border-top:1px solid var(--line);align-items:baseline}
+.row:first-of-type{border:0}.row small{color:var(--mut)}.row .lv{font-weight:800;white-space:nowrap}.hi{color:var(--hi)}.mid{color:var(--mid)}.lo{color:var(--lo)}
+.row p{margin:2px 0 0;color:var(--mut);font-size:13.5px}
+@media(max-width:860px){.w{padding:14px 12px 40px}.seg{margin-left:0;width:100%}.seg button{flex:1}.g{grid-template-columns:1fr 1fr;gap:10px}
+  .k{grid-column:span 1}.ch,.hm,.t1,.t2,.t3,.list{grid-column:1/-1}.k b{font-size:24px}.row{grid-template-columns:1fr auto;gap:2px 10px}.row .em{display:none}.row>div:nth-child(2){grid-column:1/-1;grid-row:2}}
+</style></head>
+<body><div class="w">
+<div class="top"><div class="av">А</div><div><h1>Аня — подготовка к сессии</h1><small>Дневник за 21 ноя – 20 дек · доступ до 27 дек</small></div>
+  <div class="seg"><button class="on">Сводка</button><button>Записи</button><button>Календарь</button><button>Победы</button></div></div>
+<div class="g">
+  <div class="c k"><h2>Записей</h2><b>12</b><span>за 30 дней · <em class="up">+4</em> к прошлым 2 нед.</span></div>
+  <div class="c k"><h2>Средний пик</h2><b id="a0"></b><span>из 10 · <em class="down">−0,8</em></span></div>
+  <div class="c k"><h2>Снижение после</h2><b id="dl"></b><span>балла в среднем</span></div>
+  <div class="c k"><h2>Победы</h2><b>3</b><span>отмечено клиентом</span></div>
+  <div class="c ch"><h2>Пик и уровень после — по записям</h2><div id="sp"></div><div class="lg"><span><i style="background:var(--hi)"></i>пик</span><span><i style="background:var(--lo)"></i>после</span></div></div>
+  <div class="c hm"><h2>Декабрь — пик за день</h2><div class="cal" id="cal"></div></div>
+  <div class="c t1"><h2>Частые эмоции</h2><div class="bars" id="emo"></div></div>
+  <div class="c t2"><h2>Где случалось</h2><div class="bars" id="pl"></div></div>
+  <div class="c t3"><h2>Комментарии клиента</h2><div id="fl"></div></div>
+  <div class="c list"><h2>Последние записи</h2><div id="rows"></div></div>
+</div></div>
+<script>
+var E=PSY.entries;document.getElementById('a0').textContent=PSY.avg('l0');
+document.getElementById('dl').textContent=(PSY.avg('l0').replace(',','.')-PSY.avg('l1').replace(',','.')).toFixed(1).replace('.',',');
+document.getElementById('sp').innerHTML=PSY.spark(760,190);
+var peak={};E.forEach(function(e){var k=e.d.slice(0,10);peak[k]=Math.max(peak[k]||0,e.l0)});
+var c='пн вт ср чт пт сб вс'.split(' ').map(function(d){return '<span>'+d+'</span>'}).join('');
+for(var i=0;i<0;i++)c+='<div class="x"></div>';
+c+='';var first=new Date('2026-12-01').getDay();for(var j=0;j<(first+6)%7;j++)c+='<div class="x"></div>';
+for(var d=1;d<=31;d++){var k='2026-12-'+(d<10?'0':'')+d,v=peak[k];c+=v?'<div data-l style="background:var(--'+PSY.lv(v)+')" title="пик '+v+'">'+d+'</div>':'<div>'+d+'</div>'}
+document.getElementById('cal').innerHTML=c;
+function bars(id,k){var a=PSY.count(k).slice(0,4),m=a[0][1];document.getElementById(id).innerHTML=a.map(function(x){return '<div><span>'+x[0]+'</span><i><em style="width:'+(x[1]/m*100)+'%"></em></i><b>'+x[1]+'</b></div>'}).join('')}
+bars('emo','emo');bars('pl','place');
+document.getElementById('fl').innerHTML=E.filter(function(e){return e.note}).map(function(e){return '<div class="flag"><small>'+PSY.dt(e.d)+'</small><span>'+PSY.esc(e.note)+'</span></div>'}).join('');
+document.getElementById('rows').innerHTML=E.slice(0,6).map(function(e){return '<div class="row"><small>'+PSY.wd(e.d)+', '+PSY.dt(e.d)+' · '+PSY.tm(e.d)+'</small><div><b>'+PSY.esc(e.sit)+'</b><p>'+PSY.esc(e.th)+'</p></div><small class="em">'+e.emo.join(', ')+'</small><span class="lv"><span class="'+PSY.lv(e.l0)+'">'+e.l0+'</span> → <span class="'+PSY.lv(e.l1)+'">'+e.l1+'</span></span></div>'}).join('');
+</script></body></html>
