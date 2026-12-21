@@ -2,193 +2,114 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Дневник тревоги — дизайн-разбор</title>
-<meta name="claude:search" content="Дизайн-разбор мини-приложения дневника тревоги в Telegram: оценки, найденные ошибки по экранам, сравнение с похожими приложениями и семь макетов новых вариантов со скриншотами. Тёмная сливовая страница с розовым акцентом, галереи телефонных экранов, таблицы предложений со сложностью и риском для данных.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=PT+Serif:wght@700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Дизайн-разбор мини-приложения дневника тревоги в Telegram в формате «было → стало»: для каждого предложения слева снимок текущего экрана с красной рамкой, справа тот же экран после изменения с зелёной рамкой, ниже что меняем, зачем и сложность. Пункты сгруппированы по экранам: главная, запись, история, меню, состояние, настройки, страница психолога, политика.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#FBF4F6,#13070C);--card:light-dark(#fff,#1E1117);--line:light-dark(#ECD9E1,#36222C);--ink:light-dark(#22101A,#F7EBF0);--mut:light-dark(#76606B,#B9A0AC);--acc:light-dark(#B03F6A,#E98CAF);--soft:light-dark(#F7E3EB,#2A1620);--ok:#5FBF8D;--mid:#E8B54E;--bad:#E57A7A}
+:root{color-scheme:light dark;--bg:light-dark(#FBF4F6,#13070C);--card:light-dark(#fff,#1E1117);--line:light-dark(#ECD9E1,#36222C);--ink:light-dark(#22101A,#F7EBF0);--mut:light-dark(#6E5864,#B9A0AC);--acc:light-dark(#B03F6A,#E98CAF);--red:#e5484d;--grn:#16a34a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"PT Serif",Georgia,serif;line-height:1.1;margin:0}
-h1{font-size:clamp(32px,7vw,50px)}h2{font-size:clamp(24px,4.5vw,32px);margin:0 0 6px}h3{font-size:20px;margin:0 0 4px}
-a{color:var(--acc)}
-.w{max-width:1100px;margin:0 auto;padding:0 16px}
-header{padding:28px 0 8px}
-.lead{font-size:17px;max-width:66ch;color:var(--mut);margin:10px 0 0}
-.nav{display:flex;gap:6px;overflow-x:auto;padding:14px 0;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:5}
-.nav a{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}
-section{padding:26px 0;border-top:1px solid var(--line)}
-.sub{color:var(--mut);margin:0 0 16px}
-.scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 6px}
-.scores div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
-.scores b{font:800 34px Inter;display:block}.scores b small{font-size:16px;color:var(--mut)}
-.scores span{font-weight:600}.scores i{display:block;height:6px;border-radius:3px;background:var(--line);margin:8px 0}
-.scores i em{display:block;height:100%;border-radius:3px;background:var(--acc)}
-.scores p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.4}
-.hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
-.hero figure{margin:0}.hero img{width:100%;border-radius:22px;border:1px solid var(--line);display:block}
-.hero figcaption{font-size:13px;color:var(--mut);margin-top:6px;text-align:center}
-.top{counter-reset:t;list-style:none;padding:0;margin:0;display:grid;gap:8px}
-.top li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px 12px 52px;position:relative}
-.top li::before{counter-increment:t;content:counter(t);position:absolute;left:14px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--bg);font-weight:800;display:grid;place-items:center;font-size:14px}
-.top b{display:block}.top span{color:var(--mut);font-size:14.5px}
-.var{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:14px}
-.var .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-.var .n{font:800 14px Inter;color:var(--acc)}
-.var p{margin:6px 0 12px;color:var(--mut);font-size:15px}
-.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
-.strip figure{flex:0 0 min(62%,260px);margin:0;scroll-snap-align:start}
-.strip img{width:100%;border-radius:18px;border:1px solid var(--line);display:block;background:#000}
-.strip figcaption{font-size:12.5px;color:var(--mut);margin-top:4px}
-.pick{display:inline-block;font-size:12px;font-weight:700;background:var(--soft);color:var(--acc);padding:2px 10px;border-radius:999px}
-.bugs{display:grid;gap:10px}
-.bug{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px}
-.bug img{width:100%;border-radius:12px;border:1px solid var(--line)}
-.bug ul{margin:4px 0 0;padding-left:18px}.bug li{margin:3px 0;font-size:15px}
-.t{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;white-space:nowrap}
-.t.ok{background:rgba(95,191,141,.18);color:light-dark(#23794c,#8FE0B6)}.t.pr{background:rgba(232,181,78,.2);color:light-dark(#8a5d00,#F2CF85)}.t.gs{background:var(--soft);color:var(--mut)}
-table{width:100%;border-collapse:collapse;font-size:14.5px;background:var(--card);border-radius:16px;overflow:hidden}
-th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
-th{font-size:13px;color:var(--mut);font-weight:600}
-td b{font-weight:700}
-.yes{color:light-dark(#23794c,#8FE0B6);font-weight:700}.no{color:var(--bad);font-weight:700}.mb{color:light-dark(#8a5d00,#F2CF85);font-weight:700}
-.sz{font-weight:800;color:var(--acc)}
-.risk0{color:var(--mut)}.risk1{color:light-dark(#8a5d00,#F2CF85)}.risk2{color:var(--bad)}
-.note{background:var(--soft);border-radius:16px;padding:14px 16px;font-size:15px}
-.note p{margin:4px 0}
-footer{padding:26px 0 40px;color:var(--mut);font-size:14px}
-code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
-@media(max-width:640px){.hero{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.scores{grid-template-columns:1fr}.bug{grid-template-columns:84px minmax(0,1fr)}}
-@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7em;color:var(--mut);font-size:12.5px;white-space:normal}.stack td:empty{display:none}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
-.strip figure.wd{flex-basis:min(92%,620px)}
-.strip figure.wd img{background:transparent}
-#psy .strip img,#policy .strip img{height:420px;object-fit:cover;object-position:top}
-#psy .strip figure:not(.wd),#policy .strip figure:not(.wd){flex-basis:194px}
-.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
-.cols2 figure{margin:0}.cols2 img{width:100%;border-radius:14px;border:1px solid var(--line)}
-.cols2 figcaption{font-size:12.5px;color:var(--mut);margin-top:4px}
-ol.amb li{margin:6px 0;font-size:15px}
-@media(max-width:640px){.cols2{grid-template-columns:1fr}}
-</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
-<body>
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px}
+h1,h2,h3{line-height:1.1;margin:0}
+h1{font:700 clamp(30px,6vw,46px)/1.05 Georgia,"PT Serif",serif}
+h2{font:700 clamp(24px,4vw,30px)/1.1 Georgia,"PT Serif",serif;margin:0 0 14px}
+h3{font-size:18px}
+.w{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:28px 0 6px}
+.lead{max-width:70ch;color:var(--mut);margin:10px 0 0}
+.key{display:flex;gap:16px;flex-wrap:wrap;margin:14px 0 0;font-size:14.5px}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{width:22px;height:14px;border:3px solid;border-radius:4px}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:12px 0;scrollbar-width:none;background:var(--bg);z-index:5}
+@media(min-width:900px){.nav{position:sticky;top:0}}
+.nav a{flex:none;padding:9px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}
+.nav small{color:var(--mut);font-weight:400}
+section{padding:24px 0;border-top:1px solid var(--line)}
+.it{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin:0 0 16px}
+.hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.hd b{font-size:15px;color:var(--acc)}
+.hd span{font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
+.hd .fn{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.hd .vw{color:var(--mut)}
+.pics{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,300px);align-items:end;gap:clamp(6px,2vw,14px)}
+@media(max-width:600px){.it{padding:12px}figcaption{font-size:12.5px}}
+.wide .pics{grid-auto-columns:minmax(0,1fr)}@media(max-width:900px){.wide .pics{grid-auto-flow:row}}
+figure{margin:0}
+figcaption{font-weight:700;font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+figcaption::before{content:"";width:10px;height:10px;border-radius:50%;flex:none}
+.b figcaption::before{background:var(--red)}.a figcaption::before{background:var(--grn)}
+figure img{width:100%;display:block;border-radius:14px;border:1px solid var(--line);cursor:zoom-in;background:#888}
+.it p{margin:12px 0 0;max-width:75ch}
+ul.al{padding:0;list-style:none;display:grid;gap:8px;margin:0}
+ul.al li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+ul.al b{display:block}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:14px;overflow:hidden}
+td,th{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;font-size:15px}
+th{font-size:13.5px;color:var(--mut)}
+td:first-child{font-weight:700;color:var(--acc)}td:last-child{color:var(--mut);font-size:13.5px;white-space:nowrap}
+footer{padding:24px 0 40px;color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:20;padding:12px;cursor:zoom-out}
+#lb.on{display:flex}#lb img{max-width:100%;max-height:100%;border-radius:10px}
+@media(max-width:600px){td:last-child{white-space:normal}}
+</style></head><body>
 <div class="w">
 <header>
-  <h1>Приложению хватает функций — мешают вёрстка и мелкие ошибки</h1>
-  <p class="lead">Дизайн-разбор мини-приложения «Дневник тревоги» (@moments_note_bot). Ниже: оценки, ошибки по экранам, 8 похожих приложений, 7 макетов новых вариантов и предложения со сложностью и риском для данных. Код приложения не менялся.</p>
-  <div class="scores" id="scores"></div>
-  <div class="hero">
-    <figure><img src="shots/current/dark-home.png" alt="Текущая главная"><figcaption>Сейчас</figcaption></figure>
-    <figure><img src="shots/v1.png" alt="Макет v1 Свеча"><figcaption>v1 «Свеча»</figcaption></figure>
-    <figure><img src="shots/v4-sheet.png" alt="Макет v4 быстрая запись"><figcaption>v4 «Быстрая запись»</figcaption></figure>
-  </div>
+<h1>Дневник тревоги: было → стало</h1>
+<p class="lead">Каждое предложение — на настоящем экране. Слева снимок того, как сейчас, справа — как станет. Ниже — что меняем, зачем и сколько работы (S — до дня, M — 2–4 дня, L — неделя+). Нажми на снимок, чтобы увеличить.</p>
+<div class="key"><span><i style="border-color:var(--red)"></i>что меняем (сейчас)</span><span><i style="border-color:var(--grn)"></i>новое место</span></div>
 </header>
-<nav class="nav" aria-label="Разделы"><a href="#top5">Топ-5</a><a href="#variants">Макеты</a><a href="#bugs">Ошибки</a><a href="#compare">Сравнение</a><a href="#ideas">Предложения</a><a href="#psy">Психолог</a><a href="#policy">Политика</a><a href="#honest">Что не проверено</a></nav>
-
-<section id="top5"><h2>Что сделать в первую очередь</h2><p class="sub">По соотношению польза / цена. S — до дня, M — 2–4 дня.</p><ol class="top" id="top"></ol></section>
-
-<section id="variants"><h2>7 макетов</h2><p class="sub">Статичные страницы 390×844 на тех же демо-данных. Общее у всех: меню-шторка со стеклом и свайпом от края, анимации только через transform/opacity, скелетоны, появление карточек, вибро через Telegram HapticFeedback, отключение анимаций при reduced-motion. Снимки листаются вбок.</p><div id="vars"></div></section>
-
-<section id="bugs"><h2>Что мешает сейчас</h2><p class="sub">Метки: <span class="t ok">Точно</span> проверено на снимке или в коде, <span class="t pr">Вероятно</span> вывод, <span class="t gs">Догадка</span>.</p><div class="bugs" id="bl"></div></section>
-
-<section id="compare"><h2>Похожие приложения</h2><p class="sub">Берём только идеи — без логотипов, текстов и фирменного стиля.</p>
-<table class="stack"><thead><tr><th>Приложение</th><th>Что у них</th><th>Что у нас</th><th>Брать?</th></tr></thead><tbody id="cmp"></tbody></table>
-<p class="sub" style="margin-top:12px;font-size:13.5px" id="src"></p></section>
-
-<section id="ideas"><h2>Предложения</h2><p class="sub">Разделены на «только внешний вид» (база и API не меняются) и «новое поведение».</p>
-<h3>Только визуал</h3>
-<table class="stack"><thead><tr><th>Что</th><th>Зачем</th><th>Слож.</th><th>Риск для данных</th></tr></thead><tbody id="iv"></tbody></table>
-<h3 style="margin-top:22px">Функции</h3>
-<table class="stack"><thead><tr><th>Что</th><th>Зачем</th><th>Слож.</th><th>Риск для данных</th></tr></thead><tbody id="if"></tbody></table>
+<nav class="nav"><a href="#home">Главная <small>3</small></a><a href="#rec">Запись <small>3</small></a><a href="#hist">Мой дневник (история) <small>4</small></a><a href="#menu">Меню <small>1</small></a><a href="#state">Моё состояние <small>2</small></a><a href="#set">Настройки и оформление <small>4</small></a><a href="#psy-app">Психолог (в приложении) <small>1</small></a><a href="#psy-web">Психолог (браузер) <small>4</small></a><a href="#policy">Политика <small>2</small></a><a href="#already">Уже есть</a><a href="#poltext">Текст политики</a></nav>
+<section id="home"><h2>Главная</h2>
+<article class="it" id="v1-head"><div class="hd"><b>В1</b><h3>Короткая шапка, «Записать» на первом экране</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v1-head-before.png" alt="В1 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — макет v1</figcaption><img src="shots/ba/v1-head-after-a.png" alt="В1 Станет — макет v1" loading="lazy"></figure></div><p>Сейчас большая шапка с фото и «Привет!» занимает полэкрана, до кнопки записи надо листать. Станет: шапка в одну строку, настроение и «Записать тревогу» видны сразу.</p></article>
+<article class="it" id="v5-load"><div class="hd"><b>В5</b><h3>Заготовки вместо «Загрузка…»</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v5-load-before.png" alt="В5 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — макет v1</figcaption><img src="shots/ba/v5-load-after-a.png" alt="В5 Станет — макет v1" loading="lazy"></figure></div><p>Сейчас при открытии — слово «Загрузка…» и пустой экран. Станет: серые заготовки карточек, потом плавно появляются данные.</p></article>
+<article class="it" id="f6-practice"><div class="hd"><b>Ф6</b><h3>Подсказка-практика после тяжёлой записи</h3><span class="cx">S</span><span class="fn">меняется функционал</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/f6-practice-before.png" alt="Ф6 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — прототип</figcaption><img src="shots/ba/f6-practice-after-a.png" alt="Ф6 Станет — прототип" loading="lazy"></figure></div><p>Сейчас после записи с высоким уровнем ничего не предлагается. Станет: на главной карточка «Уровень высокий — попробуй дыхание» с кнопкой. Меняется функционал: подсказка зависит от уровня последней записи.</p></article>
 </section>
-
-<section id="psy"><h2>Страница для психолога</h2><p class="sub"><code>/p/…</code> открывается из приглашения в боте (нужен Telegram), <code>/s/…</code> — ссылка с ключом после <code>#</code> (старые отдают 410). Параллельно её меняет разработчик «Ссылка для браузера» (срок жизни, отзыв, rate limit) — здесь только примерки в <code>design/</code>, код не менялся.</p>
-<div class="scores" id="pscores"></div>
-<div class="cols2"><figure><img loading="lazy" src="shots/psy-current/s-d-light-table.png" alt="Сейчас: таблица на десктопе"><figcaption>Сейчас, десктоп 1440</figcaption></figure><figure><img loading="lazy" src="shots/psy-current/s-d-light-cal.png" alt="Сейчас: календарь"><figcaption>Сейчас, календарь (красится по «после»)</figcaption></figure></div>
-<div class="strip"><figure><img loading="lazy" src="shots/psy-current/s-m-light-table.png" alt=""><figcaption>Телефон: таблица вбок</figcaption></figure><figure><img loading="lazy" src="shots/psy-current/s-m-dark-table.png" alt=""><figcaption>Тёмная</figcaption></figure><figure><img loading="lazy" src="shots/psy-current/p-m-notg.png" alt=""><figcaption>/p/ без Telegram</figcaption></figure><figure><img loading="lazy" src="shots/psy-current/s-m-404.png" alt=""><figcaption>Неверная ссылка</figcaption></figure></div>
-<h3 style="margin-top:18px">Что мешает</h3><ul id="pbugs"></ul>
-<h3 style="margin-top:18px">Как это делают другие</h3>
-<table class="stack"><thead><tr><th>Сервис</th><th>Как психолог видит дневник</th><th>Что брать</th></tr></thead><tbody id="pcmp"></tbody></table>
-<p class="sub" style="margin-top:12px;font-size:13.5px" id="psrc"></p>
-<h3 style="margin-top:22px">4 варианта</h3><p class="sub">Десктоп 1440 и телефон 390, светлая и тёмная тема. Демо-данные: 12 записей за месяц. Снимки листаются вбок.</p><div id="pvars"></div>
-<h3 style="margin-top:22px">Предложения по функциям</h3>
-<table class="stack"><thead><tr><th>Что</th><th>Зачем</th><th>Слож.</th><th>Риск для данных</th></tr></thead><tbody id="pif"></tbody></table>
+<section id="rec"><h2>Запись</h2>
+<article class="it" id="f1-quick"><div class="hd"><b>Ф1</b><h3>Быстрая запись шторкой в 3 шага</h3><span class="cx">M</span><span class="fn">меняется функционал</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/f1-quick-before.png" alt="Ф1 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант А — шаг 1</figcaption><img src="shots/ba/f1-quick-after-a.png" alt="Ф1 Станет · вариант А — шаг 1" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант Б — шаг 2</figcaption><img src="shots/ba/f1-quick-after-b.png" alt="Ф1 Станет · вариант Б — шаг 2" loading="lazy"></figure></div><p>Сейчас одна длинная форма из восьми разделов. Станет: шторка «уровень → что случилось → готово», остальное по желанию; черновик сохраняется сам. Меняется функционал (черновик хранить только на телефоне и зашифрованным).</p></article>
+<article class="it" id="f4-voice"><div class="hd"><b>Ф4</b><h3>Голос — прямо в поле «что случилось»</h3><span class="cx">S–M</span><span class="fn">меняется функционал</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/f4-voice-before.png" alt="Ф4 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — макет v4</figcaption><img src="shots/ba/f4-voice-after-a.png" alt="Ф4 Станет — макет v4" loading="lazy"></figure></div><p>Голосовой ввод уже есть, но кнопка «Надиктовать голосом» спрятана в последнем разделе «Комментарий». Станет: кнопка микрофона в поле «что случилось», текст попадает туда же. Меняется функционал (куда пишется текст).</p></article>
+<article class="it" id="f5-traps"><div class="hd"><b>Ф5</b><h3>«Ловушки мышления» на шаге мыслей</h3><span class="cx">S–M</span><span class="fn">меняется функционал</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/f5-traps-before.png" alt="Ф5 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — прототип</figcaption><img src="shots/ba/f5-traps-after-a.png" alt="Ф5 Станет — прототип" loading="lazy"></figure></div><p>Сейчас мысли — только свободный текст. Станет: необязательные метки «катастрофизация», «чтение мыслей» и т. п. Меняется функционал: новое поле в зашифрованной записи.</p></article>
 </section>
-
-<section id="policy"><h2>Политика конфиденциальности</h2><p class="sub">Сейчас — раздел <code>#privacy</code> внутри <code>app/static/help.html</code> (и копия в <code>help.uk.html</code>); ссылки из бота <code>/help</code>, <code>/privacy</code> и из мини-аппа. Макет собирается из живого текста без правок: меняется только вёрстка.</p>
-<div class="cols2"><figure><img loading="lazy" src="shots/psy-current/policy-d-light.png" alt=""><figcaption>Сейчас, десктоп</figcaption></figure><figure><img loading="lazy" src="shots/psy/policy-doc-mid-d-light.png" alt=""><figcaption>Макет «документ»: оглавление сбоку, подсветка раздела</figcaption></figure></div>
-<ul id="polbugs"></ul>
-<div class="var"><div class="hd"><span class="n">policy</span><h3>Документ и стиль приложения</h3><span class="pick">два стиля, обе темы</span></div><p>Нумерованные разделы 1–12, обзор-карточки в начале, «↑ К содержанию». Десктоп — оглавление сбоку; телефон — шторка «Содержание». <code>?style=doc|app</code>, <code>?theme=light|dark</code>.</p><div class="strip" id="polstrip"></div></div>
-<h3 style="margin-top:18px">Неясности и устаревшие места в тексте</h3><p class="sub">Текст я не менял — решать владельцу. Это не юридическая консультация.</p><ol class="amb" id="amb"></ol>
+<section id="hist"><h2>Мой дневник (история)</h2>
+<article class="it" id="v3-chip"><div class="hd"><b>В3</b><h3>Место — отдельной меткой</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v3-chip-before.png" alt="В3 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — прототип</figcaption><img src="shots/ba/v3-chip-after-a.png" alt="В3 Станет — прототип" loading="lazy"></figure></div><p>Сейчас место склеено с текстом: «Дома, Не мог уснуть…». Станет: метка «📍 Дома» отдельно, текст записи с новой строки.</p></article>
+<article class="it" id="v8-filters"><div class="hd"><b>В8</b><h3>Фильтры в одну строку, «＋» не закрывает текст</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v8-filters-before.png" alt="В8 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — прототип</figcaption><img src="shots/ba/v8-filters-after-a.png" alt="В8 Станет — прототип" loading="lazy"></figure></div><p>Сейчас фильтры занимают две строки, а круглая кнопка внизу закрывает текст записей. Станет: фильтры в одну строку с прокруткой, кнопка новой записи — в шапке.</p></article>
+<article class="it" id="v2-del"><div class="hd"><b>В2</b><h3>«Удалить» — в меню «⋯»</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v2-del-before.png" alt="В2 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — прототип</figcaption><img src="shots/ba/v2-del-after-a.png" alt="В2 Станет — прототип" loading="lazy"></figure></div><p>Сейчас в открытой записи кнопка «Удалить» стоит рядом с остальными, легко нажать случайно. Станет: «⋯» → «Удалить» с подтверждением.</p></article>
+<article class="it" id="f2-cal"><div class="hd"><b>Ф2</b><h3>Календарь месяца открыт и красит по пику</h3><span class="cx">S–M</span><span class="fn">меняется функционал</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/f2-cal-before.png" alt="Ф2 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — макет v5</figcaption><img src="shots/ba/f2-cal-after-a.png" alt="Ф2 Станет — макет v5" loading="lazy"></figure></div><p>Календарь уже есть, но свёрнут внизу и красит дни по «после», поэтому тяжёлые дни выглядят лёгкими. Станет: месяц сразу на экране, цвет по самому высокому уровню дня. Меняется функционал (что показывает цвет).</p></article>
 </section>
-
-<section id="honest"><h2>Что не проверено</h2><div class="note">
-<p><b>Telegram на телефоне я проверить не могу.</b> Вибро, отступы под вырез экрана, плавность 60 fps и свайп от края внутри Telegram не проверены. В браузере вибро показано всплывающей подсказкой «вибро: …».</p>
-<p>Снимки сделаны через Playwright (Chromium) с локального сервера, а не во встроенном браузере: он не запускает локальные js-файлы, а макетам нужен общий <code>shared/kit.js</code>.</p>
-<p>Текущее приложение снято локально на пустой временной базе с демо-записями. Живую базу и сервер я не открывал.</p>
-<p>Страница психолога и политика: текущий вид снят локально на демо-данных; макеты <code>psy-a…d</code> — статичные, дельты в показателях psy-c — демо. Открытие <code>/p/</code> внутри Telegram не проверено.</p>
-</div></section>
-
-<footer>Ветка <code>design</code>, папка <code>design/</code>: <code>REPORT.md</code>, <code>variants/v1…v7</code>, <code>variants/psy-a…d</code>, <code>variants/policy</code>, <code>shots/</code>. Разработчик 27 · Дизайнер, 21 декабря 2026.</footer>
+<section id="menu"><h2>Меню</h2>
+<article class="it" id="v4-menu"><div class="hd"><b>В4</b><h3>Меню с группами и текущим экраном</h3><span class="cx">M</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v4-menu-before.png" alt="В4 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — макет v1</figcaption><img src="shots/ba/v4-menu-after-a.png" alt="В4 Станет — макет v1" loading="lazy"></figure></div><p>Сейчас девять одинаковых пунктов подряд, часть повторяет нижнюю панель. Станет: группы «Дневник» и «Практики», текущий экран подсвечен, шторка закрывается свайпом.</p></article>
+</section>
+<section id="state"><h2>Моё состояние</h2>
+<article class="it" id="v9-kpi"><div class="hd"><b>В9а</b><h3>Пустые плитки «—» → одна подсказка</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v9-kpi-before.png" alt="В9а Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — прототип</figcaption><img src="shots/ba/v9-kpi-after-a.png" alt="В9а Станет — прототип" loading="lazy"></figure></div><p>Сейчас при малом числе записей плитки «Злость», «Радость» показывают «—». Станет: пустые скрыты, вместо них одна строка «отметь их 3 раза — появится среднее».</p></article>
+<article class="it" id="f3-insight"><div class="hd"><b>Ф3</b><h3>Подсказки-закономерности</h3><span class="cx">M</span><span class="fn">меняется функционал</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/f3-insight-before.png" alt="Ф3 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — прототип</figcaption><img src="shots/ba/f3-insight-after-a.png" alt="Ф3 Станет — прототип" loading="lazy"></figure></div><p>Сейчас только цифры и график, выводы делать самому. Станет: карточка «чаще всего — на работе», «после прогулки уровень ниже на N». Меняется функционал: считается на телефоне из уже расшифрованных записей.</p></article>
+</section>
+<section id="set"><h2>Настройки и оформление</h2>
+<article class="it" id="v9-rem"><div class="hd"><b>В9б</b><h3>«Вкл» → обычный переключатель</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v9-rem-before.png" alt="В9б Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — прототип</figcaption><img src="shots/ba/v9-rem-after-a.png" alt="В9б Станет — прототип" loading="lazy"></figure></div><p>Сейчас напоминание включается кнопкой с надписью «Вкл» — непонятно, это состояние или действие. Станет: переключатель.</p></article>
+<article class="it" id="v11-big"><div class="hd"><b>В11</b><h3>Режим «Крупно и контрастно»</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v11-big-before.png" alt="В11 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант А — кнопка в настройках</figcaption><img src="shots/ba/v11-big-after-a.png" alt="В11 Станет · вариант А — кнопка в настройках" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант Б — как выглядит (макет v7)</figcaption><img src="shots/ba/v11-big-after-b.png" alt="В11 Станет · вариант Б — как выглядит (макет v7)" loading="lazy"></figure></div><p>Сейчас крупного шрифта нет. Станет: третий вариант оформления «Крупно» — крупный текст и кнопки, сильный контраст.</p></article>
+<article class="it" id="v6-light"><div class="hd"><b>В6</b><h3>Настоящая светлая тема</h3><span class="cx">M</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v6-light-before.png" alt="В6 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — макет v2</figcaption><img src="shots/ba/v6-light-after-a.png" alt="В6 Станет — макет v2" loading="lazy"></figure></div><p>Сейчас в светлом Telegram приложение всё равно тёмное. Станет: светлая палитра, если в Telegram светлая тема.</p></article>
+<article class="it" id="v7-winter"><div class="hd"><b>В7</b><h3>Зимнее оформление без наложений</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/v7-winter-before.png" alt="В7 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — макет v3</figcaption><img src="shots/ba/v7-winter-after-a.png" alt="В7 Станет — макет v3" loading="lazy"></figure></div><p>Сейчас гирлянда налезает на заголовок, синий блок похож на Telegram. Станет: своя зимняя палитра, гирлянда над шапкой.</p></article>
+</section>
+<section id="psy-app"><h2>Психолог (в приложении)</h2>
+<article class="it" id="p0-bl"><div class="hd"><b>П0</b><h3>«Ссылка для браузера» видна всегда</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/p0-bl-before.png" alt="П0 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — прототип</figcaption><img src="shots/ba/p0-bl-after-a.png" alt="П0 Станет — прототип" loading="lazy"></figure></div><p>Сейчас без новой защиты записей блока «Ссылка для браузера» просто нет — человек не знает, что такая есть. Станет: блок виден, но неактивен, с пояснением «нужна новая защита записей».</p></article>
+</section>
+<section id="psy-web"><h2>Психолог (браузер)</h2>
+<article class="it" id="p1-mob"><div class="hd"><b>П1</b><h3>Телефон: карточки вместо широкой таблицы</h3><span class="cx">M</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/p1-mob-before.png" alt="П1 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант А — А: сводка (psy-a)</figcaption><img src="shots/ba/p1-mob-after-a.png" alt="П1 Станет · вариант А — А: сводка (psy-a)" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант Б — Б: лента (psy-d)</figcaption><img src="shots/ba/p1-mob-after-b.png" alt="П1 Станет · вариант Б — Б: лента (psy-d)" loading="lazy"></figure></div><p>Сейчас на телефоне широкая таблица, старые записи сверху, нужно листать вбок. Станет: А — сводка и карточки, новые сверху; Б — лента «дата — суть — пик→после».</p></article>
+<article class="it wide" id="p2-desk"><div class="hd"><b>П2</b><h3>Компьютер: сводка за месяц сверху</h3><span class="cx">M</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/p2-desk-before.png" alt="П2 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант А — А: psy-a</figcaption><img src="shots/ba/p2-desk-after-a.png" alt="П2 Станет · вариант А — А: psy-a" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант Б — Б: psy-c</figcaption><img src="shots/ba/p2-desk-after-b.png" alt="П2 Станет · вариант Б — Б: psy-c" loading="lazy"></figure></div><p>Сейчас только таблица, итогов нет. Станет: А — сводка и график слева, записи справа; Б — всё на одном экране: цифры, график, календарь.</p></article>
+<article class="it" id="p3-cal"><div class="hd"><b>П3</b><h3>Календарь по пику</h3><span class="cx">S</span><span class="fn">меняется функционал</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/p3-cal-before.png" alt="П3 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — psy-c</figcaption><img src="shots/ba/p3-cal-after-a.png" alt="П3 Станет — psy-c" loading="lazy"></figure></div><p>Сейчас дни окрашены по «после», и тяжёлый день выглядит зелёным. Станет: цвет по самому высокому уровню дня.</p></article>
+<article class="it" id="p4-gone"><div class="hd"><b>П4</b><h3>Понятный экран «доступ закрыт»</h3><span class="cx">S</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/p4-gone-before.png" alt="П4 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — psy-d</figcaption><img src="shots/ba/p4-gone-after-a.png" alt="П4 Станет — psy-d" loading="lazy"></figure></div><p>Сейчас на отозванной ссылке серый текст мелким шрифтом. Станет: заголовок «Клиент закрыл доступ», дата и что делать.</p></article>
+</section>
+<section id="policy"><h2>Политика</h2>
+<article class="it" id="pol-mob"><div class="hd"><b>Пол1</b><h3>Политика на телефоне: разделы и оглавление</h3><span class="cx">S–M</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/pol-mob-before.png" alt="Пол1 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант А — А: документ</figcaption><img src="shots/ba/pol-mob-after-a.png" alt="Пол1 Станет · вариант А — А: документ" loading="lazy"></figure><figure class="a"><figcaption>Станет · вариант Б — Б: оглавление</figcaption><img src="shots/ba/pol-mob-after-b.png" alt="Пол1 Станет · вариант Б — Б: оглавление" loading="lazy"></figure></div><p>Сейчас меню справки обрезано, вся политика — одна длинная карточка. Станет: А — документ с нумерованными разделами, Б — оглавление шторкой. Текст не меняется, только вёрстка.</p></article>
+<article class="it wide" id="pol-desk"><div class="hd"><b>Пол2</b><h3>Политика на компьютере: оглавление сбоку</h3><span class="cx">S–M</span><span class="vw">только вид</span></div><div class="pics"><figure class="b"><figcaption>Было</figcaption><img src="shots/ba/pol-desk-before.png" alt="Пол2 Было" loading="lazy"></figure><figure class="a"><figcaption>Станет — документ</figcaption><img src="shots/ba/pol-desk-after-a.png" alt="Пол2 Станет — документ" loading="lazy"></figure></div><p>Сейчас меню прижато влево, текст сплошной. Станет: оглавление слева с текущим разделом, карточки разделов в начале.</p></article>
+</section>
+<section id="already"><h2>Уже есть — экран не нужен</h2><ul class="al"><li><b>Ф7 · Экспорт своих данных</b> Уже есть: «Отчёт» → «Сохранить на устройство», «Таблица в чат», «Скопировать текстом».</li><li><b>Ф8 · Выбор периода для психолога</b> Уже есть: в разделе «Психологу» — какие записи показывать (14 / 30 дней / всё) и срок доступа.</li><li><b>В12 · Обновить DESIGN.md</b> Экрана нет: это документ для разработчиков, чтобы новые экраны делали в текущем стиле. S.</li></ul></section>
+<section id="poltext"><h2>Неясности в тексте политики и справки</h2>
+<p class="lead" style="margin:0 0 12px">Текст я не менял — решать владельцу. Перепроверено на актуальном коде: старое «без Telegram ссылка не открывается» устарело — есть «Ссылка для браузера» (нужна новая защита записей).</p>
+<table><thead><tr><th>#</th><th>Что</th><th>Основание</th></tr></thead><tbody><tr><td>1</td><td>Про «Ссылку для браузера» текст теперь верный (ключ после #, открывается в браузере). Но нет второго способа — «Через бота» (приглашение, привязка к Telegram психолога), срока 1 / 7 / 30 дней и как закрыть доступ.</td><td>Точно, по коду и тексту</td></tr><tr><td>2</td><td>В «Что хранится» нет данных о психологе: хэш, зашифрованный chat id, имя, публичный ключ, счётчик просмотров.</td><td>Точно, db.py</td></tr><tr><td>3</td><td>«Не хранится: имя» спорит с тем, что имя доверенного человека хранится (зашифрованным).</td><td>Точно</td></tr><tr><td>4</td><td>«Обновлена 18 декабря» — вероятно, устарело после ссылки для браузера.</td><td>Вероятно</td></tr><tr><td>5</td><td>Нет контакта для вопросов о данных, кроме бота.</td><td>Точно</td></tr><tr><td>6</td><td>Нет: как сообщают об изменениях, возраст, правовое основание и права по GDPR (сервер в Германии).</td><td>Вероятно, не юр. консультация</td></tr><tr><td>7</td><td>Разный голос: «мы», «владелец», «ты».</td><td>Точно</td></tr><tr><td>8</td><td>help.uk.html надо править вместе с русской.</td><td>Точно</td></tr><tr><td>9</td><td>Частично решено: срок и отзыв ссылки работают, но в политике и справке не описаны.</td><td>Точно</td></tr><tr><td>10</td><td>Справка описывает одну ссылку психологу, в приложении их две («Через бота» и «Ссылка для браузера»), и не сказано, что для браузерной нужна новая защита записей.</td><td>Точно</td></tr></tbody></table></section>
+<footer>«Было» снято с кода origin/main f8e4888 на локальном сервере (Playwright, телефон 390×844 и компьютер 1440×900) с демо-записями, реальных данных нет. «Станет» — макеты из design/variants или прототип, наложенный на живой экран только для снимка. Метки нарисованы скриптом. В Telegram на телефоне не проверялось.</footer>
 </div>
-<script>
-{
-const $=id=>document.getElementById(id);
-const scores=[["Логика",7,"Путь «записать → завершить → стало легче» верный. Мешают дубли меню и двусмысленные кнопки."],["Функции",8,"Много для бота: запись, голос, настроение, победы, колесо, E2E, психолог. Нет календаря и закономерностей."],["Визуал",6,"Своя хорошая гамма, но перегруженная главная, ошибки вёрстки и разнобой у страниц психолога."]];
-$("scores").innerHTML=scores.map(([n,v,t])=>`<div><span>${n}</span><b>${v}<small>/10</small></b><i><em style="width:${v*10}%"></em></i><p>${t}</p></div>`).join("");
-const top=[["Компактная главная + безопасная карточка","Настроение и «Записать» на первом экране; «Удалить» — в «⋯»; место отдельной меткой. S"],["Рабочая светлая тема","Сейчас светлый Telegram всё равно показывает тёмное приложение. M"],["Стеклянное меню со свайпом, скелетоны, вибро","Ощущение живого приложения, нет «прыжков» при загрузке. M"],["Страницы психолога в стиле приложения","Карточки вместо таблицы на 1100px, новые сверху, сводка, PDF. M"],["Быстрая запись шторкой + календарь месяца","Запись за 30 секунд с черновиком; тяжёлые дни видно цветом. Плюс зима без наложений. M"]];
-$("top").innerHTML=top.map(([b,s])=>`<li><b>${b}</b><span>${s}</span></li>`).join("");
-const V=[["v1","Свеча",1,"Та же слива, но собраннее: короткая шапка, сразу «Как ты сейчас?» и «Записать тревогу». Открытая запись — «Завершить / Дополнить / ⋯», удаление спрятано. Неделя: график + 3 числа. Меню сгруппировано и не повторяет нижнюю панель.",[["v1","главная"],["v1-menu","меню-стекло"],["v1-hist","записи"],["v1-skeleton","загрузка"]]],
-["v4","Быстрая запись",1,"Одна большая кнопка. Запись — шторка в 3 шага: уровень крупной цифрой со словом и вибро на слайдере; место-чипы отдельно от текста и «надиктовать»; тело и мысль. Черновик сохраняется сам.",[["v4","главная"],["v4-sheet","шаг 1"],["v4-step2","шаг 2"]]],
-["v5","Лента и календарь",1,"Переключатель «Лента / Календарь». Карточка-закономерность «чаще всего — на работе». Месяц раскрашен по самому тяжёлому уровню дня, тап по дню — его записи.",[["v5","лента"],["v5-cal","календарь"]]],
-["v6","Для психолога",1,"Новая страница по ссылке в стиле приложения: сводка, график, «где возникает», «что помогает», записи карточками — новые сверху. Кнопка PDF со своим светлым стилем печати.",[["v6","первый экран"],["v6-full","вся страница"]]],
-["v3","Иней (зима)",1,"Своя зимняя палитра — ночь и тёплое золото, а не цвета Telegram. Гирлянда в отдельной полосе над шапкой, дату не закрывает. Снег неровный и позади текста.",[["v3","главная"],["v3-menu","меню"]]],
-["v2","Рассвет",0,"Настоящая светлая тема: кремовый фон, тёмно-розовый акцент. Для тех, у кого Telegram светлый.",[["v2","главная"],["v2-menu","меню"]]],
-["v7","Ясный",0,"Режим «крупно и контрастно»: системный шрифт 17px, без размытия и засечек. Для слабого зрения и старых телефонов.",[["v7","главная"],["v7-menu","меню"]]]];
-$("vars").innerHTML=V.map(([id,n,p,t,sh])=>`<div class="var"><div class="hd"><span class="n">${id}</span><h3>${n}</h3>${p?'<span class="pick">рекомендую</span>':'<span class="pick">режим в настройках</span>'}</div><p>${t}</p><div class="strip">${sh.map(([f,c])=>`<figure><img loading="lazy" src="shots/${f}.png" alt="${n}: ${c}"><figcaption>${c}</figcaption></figure>`).join("")}</div></div>`).join("");
-const T={ok:"Точно",pr:"Вероятно",gs:"Догадка"};
-const B=[["Главная","dark-home",[["ok","Двухстрочный заголовок и большое фото оттесняют настроение и «Записать» вниз"],["ok","«Удалить» стоит над текстом карточки «В процессе», рядом с «Завершить» — легко нажать случайно"],["ok","Место склеивается с текстом: «Дома, Не мог уснуть…»"],["gs","Под нижней панелью ~80px пустоты — вероятно, запас под вырез экрана"]]],
-["Записи","dark-hist",[["ok","Фильтры переносятся в 2 строки"],["ok","Кнопка «+» закрывает текст последней карточки"],["ok","Оливковая метка открытой записи — низкий контраст"]]],
-["Меню","dark-menu",[["ok","Повторяет нижнюю панель"],["ok","Появляется рывком: нет затемнения, размытия, анимации и свайпа"]]],
-["Светлая тема","light-home",[["ok","В светлом Telegram приложение остаётся тёмным: стили принудительно ставят color-scheme: dark"]]],
-["Зима","winter-home",[["ok","Цвета повторяют тёмную тему Telegram"],["ok","Гирлянда и снежинка налезают на дату и заголовок"]]],
-["Запись","dark-rec",[["ok","Подпись «Тревога (0–10)» повторяет выбор уровня"],["pr","Длинная форма без черновика — текст можно потерять, если окно закроется"]]],
-["Состояние и настройки","dark-set",[["ok","Пустые показатели выводят «—»"],["ok","Большая розовая «Вкл» — непонятно, это состояние или действие"]]],
-["Страница психолога /s/","share-s",[["ok","Старый зелёный стиль, не похож на приложение"],["ok","Таблица шириной 1100px — на телефоне листать вбок"],["ok","Записи от старых к новым"]]]];
-$("bl").innerHTML=B.map(([n,img,l])=>`<div class="bug"><img loading="lazy" src="shots/current/${img}.png" alt="Сейчас: ${n}"><div><h3>${n}</h3><ul>${l.map(([k,s])=>`<li><span class="t ${k}">${T[k]}</span>${s}</li>`).join("")}</ul></div></div>`).join("")+`<div class="note"><b>Что хорошо:</b> своя узнаваемая гамма (слива + роза + засечки); запись по шагам КПТ — методически верно; «Колесо баланса» — самый аккуратный экран; уже есть reduced-motion и вибро; шифрование и отзываемая ссылка для психолога — сильная сторона, её стоит показывать в интерфейсе.</div>`;
-const C=[["How We Feel","Матрица «энергия × приятность», стратегии, виджеты, экспорт CSV","Чипы эмоций, «Мне плохо»","mb","Частично: подсказка-практика после записи, экспорт"],["Daylio","Настроение + занятия, «год в пикселях», статистика, PIN","Настроение 1–5, статистика, PIN","yes","Да: календарь по цвету (v5)"],["MindDoc","Вопросы 3 раза в день → сводка, курсы","Напоминания","mb","Короткие вопросы — да; сбор данных «для оценки» — нет (замечания по приватности)"],["Bearable","Свой трекинг и корреляции","Места, тело, что помогло","yes","Да: закономерности на своих данных (v5)"],["Finch","Питомец, цели, игровые серии","Благодарность, победы","no","Нет: серии давят на тревожных"],["Sanvello","КПТ-инструменты, переосмысление, сообщество","Шаги КПТ, дыхание","mb","Шаг «другой взгляд на мысль» — да; сообщество — нет"],["Moodnotes","«Ловушки мышления»","Поле «мысль»","yes","Да: необязательные чипы"],["Balm и др.","Мысль за 5 шагов, голос","Голос → текст в боте","yes","Да: «надиктовать» в форме (v4)"]];
-const W={yes:"Да",no:"Нет",mb:"Частично"};
-$("cmp").innerHTML=C.map(([a,b,c,k,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td><td><span class="${k}">${W[k]}.</span> ${d.replace(/^(Да|Нет|Частично):\s*/,"")}</td></tr>`).join("");
-const S=[["How We Feel","https://apps.apple.com/us/app/how-we-feel/id1562706384"],["Daylio","https://en.wikipedia.org/wiki/Daylio"],["MindDoc (Mozilla)","https://foundation.mozilla.org/privacynotincluded/minddoc/"],["Bearable","https://apps.apple.com/app/bearable/id1482581097"],["Finch","https://apps.apple.com/app/1528595748"],["Sanvello","https://www.choosingtherapy.com/sanvello-app-review"],["Moodnotes","https://apps.apple.com/mt/app/moodnotes/id1019230398"]];
-$("src").innerHTML="Источники: "+S.map(([n,u])=>`<a href="${u}">${n}</a>`).join(", ");
-const R=["risk0","risk1","risk2"];
-const IV=[["Компактная главная (v1)","Главное действие за 1 касание","S",0,"Нет"],["«Удалить» в «⋯» + подтверждение","Меньше случайных удалений","S",0,"Снижает риск"],["Место отдельной меткой","Исправить склейку в истории","S",0,"Нет"],["Шторка-меню: стекло, свайп, анимация","Живое приложение, без дублей","M",0,"Нет"],["Скелетоны, появление карточек, вибро","Нет пустого экрана и прыжков","S–M",0,"Нет"],["Уважать светлую тему (v2)","Сейчас светлая не работает","M",0,"Нет"],["Зима по v3","Убрать наложения и сходство с Telegram","S",0,"Нет"],["Записи: фильтры в строку, «+» не закрывает текст, контраст метки","Найденные ошибки","S",0,"Нет"],["Настройки: переключатель вместо «Вкл», скрыть пустые «—»","Понятность","S",0,"Нет"],["/s/ и /p/ по v6","Психолог читает с телефона","M",1,"Низкий: публичная по ссылке страница — проверить, что не выводится лишнее"],["Режим «крупно и контрастно» (v7)","Доступность","S",0,"Нет"],["Обновить DESIGN.md","Описывает старый зелёный стиль","S",0,"Нет"]];
-const IF=[["Быстрая запись шторкой с черновиком (v4)","Записать за 30 секунд, не потерять текст","M",1,"Средний: черновик только на устройстве или зашифрованным, удалять после сохранения"],["Календарь месяца, позже «год в пикселях» (v5)","Видеть тяжёлые периоды","M",0,"Низкий: считается на устройстве из расшифрованных записей"],["Закономерности: «чаще на работе», «после прогулки легче»","Пользователь видит связи","M",0,"Низкий, если считать на устройстве"],["Голос → текст в форме","Удобнее, чем идти в бот","M–L",1,"Средний: аудио уходит на расшифровку — сказать явно"],["«Ловушки мышления» на шаге мысли","Помощь в КПТ","S–M",0,"Низкий: новое поле в зашифрованной записи, нужна миграция формата"],["Практика после записи по уровню","Сразу помочь при ≥7","S",0,"Нет"],["Экспорт своих данных (CSV/PDF)","Контроль, для врача","M",1,"Средний: расшифрованный файл — предупреждать, не хранить на сервере"],["Выбор периода и разделов для психолога","Пользователь решает, что раскрыть","M",0,"Снижает риск"]];
-const row=([a,b,c,r,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td><span class="sz">${c}</span></td><td class="${R[r]}">${d}</td></tr>`;
-$("iv").innerHTML=IV.map(row).join("");$("if").innerHTML=IF.map(row).join("");
-}
-</script>
-<script>
-{
-const $=id=>document.getElementById(id),T={ok:"Точно",pr:"Вероятно",gs:"Догадка"};
-$("pscores").innerHTML=[["Логика",6,"Ключ у клиента и доступ по приглашению — хорошо. Но два пути /p/ и /s/, а справка обещает «браузер без Telegram»."],["Функции",5,"Таблица, календарь, победы, печать. Нет поиска, фильтров, сводки, графика, комментариев клиента, срока доступа."],["Визуал",4,"Старый зелёный стиль, слова рвутся, на телефоне таблица листается вбок."]].map(([n,v,t])=>`<div><span>${n}</span><b>${v}<small>/10</small></b><i><em style="width:${v*10}%"></em></i><p>${t}</p></div>`).join("");
-const li=a=>a.map(([k,x])=>`<li><span class="t ${k}">${T[k]}</span>${x}</li>`).join("");
-$("pbugs").innerHTML=li([["ok","Шапка на десктопе не выровнена с таблицей"],["ok","Слова рвутся посередине («Раздражен|ие»), заголовок «Комментарии» обрезан, пустые столбцы занимают место"],["ok","Записи от старых к новым"],["ok","Место склеено с ситуацией, в «Тело» — «грудь — …»"],["ok","Календарь красится по уровню «после» (8→5 показан как 5), а не по пику"],["ok","Телефон: таблица вбок, видно 2–3 столбца, кнопка печати переносится"],["ok","Нет сводки, графика, частых триггеров и «что помогало»"],["ok","Справка: «открывается в обычном браузере, Telegram не нужен», а /p/ без Telegram не открывается"]]);
-$("pcmp").innerHTML=[["Quenza","Общие заметки, комментарии с двух сторон, клиент решает, чем делиться","Флаг «обсудить» и комментарий клиента"],["SimplePractice","Дневники через портал клиента, график настроения, PDF","Сводка + PDF для сессии"],["Bearable","Отчёт с трендами и связями, экспорт","Тренд, частые факторы"],["MindDoc (Moodpath)","Отчёт за 2 недели для специалиста","Готовая сводка за период"],["Calmia","Связь по коду, выбор типов записей, отвязать в любой момент","Видимый срок и отзыв доступа"],["Therachat","Терапевт видит активность и даты","Календарь активности"],["Thought Diary / CBT Companion","Запись мыслей по КПТ, отправка по почте","Порядок полей КПТ"],["TheraTrack (исследование)","Дашборд терапевта из виджетов","Подготовка к сессии одним экраном"]].map(([a,b,c])=>`<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td></tr>`).join("");
-$("psrc").innerHTML="Источники: "+[["Quenza notes","https://quenza.com/features/notes"],["Quenza for therapists","https://quenza.com/quenza-for-therapists"],["SimplePractice journals","https://support.simplepractice.com/hc/en-us/articles/360006855032-Creating-and-sending-journals"],["SimplePractice mood chart","https://www.simplepractice.com/resource/daily-mood-chart/"],["Bearable","https://play.google.com/store/apps/details?id=com.bearable"],["Moodpath","https://apps.apple.com/app/moodpath/id1052216403"],["APA о Moodpath","https://psychiatry.org/psychiatrists/practice/mental-health-apps/evaluations/moodpath"],["Calmia","https://play.google.com/store/apps/details?id=com.rpdapp.app"],["Therachat","https://therachat.freshdesk.com/support/solutions/articles/151000119081-journal-activity-"],["Thought Diary","https://apps.apple.com/za/app/thought-diary/id385433207"],["CBT Companion","https://apps.apple.com/us/app/cbt-companion/id1445499245"],["TheraTrack","https://arxiv.org/html/2601.18179v1"]].map(([n,u])=>`<a href="${u}">${n}</a>`).join(", ");
-const fig=(f,c)=>`<figure class="${f.includes('-d-')?'wd':''}"><a href="shots/psy/${f}.png" target="_blank"><img loading="lazy" src="shots/psy/${f}.png" alt="${c}"></a><figcaption>${c} · открыть целиком</figcaption></figure>`;
-const set=id=>[[`${id}-d-light`,"десктоп, светлая"],[`${id}-d-dark`,"десктоп, тёмная"],[`${id}-m-light`,"телефон, светлая"],[`${id}-m-dark`,"телефон, тёмная"]];
-const PV=[["psy-a","Сводка + карточки",1,"Палитра приложения. Слева сводка: число записей, средний пик, «стало легче на», график пик/после, частые триггеры и потребности. Справа поиск, фильтры, карточки по дням — новые сверху, пустые поля скрыты. В шапке «Доступ до … · просмотров N» и PDF.",set("psy-a")],
-["psy-b","Документ-таблица",0,"Для тех, кто привык к таблице: бумажный вид, «скрыть пустые столбцы», «старые сверху», слова не рвутся. На телефоне строки становятся блоками. Печать A4 альбомом.",set("psy-b")],
-["psy-c","Подготовка к сессии",0,"Дашборд: 4 показателя (дельты — демо), график, календарь месяца по пику, частые эмоции, где случалось, комментарии клиента, последние записи. Вкладки Сводка / Записи / Календарь / Победы.",set("psy-c")],
-["psy-d","Лента + состояния",1,"Для телефона: лента по периодам, строка «дата — суть — пик→после», раскрытие на месте; на десктопе — панель деталей справа. Экраны: срок истёк, доступ закрыт, ждём клиента, расшифровка. Тексты состояний сверить с «Ссылкой для браузера».",[...set("psy-d"),["psy-d-expired-m-light","срок истёк"],["psy-d-revoked-m-dark","доступ закрыт"],["psy-d-wait-m-light","ждём клиента"],["psy-d-loading-m-dark","расшифровка"]]]];
-$("pvars").innerHTML=PV.map(([id,n,p,t,sh])=>`<div class="var"><div class="hd"><span class="n">${id}</span><h3>${n}</h3>${p?'<span class="pick">рекомендую</span>':''}</div><p>${t}</p><div class="strip">${sh.map(([f,c])=>fig(f,c)).join("")}</div></div>`).join("");
-const R=["risk0","risk1","risk2"];
-$("pif").innerHTML=[["Новые сверху + переключатель","Психолог смотрит последнее","S",0,"Нет"],["Сводка за период и график пик/после","Понять неделю за 10 секунд","M",0,"Низкий: считается в браузере после расшифровки"],["Фильтры по триггеру, эмоции, уровню; поиск","Найти повторяющееся","M",0,"Нет"],["Скрывать пустые столбцы и поля","Меньше шума","S",0,"Нет"],["Календарь по пику","Сейчас тяжёлые дни выглядят лёгкими","S",0,"Нет"],["Флаг «обсудить» и комментарий клиента","Клиент сам выбирает темы сессии","M",1,"Средний: новое поле, шифровать как запись"],["PDF-сводка для сессии","Распечатать или сохранить","M",1,"Средний: файл с расшифрованными данными — предупреждать"],["Срок доступа, просмотры, «клиент может закрыть» на экране","Прозрачность для обеих сторон","S",0,"Нет — согласовать с «Ссылкой для браузера»"],["Экраны состояний","Понятно, что случилось","S",0,"Нет"],["Телефон без прокрутки вбок","Читать с телефона","M",0,"Нет"],["Исправить справку про «обычный браузер»","Не обещать того, чего нет","S",0,"Нет"]].map(([a,b,c,r,d])=>`<tr><td><b>${a}</b></td><td>${b}</td><td><span class="sz">${c}</span></td><td class="${R[r]}">${d}</td></tr>`).join("");
-$("polbugs").innerHTML=li([["ok","Вся политика — одна карточка внутри справки, своего оглавления нет"],["ok","Полоса разделов справки на телефоне обрезана"],["ok","Подзаголовки 16 px почти не отличаются от текста, длинные списки без обзора"],["ok","На десктопе навигация прижата влево, а текст по центру"]]);
-$("polstrip").innerHTML=[["policy-doc-d-light","документ, десктоп"],["policy-doc-d-dark","документ, тёмная"],["policy-app-d-light","стиль приложения"],["policy-app-d-dark","приложение, тёмная"],["policy-doc-m-light","телефон, документ"],["policy-app-m-dark","телефон, приложение"],["policy-app-toc-m-light","шторка «Содержание»"],["policy-doc-mid-m-dark","середина, тёмная"]].map(([f,c])=>fig(f,c)).join("");
-$("amb").innerHTML=[["ok","Описана ссылка «с ключом после #» для «того, кому ты дал ссылку». Сейчас доступ — через приглашение в боте, привязан к Telegram психолога; старые /s/ отдают 410."],["ok","В «Что хранится» нет данных психолога: хэш, зашифрованный chat id, имя, публичный ключ, счётчик просмотров."],["ok","«Не хранится: имя» спорит с хранением имени доверенного человека (зашифрованно)."],["pr","Дата «обновлена 18 декабря», вероятно, устарела."],["ok","Нет контакта для вопросов о данных, кроме бота."],["pr","Нет: как сообщают об изменениях, возрастного ограничения, правового основания и прав по GDPR (сервер в Германии)."],["ok","Разный голос: «мы», «владелец», «ты»."],["ok","help.uk.html нужно править синхронно."],["pr","После работы «Ссылки для браузера» (срок, отзыв) политику и справку нужно обновить."]].map(([k,x])=>`<li><span class="t ${k}">${T[k]}</span>${x}</li>`).join("");
-}
-</script>
+<div id="lb" role="dialog" aria-label="Снимок крупно"><img alt=""></div>
+<script>{
+const lb=document.getElementById('lb'),li=lb.querySelector('img');
+document.addEventListener('click',e=>{const t=e.target;if(t.matches('figure img')){li.src=t.src;li.alt=t.alt;lb.classList.add('on')}else if(lb.contains(t))lb.classList.remove('on')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')lb.classList.remove('on')});
+}</script>
 </body></html>

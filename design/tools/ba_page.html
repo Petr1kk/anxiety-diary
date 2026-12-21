@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дневник тревоги — дизайн-разбор</title>
+<meta name="claude:search" content="Дизайн-разбор мини-приложения дневника тревоги в Telegram в формате «было → стало»: для каждого предложения слева снимок текущего экрана с красной рамкой, справа тот же экран после изменения с зелёной рамкой, ниже что меняем, зачем и сложность. Пункты сгруппированы по экранам: главная, запись, история, меню, состояние, настройки, страница психолога, политика.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FBF4F6,#13070C);--card:light-dark(#fff,#1E1117);--line:light-dark(#ECD9E1,#36222C);--ink:light-dark(#22101A,#F7EBF0);--mut:light-dark(#6E5864,#B9A0AC);--acc:light-dark(#B03F6A,#E98CAF);--red:#e5484d;--grn:#16a34a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px}
+h1,h2,h3{line-height:1.1;margin:0}
+h1{font:700 clamp(30px,6vw,46px)/1.05 Georgia,"PT Serif",serif}
+h2{font:700 clamp(24px,4vw,30px)/1.1 Georgia,"PT Serif",serif;margin:0 0 14px}
+h3{font-size:18px}
+.w{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:28px 0 6px}
+.lead{max-width:70ch;color:var(--mut);margin:10px 0 0}
+.key{display:flex;gap:16px;flex-wrap:wrap;margin:14px 0 0;font-size:14.5px}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{width:22px;height:14px;border:3px solid;border-radius:4px}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:12px 0;scrollbar-width:none;background:var(--bg);z-index:5}
+@media(min-width:900px){.nav{position:sticky;top:0}}
+.nav a{flex:none;padding:9px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}
+.nav small{color:var(--mut);font-weight:400}
+section{padding:24px 0;border-top:1px solid var(--line)}
+.it{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin:0 0 16px}
+.hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.hd b{font-size:15px;color:var(--acc)}
+.hd span{font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
+.hd .fn{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.hd .vw{color:var(--mut)}
+.pics{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,300px);align-items:end;gap:clamp(6px,2vw,14px)}
+@media(max-width:600px){.it{padding:12px}figcaption{font-size:12.5px}}
+.wide .pics{grid-auto-columns:minmax(0,1fr)}@media(max-width:900px){.wide .pics{grid-auto-flow:row}}
+figure{margin:0}
+figcaption{font-weight:700;font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+figcaption::before{content:"";width:10px;height:10px;border-radius:50%;flex:none}
+.b figcaption::before{background:var(--red)}.a figcaption::before{background:var(--grn)}
+figure img{width:100%;display:block;border-radius:14px;border:1px solid var(--line);cursor:zoom-in;background:#888}
+.it p{margin:12px 0 0;max-width:75ch}
+ul.al{padding:0;list-style:none;display:grid;gap:8px;margin:0}
+ul.al li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+ul.al b{display:block}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:14px;overflow:hidden}
+td,th{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;font-size:15px}
+th{font-size:13.5px;color:var(--mut)}
+td:first-child{font-weight:700;color:var(--acc)}td:last-child{color:var(--mut);font-size:13.5px;white-space:nowrap}
+footer{padding:24px 0 40px;color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:20;padding:12px;cursor:zoom-out}
+#lb.on{display:flex}#lb img{max-width:100%;max-height:100%;border-radius:10px}
+@media(max-width:600px){td:last-child{white-space:normal}}
+</style></head><body>
+<div class="w">
+<header>
+<h1>Дневник тревоги: было → стало</h1>
+<p class="lead">Каждое предложение — на настоящем экране. Слева снимок того, как сейчас, справа — как станет. Ниже — что меняем, зачем и сколько работы (S — до дня, M — 2–4 дня, L — неделя+). Нажми на снимок, чтобы увеличить.</p>
+<div class="key"><span><i style="border-color:var(--red)"></i>что меняем (сейчас)</span><span><i style="border-color:var(--grn)"></i>новое место</span></div>
+</header>
+<nav class="nav">{{TOC}}<a href="#already">Уже есть</a><a href="#poltext">Текст политики</a></nav>
+{{BODY}}
+<section id="already"><h2>Уже есть — экран не нужен</h2><ul class="al">{{ALREADY}}</ul></section>
+<section id="poltext"><h2>Неясности в тексте политики и справки</h2>
+<p class="lead" style="margin:0 0 12px">Текст я не менял — решать владельцу. Перепроверено на актуальном коде: старое «без Telegram ссылка не открывается» устарело — есть «Ссылка для браузера» (нужна новая защита записей).</p>
+<table><thead><tr><th>#</th><th>Что</th><th>Основание</th></tr></thead><tbody>{{POLICY}}</tbody></table></section>
+<footer>«Было» снято с кода origin/main f8e4888 на локальном сервере (Playwright, телефон 390×844 и компьютер 1440×900) с демо-записями, реальных данных нет. «Станет» — макеты из design/variants или прототип, наложенный на живой экран только для снимка. Метки нарисованы скриптом. В Telegram на телефоне не проверялось.</footer>
+</div>
+<div id="lb" role="dialog" aria-label="Снимок крупно"><img alt=""></div>
+<script>{
+const lb=document.getElementById('lb'),li=lb.querySelector('img');
+document.addEventListener('click',e=>{const t=e.target;if(t.matches('figure img')){li.src=t.src;li.alt=t.alt;lb.classList.add('on')}else if(lb.contains(t))lb.classList.remove('on')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')lb.classList.remove('on')});
+}</script>
+</body></html>
