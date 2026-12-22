@@ -252,6 +252,12 @@ def main():
                    f"[{lang}] кнопка «{word}» помещается")
                 pg.locator(f'#chatList [data-ci="{x}"]').scroll_into_view_if_needed()
                 pg.screenshot(path=str(ROOT / f"tests/out/chat_delete_{lang}.png"))
+                pick, att = pg.locator(f'#chatList [data-ci="{x}"] .chatPick'), f'#chatList [data-ci="{x}"] [data-ca=att]'
+                seen = [pick.is_visible()]
+                for _ in range(2):
+                    pg.click(att)
+                    seen.append(pick.is_visible())
+                ok(seen == [False, True, False], f"[{lang}] выбор записи: скрыт → «Прикрепить к…» показывает → повторно прячет ({seen})")
                 drop(pg, x)
                 if lang == "uk":
                     ok("щоденник" in pg.inner_text("#cQ"), "[uk] вопрос переведён")
