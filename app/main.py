@@ -14,6 +14,7 @@ import random
 import time
 import uuid
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -1834,31 +1835,8 @@ async def reminders_loop():
 
 
 async def check_reminders():
-    # 1) открытая запись висит долго — спросить, отпустило ли
-    for r in db.open_to_nudge(now_ms() - NUDGE_AFTER_MIN * 60_000):
-        uid = r["uid"]
-        if not r["reminders"]:
-            db.mark_nudged(uid, r["id"])
-            continue
-        try:
-            if r["data"] is None:  # E2E: сервер не знает текст записи
-                text = "Запись всё ещё «в процессе». Отпустило? Можно подвести итог."
-            else:
-                text = f"Запись «{short(r['data'].get('sit') or 'без названия')}» всё ещё «в процессе». Отпустило? Можно подвести итог."
-            await bot.send_message(uid, text, reply_markup=open_kb("Подвести итог"))
-        except Exception:
-            log.warning("nudge failed")
-        db.mark_nudged(uid, r["id"])
-
-    # 1б) E2E: входящие из бота давно ждут — без текста, только «открой дневник»
-    for r in db.inbox_to_nudge(now_ms() - INBOX_NUDGE_H * 3600_000):
-        if r["reminders"] and allowed(r["uid"]):
-            try:
-                await bot.send_message(r["uid"], "Сообщения из чата ждут под замком. Открой дневник, чтобы они попали в записи.",
-                                       reply_markup=open_kb())
-            except Exception:
-                log.warning("inbox nudge failed")
-        db.inbox_mark_nudged(r["h"])
+    # 1) открытая запись висит долго — спросить, отпустило ли;  1б) входящие из бота давно ждут
+    await send_notices(entry_notices() + inbox_notices())
 
     now = datetime.now(TZ)
 
@@ -1878,13 +1856,9 @@ async def check_reminders():
     # 2) статистика админам раз в день
     today = now.strftime("%Y-%m-%d")
     if ADMINS and now.hour >= STATS_HOUR and db.get_meta("stats_sent") != today:
-        db.set_meta("stats_sent", today)
-        text = stats_text(now)
-        for aid in ADMINS:
-            try:
-                await bot.send_message(aid, text)
-            except Exception:
-                log.warning("stats to admin failed (он нажал /start в боте?)")
+        await send_notices(stats_notices(now))
+        if not any(m <= 0 for m in stats_marks(today).values()):
+            db.set_meta("stats_sent", today)
 
     # 3) вечером: если за день не было ни одной записи
     # цикл крутится раз в ~5 минут: отметка в meta не даёт весь час REMIND_HOUR ходить по всем
@@ -1895,6 +1869,111 @@ async def check_reminders():
         db.set_meta("remind_day", today)
 
 
+# --- напоминания о записях и входящих, статистика админам
+# Уведомление — функция, которую зовут перед самой отправкой: она заново читает базу и возвращает None (уже не
+# нужно) или (кому, текст, кнопки, занять, вернуть). «Занять» ставит отметку «больше не слать» до отправки,
+# «вернуть» снимает её, если точно не дошло. Исход неизвестен или процесс упал — отметка остаётся: дубль хуже пропуска.
+# Число точных неудач хранится в самой отметке (db.after_fail), поэтому повторы не бесконечные.
+
+quiet_until = 0.0  # time.monotonic(): раньше этого Telegram просил не писать (retry_after)
+
+
+async def send_notices(jobs: list) -> None:
+    """Один проход. Не дошедшее остаётся на следующий (через ~5 минут): здесь не ждём, чтобы не держать цикл."""
+    if not jobs or time.monotonic() < quiet_until or not await telegram_ready():
+        return
+    random.shuffle(jobs)  # чтобы тот, у кого всё время ошибка, не задерживал одних и тех же людей
+    unknown = 0
+    for job in jobs:
+        notice = job()
+        if not notice:
+            continue
+        uid, text, kb, claim, release = notice
+        claim()
+        result, _ = await deliver(uid, text, kb)
+        if result in ("wait", "retry"):
+            release()
+        if result == "unknown":
+            unknown += 1
+        if result == "wait" or unknown >= REMIND_UNKNOWN_MAX:
+            return
+        if result != "done" and not await telegram_ready():
+            return
+        await asyncio.sleep(REMIND_PAUSE)
+
+
+def entry_notices() -> list:
+    def cutoff():
+        return now_ms() - NUDGE_AFTER_MIN * 60_000
+
+    def job(uid, eid):
+        fresh = db.open_to_nudge(cutoff(), uid, eid)
+        if not fresh or not fresh[0]["reminders"]:
+            return None
+        r = fresh[0]
+        if r["data"] is None:  # E2E: сервер не знает текст записи
+            text = "Запись всё ещё «в процессе». Отпустило? Можно подвести итог."
+        else:
+            text = f"Запись «{short(str(r['data'].get('sit') or 'без названия'))}» всё ещё «в процессе». Отпустило? Можно подвести итог."
+        return (uid, text, open_kb("Подвести итог"), lambda: db.mark_nudged(uid, eid),
+                lambda: db.nudge_failed(uid, eid, r["nudged"]))
+
+    jobs = []
+    for r in db.open_to_nudge(cutoff()):
+        if r["reminders"]:
+            jobs.append(partial(job, r["uid"], r["id"]))
+        else:
+            db.mark_nudged(r["uid"], r["id"])
+    return jobs
+
+
+def inbox_notices() -> list:
+    """Входящие ждут под замком — без текста, только «открой дневник»."""
+    def cutoff():
+        return now_ms() - INBOX_NUDGE_H * 3600_000
+
+    def job(uid, h):
+        fresh = db.inbox_to_nudge(cutoff(), h)
+        if not fresh or not fresh[0]["reminders"]:
+            return None
+        old = []
+        return (uid, "Сообщения из чата ждут под замком. Открой дневник, чтобы они попали в записи.", open_kb(),
+                lambda: old.extend(db.inbox_mark_nudged(h)), lambda: db.inbox_nudge_failed(h, old))
+
+    jobs = []
+    for r in db.inbox_to_nudge(cutoff()):
+        if r["reminders"] and allowed(r["uid"]):
+            jobs.append(partial(job, r["uid"], r["h"]))
+        else:
+            db.inbox_mark_nudged(r["h"])
+    return jobs
+
+
+def stats_marks(today: str) -> dict[str, int]:
+    """Кому из админов сегодня уже ушла статистика: {псевдоним: отметка}, смысл отметки — как у nudged в db.py."""
+    saved = json.loads(db.get_meta("stats_marks") or "{}")
+    marks = saved.get("marks", {}) if saved.get("day") == today else {}
+    return {h: marks.get(h, 0) for h in map(db.h, ADMINS)}
+
+
+def stats_notices(now: datetime) -> list:
+    today = now.strftime("%Y-%m-%d")
+
+    def mark(h, value):
+        db.set_meta("stats_marks", json.dumps({"day": today, "marks": {**stats_marks(today), h: value}}))
+
+    def job(aid):
+        h = db.h(aid)
+        old = stats_marks(today)[h]
+        if old > 0 or datetime.now(TZ).strftime("%Y-%m-%d") != today:
+            return None
+        return aid, stats_text(now), None, lambda: mark(h, 1), lambda: mark(h, db.after_fail(old))
+
+    marks = stats_marks(today)
+    return [partial(job, aid) for aid in ADMINS if marks[db.h(aid)] <= 0]
+
+
+# --- вечерние напоминания
 REMIND_TEXT = "Как прошёл день? Если была тревога — запиши пару слов, пока помнишь."
 REMIND_PAUSE = 0.05       # секунд между отправками: не больше ~20 сообщений в секунду
 REMIND_TIMEOUT = 20       # секунд ждём ответа Telegram
@@ -1917,37 +1996,43 @@ def remind_due(uid: int, now: datetime) -> bool:
     return True
 
 
-async def send_reminder(uid: int, today: str) -> tuple[str, float]:
-    """Одна попытка. Возвращает (исход, сколько секунд ждать):
-    done — больше сегодня не слать; wait — Telegram просит подождать; retry — точно не дошло, повторить позже;
-    unknown — неизвестно, дошло ли.
-
-    Перед отправкой пишем «дата?», после успеха — «дата», при точной неудаче отметку снимаем. Если процесс
-    упал посреди отправки или ответ потерялся (таймаут, обрыв), остаётся «дата?», и сегодня человеку больше
-    не пишем: лучше пропустить одно напоминание, чем прислать два."""
-    db.set_last_remind(uid, today + "?")
+async def deliver(uid: int, text: str, kb: InlineKeyboardMarkup | None = None) -> tuple[str, float]:
+    """Одна попытка отправить, базу не трогает. Возвращает (исход, сколько секунд ждать):
+    done — дошло или Telegram отказал насовсем, больше не слать; wait — Telegram просит подождать;
+    retry — точно не дошло, повторить позже; unknown — неизвестно, дошло ли."""
+    global quiet_until
     try:
-        await bot.send_message(uid, REMIND_TEXT, reply_markup=open_kb(), request_timeout=REMIND_TIMEOUT)
+        await bot.send_message(uid, text, reply_markup=kb, request_timeout=REMIND_TIMEOUT)
     except TelegramRetryAfter as e:
-        db.set_last_remind(uid, None)
+        quiet_until = time.monotonic() + e.retry_after
         return "wait", e.retry_after
     except TelegramNetworkError as e:
         # исходная ошибка: в aiogram 3.34 — e.original, в более старых — __cause__
         if isinstance(getattr(e, "original", None) or e.__cause__, (ClientConnectorError, ConnectionTimeoutError)):
-            db.set_last_remind(uid, None)  # соединения не было — сообщение точно не ушло
-            return "retry", 0
+            return "retry", 0  # соединения не было — сообщение точно не ушло
         return "unknown", 0
     except (TelegramForbiddenError, TelegramBadRequest, TelegramNotFound, TelegramMigrateToChat) as e:
         log.info("reminder refused: %s", type(e).__name__)  # бот заблокирован, чат не найден — повтор не поможет
     except (TelegramAPIError, ClientDecodeError) as e:  # остальные отказы: 5xx, 502 с HTML вместо JSON, сбой токена
         if not said_ok(e):
-            db.set_last_remind(uid, None)
             return "retry", 0
     except Exception as e:  # непонятно что — могло и уйти
         log.warning("reminder failed: %s", type(e).__name__)
         return "unknown", 0
-    db.set_last_remind(uid, today)
     return "done", 0
+
+
+async def send_reminder(uid: int, today: str) -> tuple[str, float]:
+    """Вечернее напоминание: одна попытка, исход — как у deliver.
+
+    Перед отправкой пишем «дата?», после успеха — «дата», при точной неудаче отметку снимаем. Если процесс
+    упал посреди отправки или ответ потерялся (таймаут, обрыв), остаётся «дата?», и сегодня человеку больше
+    не пишем: лучше пропустить одно напоминание, чем прислать два."""
+    db.set_last_remind(uid, today + "?")
+    result, delay = await deliver(uid, REMIND_TEXT, open_kb())
+    if result != "unknown":
+        db.set_last_remind(uid, today if result == "done" else None)
+    return result, delay
 
 
 def said_ok(e: Exception) -> bool:

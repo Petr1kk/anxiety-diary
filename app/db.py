@@ -57,6 +57,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+NOTIFY_TRIES = 12  # столько точных неудач подряд — и напоминание о записи / входящих больше не повторяем (~час)
 INBOX_MAX_DAYS = 180  # входящие, которые так и не открыли, живут не дольше (или срока хранения пользователя)
 
 SCHEMA = """
@@ -402,15 +403,26 @@ class DB:
                               (h,)).fetchone()
         return {**self._dec(r["data"], self._aad(h, r["id"])), "id": r["id"]} if r else None
 
-    def open_to_nudge(self, older_than_ms: int) -> list[dict]:
+    # Отметка nudged (entries, inbox): 0 — ещё не слали; 1 — больше не слать (отправлено, отправляется прямо сейчас
+    # или исход неизвестен); -1, -2… — столько раз точно не дошло, можно повторить.
+    @staticmethod
+    def after_fail(mark: int) -> int:
+        """Отметка после ещё одной точной неудачи; попытки кончились — 1."""
+        return mark - 1 if mark - 1 > -NOTIFY_TRIES else 1
+
+    def open_to_nudge(self, older_than_ms: int, uid: int | None = None, eid: str | None = None) -> list[dict]:
+        """Незакрытые записи, о которых пора напомнить. С uid и eid — проверка одной записи перед отправкой."""
+        one = uid is not None
         rows = self.conn.execute(
-            "SELECT e.h, e.id, e.data, e.fmt, u.chat, u.reminders FROM entries e JOIN users u ON u.h=e.h "
-            "WHERE e.open=1 AND e.nudged=0 AND e.deleted_at IS NULL AND e.ts<?", (older_than_ms,)
+            "SELECT e.h, e.id, e.data, e.fmt, e.nudged, u.chat, u.reminders FROM entries e JOIN users u ON u.h=e.h "
+            "WHERE e.open=1 AND e.nudged<=0 AND e.deleted_at IS NULL AND e.ts<?" + (" AND e.h=? AND e.id=?" if one else ""),
+            (older_than_ms, self.h(uid), eid) if one else (older_than_ms,)
         ).fetchall()
         out = []
         for r in rows:
             try:
                 out.append({"uid": self._dec(r["chat"], "chat:" + r["h"]), "id": r["id"], "reminders": r["reminders"],
+                            "nudged": r["nudged"],
                             "data": self._dec(r["data"], self._aad(r["h"], r["id"])) if r["fmt"] == 1 else None})
             except Exception:
                 continue
@@ -418,6 +430,12 @@ class DB:
 
     def mark_nudged(self, uid: int, eid: str) -> None:
         self.conn.execute("UPDATE entries SET nudged=1 WHERE h=? AND id=?", (self.h(uid), eid))
+        self.conn.commit()
+
+    def nudge_failed(self, uid: int, eid: str, mark: int) -> None:
+        """Точно не дошло. mark — отметка до отправки. Если запись за это время закрыли, отметка уже не 1 — не трогаем."""
+        self.conn.execute("UPDATE entries SET nudged=? WHERE h=? AND id=? AND nudged=1",
+                          (self.after_fail(mark), self.h(uid), eid))
         self.conn.commit()
 
     def count_since(self, uid: int, since_ms: int) -> int:
@@ -998,18 +1016,29 @@ class DB:
         self.conn.commit()
         return n
 
-    def inbox_to_nudge(self, older_than_ms: int) -> list[dict]:
-        """Пользователи, у которых входящие ждут дольше срока и о них ещё не напоминали."""
+    def inbox_to_nudge(self, older_than_ms: int, h: str | None = None) -> list[dict]:
+        """Пользователи, у которых входящие ждут дольше срока и о них ещё не напоминали. С h — проверка одного."""
         out = []
         for r in self.conn.execute(
                 "SELECT u.h, u.chat, u.reminders FROM users u WHERE EXISTS "
-                "(SELECT 1 FROM inbox i WHERE i.h=u.h AND i.nudged=0 AND i.ts<?)", (older_than_ms,)).fetchall():
+                "(SELECT 1 FROM inbox i WHERE i.h=u.h AND i.nudged<=0 AND i.ts<?)" + (" AND u.h=?" if h else ""),
+                (older_than_ms, h) if h else (older_than_ms,)).fetchall():
             try:
                 out.append({"h": r["h"], "uid": self._dec(r["chat"], "chat:" + r["h"]), "reminders": r["reminders"]})
             except Exception:
                 continue
         return out
 
-    def inbox_mark_nudged(self, h: str) -> None:
-        self.conn.execute("UPDATE inbox SET nudged=1 WHERE h=?", (h,))
+    def inbox_mark_nudged(self, h: str) -> list[tuple[str, int]]:
+        """Отмечает всё, о чём ещё не напоминали. Возвращает [(id, прежняя отметка)] — для inbox_nudge_failed."""
+        old = [(r["id"], r["nudged"]) for r in
+               self.conn.execute("SELECT id, nudged FROM inbox WHERE h=? AND nudged<=0", (h,)).fetchall()]
+        self.conn.execute("UPDATE inbox SET nudged=1 WHERE h=? AND nudged<=0", (h,))
+        self.conn.commit()
+        return old
+
+    def inbox_nudge_failed(self, h: str, old: list[tuple[str, int]]) -> None:
+        """Точно не дошло. Только эти входящие: о более старых напомнили раньше, их не трогаем."""
+        self.conn.executemany("UPDATE inbox SET nudged=? WHERE h=? AND id=?",
+                              [(self.after_fail(mark), h, iid) for iid, mark in old])
         self.conn.commit()

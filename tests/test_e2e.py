@@ -333,6 +333,9 @@ def main() -> int:
                 async def send_message(self, chat, text, **kw):
                     sent.append((chat, text))
 
+                async def get_me(self, **kw):  # проверка «Telegram отвечает» перед напоминаниями
+                    return None
+
                 async def get_file(self, fid):
                     return types.SimpleNamespace(file_path="voice.ogg")
 
