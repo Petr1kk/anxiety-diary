@@ -90,9 +90,10 @@ class Telegram:
 
 
 async def scenario(name, uids, plan=None):
-    """Чистые отметки и новая заглушка; напоминания включены только у uids."""
+    """Чистые отметки, без записей прошлых проверок, новая заглушка; напоминания включены только у uids."""
     print(name)
     M.db.conn.execute("UPDATE users SET reminders=0, last_remind=NULL")
+    M.db.conn.execute("DELETE FROM entries")
     M.db.set_meta("remind_day", "")
     clock["t"] = datetime(2026, 12, 22, 21, 0, tzinfo=M.TZ)
     for uid in uids:
