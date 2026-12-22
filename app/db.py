@@ -281,6 +281,21 @@ class DB:
         self.conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", (key, value))
         self.conn.commit()
 
+    # тестовый режим бота: окно [начало, конец) в секундах
+    def _test_window(self, uid: int) -> tuple[int, int]:
+        a, _, b = (self.get_meta("test:" + self.h(uid)) or "0:0").partition(":")
+        return int(a), int(b)
+
+    def set_test(self, uid: int, start: int, end: int) -> None:
+        self.set_meta("test:" + self.h(uid), f"{start}:{end}")
+
+    def set_test_end(self, uid: int, end: int) -> None:
+        self.set_test(uid, self._test_window(uid)[0], end)
+
+    def in_test(self, uid: int, ts: int) -> bool:
+        a, b = self._test_window(uid)
+        return a <= ts < b
+
     # --- пользователи
     def ensure_user(self, uid: int) -> None:
         h = self.h(uid)
@@ -867,6 +882,7 @@ class DB:
         h = self.h(uid)
         for t in ("entries", "shares", "activity", "e2e_backup", "inbox", "voice", "users"):
             self.conn.execute(f"DELETE FROM {t} WHERE h=?", (h,))
+        self.conn.execute("DELETE FROM meta WHERE key=?", ("test:" + h,))
         self.conn.commit()
         self.voice_sweep()
 

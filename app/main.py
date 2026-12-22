@@ -433,6 +433,34 @@ async def cmd_reminders(m: Message):
     await m.answer("Напоминания включены 🔔" if on else "Напоминания выключены 🔕")
 
 
+# Тестовый режим (только ADMINS): голосовые и текст из чата разбираются, но никуда не сохраняются.
+# Окно [начало, конец) лежит в базе и сверяется с временем отправки сообщения (m.date), поэтому перезапуск бота
+# режим не сбрасывает, а сообщение, дошедшее с опозданием, остаётся тестовым.
+TEST_MIN = 30
+TEST_MARK = "🧪 Тест, в дневник не сохранено"
+
+
+def in_test(m: Message) -> bool:
+    return m.from_user.id in ADMINS and db.in_test(m.from_user.id, int(m.date.timestamp()))
+
+
+@dp.message(Command("test"))
+async def cmd_test(m: Message):
+    """Служебная, в список команд не входит. Остальным — тишина, как на любую неизвестную команду."""
+    uid = m.from_user.id
+    if uid not in ADMINS or not allowed(uid):
+        return
+    sent = int(m.date.timestamp())
+    if in_test(m):
+        db.set_test_end(uid, sent)
+        return await m.answer("Тестовый режим выключен. Голосовые и текст снова сохраняются в дневник.")
+    end = max(sent, int(time.time())) + TEST_MIN * 60
+    db.set_test(uid, sent, end)
+    await m.answer(f"🧪 Тестовый режим включён до {hhmm(end * 1000)}.\n"
+                   "Голосовые и текст, которые ты пришлёшь сюда, в дневник не попадут.\n"
+                   "Выключить раньше: /test. Потом всё снова будет сохраняться.")
+
+
 E2E_SAVED = "Сохранил под замок. Куда добавить?"
 PLAIN_SAVED = "Сохранил. Куда добавить?"
 E2E_NO_LOCK = "Не получилось сохранить: открой дневник и попробуй ещё раз."
@@ -517,6 +545,12 @@ async def on_voice(m: Message):
     media = m.voice or m.audio or m.video_note
     kind = "voice" if m.voice else "audio" if m.audio else "video_note"
     dur = int(getattr(media, "duration", 0) or 0)
+    if in_test(m):   # решается здесь один раз: дальше режим уже не перепроверяется
+        if transcribe.enabled():
+            asyncio.create_task(voice_to_text(m, "", media.file_id, dur, test=True))
+        else:
+            await m.reply(f"{TEST_MARK}.\nРасшифровка голосовых выключена.")
+        return
     e2e = db.is_e2e(uid)
     iid = to_inbox(uid, {"k": "voice", "tg": media.file_id, "kind": kind, "dur": dur})
     if not iid:
@@ -527,10 +561,12 @@ async def on_voice(m: Message):
         asyncio.create_task(voice_to_text(m, iid, media.file_id, dur, e2e=e2e))
 
 
-async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool = False) -> None:
+async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool = False,
+                        test: bool = False) -> None:
     """Скачивает голосовую, расшифровывает на сервере и дописывает текст к ней.
     E2E: звук и текст только в памяти; текст сразу запечатывается во входящие (приложение само прикрепит рядом с голосовой).
-    Обычный аккаунт: если голосовая ещё ждёт выбора — текст ложится к ней во входящие, иначе — в запись, куда её прикрепили."""
+    Обычный аккаунт: если голосовая ещё ждёт выбора — текст ложится к ней во входящие, иначе — в запись, куда её прикрепили.
+    test — только показать текст, ничего не сохраняя."""
     uid = m.from_user.id
     status = None
     try:
@@ -541,6 +577,11 @@ async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool 
     except Exception:
         log.exception("voice download failed")
         text = ""
+    if test:
+        if status:
+            await status.edit_text(f"{TEST_MARK}.\n" + (f"{transcribe.label(dur)}:\n«{text[:3500]}»" if text
+                                                        else "Не получилось расшифровать голосовое."))
+        return
     if not text:
         if status:
             await status.edit_text("Не получилось расшифровать голосовое — сама голосовая сохранена.")
@@ -576,6 +617,9 @@ async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool 
 @dp.message(F.text & ~F.text.startswith("/"))
 async def on_text(m: Message):
     if not allowed(m.from_user.id):
+        return
+    if in_test(m):
+        await m.reply(TEST_MARK)
         return
     uid = m.from_user.id
     iid = to_inbox(uid, {"k": "text", "v": m.text.strip()[:4000]})

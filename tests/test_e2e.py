@@ -8,6 +8,7 @@
 Код восстановления в вывод не печатается. Код выхода 1, если что-то не так.
 """
 import base64
+import datetime
 import hashlib
 import json
 import os
@@ -287,6 +288,10 @@ def main() -> int:
             pg.fill("#e2eIn", code2)
             pg.click("#e2eOpen")
             pg.wait_for_function("!document.querySelector('#e2eM.on')", timeout=30000)
+            try:   # записи рисуются чуть позже, чем закрывается окно кода
+                pg.wait_for_function("s => document.documentElement.innerHTML.includes(s)", arg=SECRET, timeout=10000)
+            except Exception:
+                pass   # не появились — скажет проверка ниже
             ok(SECRET in pg.content() and not errs, "E2E-страница с журналом ошибок открывается кодом, ошибок JS нет")
             pg.evaluate("setTimeout(()=>{throw new Error('e2e-test-boom')},0)")
             pg.wait_for_timeout(1200)
@@ -361,7 +366,7 @@ def main() -> int:
                     replies.append(t)
                     return Status()
                 return types.SimpleNamespace(from_user=types.SimpleNamespace(id=uid), text=text, voice=voice, audio=None,
-                                             video_note=None, reply=reply, answer=answer)
+                                             video_note=None, date=datetime.datetime.now(datetime.timezone.utc), reply=reply, answer=answer)
 
             ent_before = con.execute("SELECT COUNT(*) FROM entries WHERE h=?", (ha,)).fetchone()[0]
             arun(M.on_text(msg(ADMIN, "  текстом " + SECRET + "  ")))

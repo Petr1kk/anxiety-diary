@@ -1555,7 +1555,7 @@ async function e2eUpgrade(list){if(upgrading)return;upgrading=true;
   for(const l of list){const o={...l};delete o.id;try{await api("PUT","/api/entries/"+encodeURIComponent(l.id),o)}catch(e){}}upgrading=false}
 // входящие из бота (этап 2): сервер запечатал их «замком» — открыть, влить в запись «в процессе»
 // (как раньше делал сервер), сохранить шифротекстом и удалить из входящих. ib — какие входящие уже влиты (без повторов)
-let inboxBusy=false,chatPriv=null;var chatItems=[];
+let inboxBusy=false,chatPriv=null;var chatItems=[];const chatGone=new Set();   // удалённое отсюда: id и tg — чтобы не вернулось из уже идущей загрузки или с опоздавшей расшифровкой
 const ibObj=a=>(a||[]).filter(x=>x&&typeof x==="object");
 function newOpenEntry(t){const e={id:"e"+t.toString(36)+Math.random().toString(36).slice(2,6),ts:t,open:true,level:null};entries.push(e);return e}
 function mergeChat(e,it,created){const t=+it.t||it.at,v=String(it.v||"");
@@ -1565,7 +1565,7 @@ function mergeChat(e,it,created){const t=+it.t||it.at,v=String(it.v||"");
   else{let hit=false;e.voice=ibObj(e.voice).map(w=>w.tg===it.tg?(hit=true,{...w,text:v}):w);if(!hit)e.voice.push({tg:it.tg,kind:"voice",dur:it.dur||0,text:v,chat:1});
     e.log=[...ibObj(e.log),{t,k:"voice",v,dur:it.dur||0}];if(!e.sit)e.sit=v.length>120?v.slice(0,119)+"…":v}
   e.ib=[...(e.ib||[]),it.id,...(it.ibx?[it.ibx]:[])].slice(-50)}
-async function chatInbox(st){const list=st.inbox||[];
+async function chatInbox(st){const list=(st.inbox||[]).filter(x=>!chatGone.has(x.id));
   if(!st.e2e){chatItems=list.map(x=>({...(x.data||{}),id:x.id,at:x.ts}));renderChat();return}
   if(!list.length){chatItems=[];renderChat();return}
   if(inboxBusy||!dek||editId||finId)return;inboxBusy=true;
@@ -1576,13 +1576,14 @@ async function chatInbox(st){const list=st.inbox||[];
       if(!["text","voice","voice_text"].includes(it.k))continue;
       let e=null,created=false;
       if(it.k==="voice_text"){e=entries.find(x=>ibObj(x.voice).some(w=>w.tg===it.tg));
-        if(!e){const w=items.find(y=>y.k==="voice"&&y.tg===it.tg&&!done.includes(y.id));if(w){if(w.text==null)w.text=String(it.v||"");w.ibx=it.id;continue}}}
+        if(!e){const w=items.find(y=>y.k==="voice"&&y.tg===it.tg&&!done.includes(y.id));if(w){if(w.text==null)w.text=String(it.v||"");w.ibx=it.id;continue}
+          if(chatGone.has(it.tg)){done.push(it.id);continue}}}
       if(!e&&it.target==="new"){created=true;e=newOpenEntry(+it.t||it.at)}
       else if(!e&&it.target)e=entries.find(x=>x.id===it.target)||null;
       if(!e){wait.push(it);continue}
       mergeChat(e,it,created);touched.set(e.id,e);done.push(it.id);if(it.ibx)done.push(it.ibx)}
     for(const it of wait){it.e2e=true}
-    chatItems=wait;
+    chatItems=wait.filter(x=>!chatGone.has(x.id));
     for(const e of touched.values()){const o={...e};delete o.id;await api("PUT","/api/entries/"+encodeURIComponent(e.id),o)}
     if(done.length)await api("DELETE","/api/inbox",{ids:done});
     if(touched.size){render();flash("З чату додано в щоденник: "+touched.size)}
@@ -1591,10 +1592,14 @@ async function chatInbox(st){const list=st.inbox||[];
 function renderChat(){const box=$("chatBox");if(!box)return;box.hidden=!chatItems.length;
   const op=sorted().filter(e=>e.open&&!isDay(e));
   $("chatList").innerHTML=chatItems.map(it=>{const what=it.k==="text"?`📝 ${esc(String(it.v||"").slice(0,140))}`:`🎤 Голосове${esc(vdur(it))}${it.text?` — ${esc(String(it.text).slice(0,140))}`:""}`;
-    return `<article class="op chatIt" data-ci="${esc(it.id)}"><div class="top"><span class="pill">${esc(fmtShort(it.at))}</span></div><p style="margin:8px 0">${what}</p><button class="ghost" type="button" data-ca="att">Прикріпити до…</button><div class="chatPick" hidden>${op.map(e=>`<button class="ghost" type="button" data-ca="to" data-t="${esc(e.id)}">До запису ${esc(hm(e.ts))} (у процесі)</button>`).join("")}<button class="ghost" type="button" data-ca="to" data-t="new">Новий запис</button></div></article>`}).join("")}
+    return `<article class="op chatIt" data-ci="${esc(it.id)}"><div class="top"><span class="pill">${esc(fmtShort(it.at))}</span></div><p style="margin:8px 0">${what}</p><button class="ghost" type="button" data-ca="att">Прикріпити до…</button> <button class="ghost" type="button" data-ca="del">Видалити</button><div class="chatPick" hidden>${op.map(e=>`<button class="ghost" type="button" data-ca="to" data-t="${esc(e.id)}">До запису ${esc(hm(e.ts))} (у процесі)</button>`).join("")}<button class="ghost" type="button" data-ca="to" data-t="new">Новий запис</button></div></article>`}).join("")}
 $("chatList").onclick=async ev=>{const b=ev.target.closest("button[data-ca]");if(!b)return;const card=b.closest("[data-ci]"),iid=+card.dataset.ci||card.dataset.ci;
   if(b.dataset.ca==="att"){const p=card.querySelector(".chatPick");p.hidden=!p.hidden;return}
   const t=b.dataset.t,it=chatItems.find(x=>String(x.id)===String(iid));if(!it)return;
+  if(b.dataset.ca==="del"){trAsk("Видалити це повідомлення? До щоденника воно не потрапить, а в чаті з ботом залишиться.",async()=>{
+      try{await api("DELETE","/api/inbox",{ids:[it.id,...(it.ibx?[it.ibx]:[])]});[it.id,it.ibx,it.tg].forEach(x=>x&&chatGone.add(x));
+        chatItems=chatItems.filter(x=>x.id!==it.id);renderChat();flash("Повідомлення видалено")}
+      catch(e){flash("Не вдалося видалити, спробуй ще раз")}});return}
   try{if(it.e2e){if(!dek)return;let e,created=false;if(t==="new"){created=true;e=newOpenEntry(+it.t||it.at)}else e=entries.find(x=>x.id===t);if(!e)return;
       mergeChat(e,it,created);const o={...e};delete o.id;await api("PUT","/api/entries/"+encodeURIComponent(e.id),o);await api("DELETE","/api/inbox",{ids:[it.id,...(it.ibx?[it.ibx]:[])]});
       chatItems=chatItems.filter(x=>x!==it);render();renderChat()}
