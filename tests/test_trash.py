@@ -176,8 +176,7 @@ def browser(base):
             pg.click("#trashB")
             pg.wait_for_selector("#trashM.on .tr-it", timeout=5000)
             pg.screenshot(path=str(ROOT / "tests" / "out" / f"trash_{lang}.png"))
-            # нижняя панель вкладок в uk шире 360 и без корзины (старая проблема) — ширину страницы меряем без неё
-            d = pg.evaluate("""()=>{const nav=document.querySelector('nav.tabs');if(nav)nav.style.display='none';const W=document.documentElement.scrollWidth;if(nav)nav.style.display='';const m=document.querySelector('#trashM');
+            d = pg.evaluate("""()=>{const W=document.documentElement.scrollWidth;const m=document.querySelector('#trashM');
               const it=[...m.querySelectorAll('.tr-it')].map(x=>{const r=x.getBoundingClientRect();return [r.left,r.right]});
               const bt=[...m.querySelectorAll('.tr-it button, #trashClr')].map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.height]});
               return {W,it,bt}}""")

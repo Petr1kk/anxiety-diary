@@ -127,7 +127,7 @@ h2{font-size:20px;margin:34px 0 12px;font-weight:800}
 #confirm.on{display:block}
 </style>
 <style>
-body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 header{background:var(--g);color:var(--gi);padding:16px max(4vw,14px) 18px}
 header .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
 header .in>div{flex:1}
@@ -140,7 +140,7 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
 .scr[hidden]{display:none}
 .scr{padding-top:14px}
 .card{margin-top:0}#openBox{margin-top:0}#openBox:not([hidden])+.card{margin-top:0}
-.card>.row{bottom:calc(74px + env(safe-area-inset-bottom))}
+.card>.row{bottom:calc(10px + env(safe-area-inset-bottom))}
 /* главная */
 .big{width:100%;border:0;border-top:4px solid var(--g);border-radius:20px;background:var(--card);box-shadow:0 10px 24px -18px rgba(0,40,15,.6);padding:16px;display:flex;align-items:center;gap:14px;text-align:left}
 .big .ic{width:52px;height:52px;border-radius:16px;background:var(--g);color:var(--gi);display:grid;place-items:center;flex:none}
@@ -172,13 +172,7 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
 .sec[open] .chev{transform:rotate(90deg)}
 .sec.done .si{background:var(--g);color:var(--gi)}
 .sec .body{padding:0 14px 14px}
-/* нижнее меню */
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav.tabs .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-nav.tabs button{border:0;background:none;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--mut)}
-nav.tabs button svg{width:24px;height:24px}
-nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
-#msg{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9;max-width:520px;margin:0 auto;text-align:center;pointer-events:none}
+#msg{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;max-width:520px;margin:0 auto;text-align:center;pointer-events:none}
 #msg:not(:empty){background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
 /* карта тела */
 .bmap{display:flex;justify-content:center;gap:18px;margin:4px 0 0}
@@ -235,10 +229,11 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 </style>
 <div class="amb" aria-hidden="true"><svg class="spr" viewBox="0 0 300 420"><g fill="#E7A2BC"><path d="M150 420C140 330 120 260 70 190M150 420c10-90 40-170 90-230M150 420c-5-110 5-210 20-300M100 300c-30-20-50-40-70-80M200 260c25-25 45-40 80-60" stroke="#8C4A63" stroke-width="2" fill="none"/><g opacity=".9"><circle cx="70" cy="190" r="6"/><circle cx="60" cy="176" r="4"/><circle cx="82" cy="178" r="5"/><circle cx="74" cy="164" r="4"/><circle cx="240" cy="190" r="6"/><circle cx="252" cy="176" r="5"/><circle cx="230" cy="174" r="4"/><circle cx="246" cy="160" r="4"/><circle cx="170" cy="120" r="6"/><circle cx="160" cy="106" r="5"/><circle cx="182" cy="104" r="4"/><circle cx="172" cy="90" r="5"/><circle cx="30" cy="220" r="5"/><circle cx="22" cy="206" r="4"/><circle cx="280" cy="200" r="5"/><circle cx="290" cy="186" r="4"/></g></g></svg></div>
 <aside id="side" aria-label="Меню" hidden><div class="sd-in"><div class="sd-h"><span class="logo" aria-hidden="true">♡</span><b>Психологічний щоденник</b><button type="button" class="back" id="sideX" aria-label="Закрити">✕</button></div><nav><button type="button" data-go="home"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></i><span><b>Головна</b><small>особистий огляд дня</small></span><em>›</em></button><button type="button" data-go="hist"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2zM13 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5z"/></svg></i><span><b>Мій щоденник</b><small>записи та емоції</small></span><em>›</em></button><button type="button" data-go="wheel"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg></i><span><b>Колесо балансу</b><small>оцінка сфер життя</small></span><em>›</em></button><button type="button" data-go="state"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg></i><span><b>Мій стан</b><small>настрій і статистика</small></span><em>›</em></button><button type="button" data-go="self"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></i><span><b>Самопізнання</b><small>тригери та потреби</small></span><em>›</em></button><button type="button" data-go="help"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20c-4-3-6-6-6-9a6 6 0 0 1 12 0c0 3-2 6-6 9z"/><path d="M12 20V10"/></svg></i><span><b>Самодопомога</b><small>дихання, медитації, SOS</small></span><em>›</em></button><button type="button" data-go="wins"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8"/></svg></i><span><b>Мої перемоги</b><small>досягнення і прогрес</small></span><em>›</em></button><button type="button" data-go="grat"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-5-3.5-8-7-8-10.5A4.5 4.5 0 0 1 12 8a4.5 4.5 0 0 1 8 2.5C20 14 17 17.5 12 21z"/><path d="M12 2.5v2.5M5.5 4.5l1.4 1.4M18.5 4.5l-1.4 1.4"/></svg></i><span><b>Щоденник вдячності</b><small>хороше за день</small></span><em>›</em></button><button type="button" data-go="sup"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/></svg></i><span><b>Підтримка</b><small>матеріали та допомога</small></span><em>›</em></button></nav><div class="sd-f"><button type="button" data-go="psy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Психологу</button><button type="button" data-go="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Налаштування</button></div></div></aside>
-<header><div class="in"><button class="back" id="menuB" type="button" aria-label="Меню" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><button class="back" id="backB" type="button" aria-label="Назад" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><div><div id="hDate"></div><h1 id="hTitle">Психологічний щоденник</h1><div id="st">Завантаження…</div></div></div></header>
+<header><div class="in"><button class="back" id="menuB" type="button" aria-label="Меню" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><button class="back" id="backB" type="button" aria-label="Назад" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><div><div id="hDate"></div><h1 id="hTitle">Психологічний щоденник</h1><div id="st">Завантаження…</div></div></div><div id="hdSlot"></div></header>
 
 <!-- ГЛАВНАЯ -->
 <div class="wrap scr" data-s="home">
+  <div id="drB" hidden></div>
   <div class="hello"><img class="deco" alt="" aria-hidden="true" src="data:image/jpeg;base64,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"><div class="hi">Привіт! <span class="hrt">♡</span></div><p class="hisub">Ти вже зробив(ла) щось важливе сьогодні ♡</p></div>
   <section class="glass moodc"><b>Який у тебе настрій зараз?</b><div class="moods" id="moods"></div><small id="moodTxt"></small><button type="button" class="link moodl" data-go="state">Статистика й графік настрою →</button></section>
   <button class="quick" type="button" id="momB" hidden style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Позначити момент</b><small>час і рівень одним дотиком</small></span></button>
@@ -297,6 +292,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
   <details class="sec" data-k="note"><summary><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 19h14M7 15l9-9 3 3-9 9H7z"/></svg></span><span class="st"><b>Коментар і голосове</b><span class="pv"></span></span><span class="chev">›</span></summary>
     <div class="body"><div class="lab"><small>Вільний текст</small><button type="button" class="link qe" data-k="note" hidden>змінити</button></div><div class="qa" data-k="note"></div><div class="tw"><textarea id="note" rows="3" aria-label="Коментар"></textarea><button type="button" class="mic" data-for="note" aria-label="Надиктувати"></button></div><button type="button" class="ghost dict" data-dict="note">🎤 Надиктувати голосом</button><div id="vBlock" style="margin-top:8px"><p class="note" style="margin:0">Голосове просто надішли боту в чат — воно прикріпиться до запису «в процесі».</p><div class="vlist" id="vList"></div></div></div></details>
   <div class="row"><button class="save" type="submit" id="saveB" data-m="close">Зберегти й закрити</button><button class="save alt" type="submit" id="openB" data-m="open">Ще в процесі</button></div>
+  <div id="recSlot"></div>
   <div style="text-align:center"><button class="link" type="button" id="clearB">очистити форму</button></div>
 </form>
 </div>
@@ -445,13 +441,6 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 </div></div>
 <style>#momM{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10;align-items:flex-end;justify-content:center}#momM.on{display:flex}</style>
 
-<nav class="tabs" aria-label="Розділи"><div class="in">
-  <button type="button" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Головна</button>
-  <button type="button" data-go="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2zM13 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5z"/></svg>Мої записи</button>
-  <button type="button" data-go="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>Мій стан</button>
-  <button type="button" data-go="self"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Самопізнання</button>
-  <button type="button" data-go="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Налаштування</button>
-</div></nav>
 <div id="fin" role="dialog" aria-modal="true" aria-labelledby="finH"><div class="fin-in">
   <h2 id="finH">Підбити підсумок</h2><p class="note" id="finSub" style="margin:0 0 12px"></p>
   <div class="f"><label for="fSit">Що відбувалося</label><div class="note" id="fCtx"></div><textarea id="fSit" rows="2" placeholder="З чого почалося: де був, що сталося, про що думав"></textarea></div>
@@ -564,7 +553,7 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 </style>
 <div id="recM" role="dialog" aria-modal="true" aria-labelledby="recH"><div class="fin-in" style="text-align:center">
   <h2 id="recH">Говори</h2>
-  <p class="note" id="recSt" aria-live="polite">Натисни на кнопку й говори. Звук не зберігається — лише текст.</p>
+  <p class="note" id="recSt" aria-live="polite">Натисни кнопку й говори. Звук зберігається на телефоні, лише поки не стане текстом.</p>
   <button type="button" id="recBtn" aria-label="Почати запис"><span></span></button>
   <div id="recT">0:00</div>
   <div id="recBusy" role="status" hidden><span class="rspin" aria-hidden="true"></span><span>Триває розшифрування…</span></div>
@@ -586,102 +575,171 @@ nav.tabs button[aria-current=page]{color:var(--g);font-weight:800}
 .rspin{width:16px;height:16px;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rspin .8s linear infinite}
 @keyframes rspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.rspin{animation-duration:2.4s}}
-#recP{position:fixed;left:12px;right:12px;bottom:calc(124px + env(safe-area-inset-bottom));z-index:10;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--card);color:var(--ink,inherit);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:14px}
+#recP{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 12px;border-radius:14px;background:var(--card);color:var(--ink,inherit);border:1px solid var(--line);font-size:14px;text-align:left}
+#hdSlot #recP{max-width:720px;margin:8px auto 0;padding:5px 12px;border-radius:12px;font-size:13px}#hdSlot #recPR{padding:5px 10px}
+#drB{display:grid;gap:8px;margin-bottom:12px}#drB[hidden]{display:none}
+#drB button{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;width:100%;min-height:44px;padding:10px 14px;border-radius:14px;border:1px solid var(--g);background:var(--card);color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+#drB span{color:var(--mut);font-size:13px}
 #recP[hidden]{display:none}
 #recP .rspin{color:var(--g)}#recP.err .rspin,#recP.ok .rspin{display:none}
 #recP.ok #recPT::before{content:"✓ ";color:var(--g);font-weight:700}
 #recPT{flex:1;min-width:0;line-height:1.3}
 #recPR{flex:none;border:0;border-radius:10px;padding:8px 12px;background:var(--g);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 #recPX{flex:none;border:0;background:none;color:inherit;font-size:22px;line-height:1;padding:2px 6px;cursor:pointer;opacity:.7}
-body.kb-open #recP{bottom:56px}
 </style>
 <script>
-/* Запись голоса в приложении → расшифровка на сервере → текст с пометкой. Звук не хранится.
-   Расшифровка идёт фоном: окно можно закрыть, внизу видна плашка с примерными процентами.
+/* Запись голоса в приложении → расшифровка на сервере → текст с пометкой.
+   Звук по кускам пишется в IndexedDB телефона и лежит там, пока текст не окажется в записи (или человек не откажется).
+   Приложение закрыли — при следующем открытии resume() забирает готовый текст или присылает звук серверу ещё раз.
+   Плашка #recP одна: в форме стоит над «очистить форму», на других экранах — под шапкой.
    Проценты примерные: растут плавно и стоят на ~93%, пока не ответит сервер. */
 {
   const $=id=>document.getElementById(id),tg=window.Telegram&&Telegram.WebApp;
-  let rec=null,chunks=[],stream=null,t0=0,tick=0,cb=null,busy=false;
-  let job=null; // {blob,cb,state:"busy"|"err",msg,retry:"send"|"rec",pct,timer}
+  let rec=null,chunks=[],stream=null,tick=0,cb=null,busy=false,curId=null,nid="",wake=null;
+  // cb — куда вставить текст: {k:"form"|"evt",e:id записи или null — новая}
+  let job=null; // {id,t,blob,text,put,again,state:"busy"|"err",msg,retry:"send"|"rec",pct,timer}
   const MAX=300,TOP=93;
   const fmtT=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
   const flash=t=>{const a=window.__app;if(a&&a.flash)a.flash(t)};
   const isOpen=()=>$("recM").classList.contains("on");
-  const IDLE="Натисни на кнопку й говори. Звук не зберігається — лише текст.";
-  function stopStream(){try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;clearInterval(tick)}
+  const IDLE="Натисни кнопку й говори. Звук зберігається на телефоні, лише поки не стане текстом.";
+  const uid=()=>{try{return String(JSON.parse(new URLSearchParams(tg.initData).get("user")).id)}catch(e){return""}};
+  // --- звук на телефоне: v — записи {id,u,t,mime,ts,text?,put?,bad?}, c — куски [id,n] (ArrayBuffer: Blob в iOS ненадёжен)
+  let dbp=null,wr=Promise.resolve();const dead=new Set();
+  const dbOpen=()=>dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open("ad_voice",1);
+    r.onupgradeneeded=()=>{r.result.createObjectStore("v",{keyPath:"id"});r.result.createObjectStore("c")};
+    r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);setTimeout(()=>no(new Error("idb")),4000)}).catch(e=>{dbp=null;throw e}));
+  const tx=async f=>{const d=await dbOpen();return new Promise((ok,no)=>{const t=d.transaction(["v","c"],"readwrite"),r=f(t.objectStore("v"),t.objectStore("c"));
+    t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error)})};
+  const range=id=>IDBKeyRange.bound([id,0],[id,1e9]);
+  const later=f=>wr=wr.then(f).catch(()=>{});   // записи строго по очереди; не вышло — остаётся память страницы
+  const keep=v=>later(()=>dead.has(v.id)?0:tx(s=>s.put(v)));
+  const patch=(id,o)=>later(()=>tx(s=>{s.get(id).onsuccess=ev=>{const v=ev.target.result;if(v&&!dead.has(id))s.put({...v,...o})}}));
+  const kill=id=>{dead.add(id);return later(()=>tx((s,c)=>{s.delete(id);c.delete(range(id))}))};
+  const forget=id=>{kill(id);const a=window.__app;if(a)a.api("DELETE","/api/dictation/"+id).catch(()=>{})};
+  // --- окно и плашка
+  function stopStream(){try{stream&&stream.getTracks().forEach(t=>{t.onended=null;t.stop()})}catch(e){}stream=null;clearInterval(tick)}
   // Окно: показать состояние текущей расшифровки (или обычное «готов к записи»)
   function paintM(){
     const b=job&&job.state==="busy",er=job&&job.state==="err";
     $("recBusy").hidden=!b;$("recHint").hidden=!b;
     $("recRetry").hidden=!er;$("recRetry").textContent=er&&job.retry==="rec"?"Записати заново":"Повторити";
     $("recDone").hidden=!!(b||er);
-    $("recBtn").disabled=!!b;$("recBtn").classList.toggle("on",!!(rec&&rec.state==="recording"));
+    $("recBtn").disabled=!!(b||er);$("recBtn").classList.toggle("on",!!(rec&&rec.state==="recording"));
     $("recNo").textContent=b?"Згорнути":er?"Закрити":"Скасувати";
     if(b)$("recSt").textContent="Надіслали запис на сервер.";else if(er)$("recSt").textContent=job.msg}
-  // Плашка внизу: видна, когда окно закрыто, а расшифровка идёт или упала
+  // Место плашки: открыто событие — в его окне, форма — над «очистить форму», иначе — под шапкой
+  function place(){const p=$("recP"),a=window.__app,ev=$("evt").classList.contains("on"),box=ev?$("evt").firstElementChild:$(a&&a.cur==="rec"?"recSlot":"hdSlot");
+    if(box&&p.parentNode!==box)box.prepend(p)}
+  // Плашка видна, когда окно закрыто, а расшифровка идёт или упала
   function paintP(){
-    const p=$("recP");if(!job||isOpen()){if(!p.classList.contains("ok"))p.hidden=true;return}
+    place();const p=$("recP");if(!job||isOpen()){if(!p.classList.contains("ok"))p.hidden=true;return}
     p.hidden=false;p.classList.remove("ok");p.classList.toggle("err",job.state==="err");
     if(job.state==="busy"){$("recPT").textContent="Розшифрування… "+Math.floor(job.pct)+"%";$("recPR").hidden=true;$("recPX").hidden=true}
-    else{$("recPT").textContent=job.msg;$("recPR").hidden=false;$("recPR").textContent=job.retry==="rec"?"Записати заново":"Повторити";$("recPX").hidden=false}}
+    else{$("recPT").textContent=job.ask?"Видалити запис голосу? Натисни × ще раз.":job.msg;$("recPR").hidden=false;$("recPR").textContent=job.retry==="rec"?"Записати заново":"Повторити";$("recPX").hidden=false}}
   function paint(){paintM();paintP()}
   function close(){
-    if(rec&&rec.state==="recording"){rec.onstop=null;rec.stop()}stopStream();rec=null;busy=false;
+    if(rec&&rec.state==="recording"){rec.onstop=null;rec.ondataavailable=null;rec.stop()}  // «Отмена» во время записи — отказ
+    if(curId){kill(curId);curId=null}
+    stopStream();rec=null;busy=false;
     $("recM").classList.remove("on");paintP()}       // расшифровка (если идёт) продолжается — видна плашка
-  function open(onText){
+  function open(target){
     if(job){$("recP").hidden=true;$("recM").classList.add("on");paint();return} // уже идёт расшифровка — показать её
-    cb=onText;chunks=[];$("recT").textContent="0:00";$("recSt").textContent=IDLE;
-    $("recDone").disabled=true;$("recDone").hidden=false;$("recBtn").classList.remove("on");$("recBtn").disabled=false;$("recM").classList.add("on");paintM()}
+    cb=target;chunks=[];$("recT").textContent="0:00";$("recSt").textContent=IDLE;
+    $("recDone").disabled=true;$("recM").classList.add("on");paintM()}
   async function start(){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){noMic();return}
-    try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){noMic();return}
+    busy=true;let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){busy=false;noMic();return}
+    busy=false;if(!isOpen()||job){st.getTracks().forEach(t=>t.stop());return}   // пока ждали разрешение, окно закрыли
+    stream=st;
     const types=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"];
     const type=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
-    rec=new MediaRecorder(stream,type?{mimeType:type}:undefined);chunks=[];
-    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-    rec.onstop=send;rec.start(1000);t0=Date.now();
+    const mine=rec=new MediaRecorder(stream,type?{mimeType:type}:undefined);chunks=[];
+    const id=curId="d"+Date.now().toString(36)+Array.from(crypto.getRandomValues(new Uint8Array(9)),x=>x.toString(36)).join("");let n=0;
+    keep({id,u:uid(),t:cb,mime:mine.mimeType||type||"audio/webm",ts:Date.now()});
+    mine.ondataavailable=e=>{if(!e.data||!e.data.size)return;chunks.push(e.data);const k=n++,b=e.data.arrayBuffer();
+      later(async()=>{const a=await b;if(!dead.has(id))await tx((s,c)=>c.put(a,[id,k]))})};
+    mine.onstop=send;mine.start(1000);const t0=Date.now();
+    stream.getTracks().forEach(t=>t.onended=finish);   // микрофон забрал звонок или система — сохраняем, что успели
     $("recBtn").classList.add("on");$("recDone").disabled=false;$("recSt").textContent="Іде запис… Натисни ще раз або «Готово», коли закінчиш.";
     try{tg.HapticFeedback.impactOccurred("medium")}catch(e){}
     tick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$("recT").textContent=fmtT(s);if(s>=MAX)finish()},500)}
   function noMic(){close();flash("Мікрофон тут недоступний. Надішли голосове боту в чат — бот запитає, до якого запису його додати.")}
-  function finish(){if(rec&&rec.state==="recording"){busy=true;rec.stop();stopStream()}}
+  function finish(){if(rec&&rec.state==="recording"){busy=true;rec.stop()}stopStream()}
   function send(){
-    const blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"});rec=null;
-    job={blob,cb,state:"busy",pct:0,timer:0};run()}
+    const blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"}),id=curId;stopStream();rec=null;curId=null;busy=false;
+    job={id,t:cb,blob,state:"busy",pct:0,timer:0};run()}
+  // --- сервер: отдать звук и дождаться текста. Сначала спрашиваем готовый; 404 — сервер не помнит, шлём звук
+  const nap=ms=>new Promise(r=>{wake=r;setTimeout(r,ms)});
+  async function ask(j){
+    const a=window.__app,b=j.blob,P="/api/dictation/"+j.id;let r=null,sent=0,net=0,get=j.again;j.again=true;
+    for(;;){
+      if(get){try{r=await a.api("GET",P);net=0}catch(e){
+        if(e.status===404)r=null;else if(e.message==="locked"||(e.status&&e.status<500&&e.status!==429)||++net>8)throw e;else r={state:"busy"}}}
+      if(job!==j)return null;
+      if(!r){if(sent++>2)throw new Error("lost");
+        const fd=new FormData();fd.append("file",b,"voice."+(b.type.match(/mp4/)?"m4a":b.type.match(/ogg/)?"ogg":"webm"));
+        r=await a.api("POST","/api/transcribe?id="+j.id,fd,true)}
+      if(r.state!=="busy")return r;
+      await nap(net?4000:2500);get=true}}
   async function run(){
     const j=job;if(!j)return;
-    j.state="busy";j.pct=0;clearInterval(j.timer);
+    j.state="busy";j.pct=0;j.ask=false;clearInterval(j.timer);
     j.timer=setInterval(()=>{j.pct+=(TOP-j.pct)*.06;if(job===j)paintP()},300);
     paint();
-    let r=null,msg="",retry="send";
-    try{const a=window.__app,fd=new FormData(),b=j.blob;fd.append("file",b,"voice."+((b.type.match(/mp4/)?"m4a":b.type.match(/ogg/)?"ogg":"webm")));
-      r=await a.api("POST","/api/transcribe",fd,true);
-      if(!r||!r.text){msg="Не вдалося розібрати мову. Спробуй ще раз трохи гучніше.";retry="rec"}}
-    catch(e){msg=e.status===503?"Розшифрування на сервері зараз вимкнене. Спробуй пізніше.":e.status===413?"Запис занадто довгий. Запиши коротше.":"Не вдалося розшифрувати — схоже, зник інтернет. Запис збережено, натисни «Повторити».";
+    let msg="",retry="send";
+    try{
+      if(!j.text){const r=await ask(j);if(job!==j){clearInterval(j.timer);return}   // задачу уже закрыли
+        if(r.text)j.text=r.text;else{msg="Не вдалося розібрати мову. Спробуй ще раз трохи гучніше.";retry="rec"}}
+      // put ставим ДО вставки: если приложение закроют посередине, при повторе проверим, нет ли уже этого текста
+      if(j.text){const was=!!j.put;j.put=true;await patch(j.id,{text:j.text,put:true});await window.__app.putVoice(()=>j.t,j.text,was)}}
+    catch(e){msg=e.status===503?"Розшифрування на сервері зараз вимкнене. Спробуй пізніше.":e.status===413?"Запис занадто довгий. Запиши коротше."
+        :e.status===429?"Сервер зайнятий. Запис збережено, натисни «Повторити» за хвилину.":"Не вдалося розшифрувати — схоже, зник інтернет. Запис збережено, натисни «Повторити».";
       if(e.status===413)retry="rec"}
-    clearInterval(j.timer);if(job!==j)return;      // задачу уже закрыли
-    busy=false;
-    if(msg){j.state="err";j.msg=msg;j.retry=retry;paint();return}
-    job=null;const wasOpen=isOpen();
-    if(wasOpen){$("recM").classList.remove("on")}
-    else{const p=$("recP");p.hidden=false;p.classList.remove("err");p.classList.add("ok");$("recPT").textContent="Готово · 100%";$("recPR").hidden=true;$("recPX").hidden=true;
-      setTimeout(()=>{if(!job){p.hidden=true;p.classList.remove("ok")}},2200)}
-    try{j.cb&&j.cb(r.text)}catch(e){flash("Не вдалося вставити текст: "+r.text)}}
+    clearInterval(j.timer);if(job!==j)return;
+    if(msg){j.state="err";j.msg=msg;j.retry=retry;if(retry==="rec")patch(j.id,{bad:msg});paint();return}
+    job=null;forget(j.id);
+    if(isOpen())$("recM").classList.remove("on");
+    else{const p=$("recP");p.hidden=false;p.classList.remove("err");p.classList.add("ok");$("recPT").textContent="Готово · 100%";$("recPR").hidden=true;$("recPX").hidden=true}
+    setTimeout(()=>{if(!job){$("recP").hidden=true;$("recP").classList.remove("ok")}resume()},2200)}
+  // Приложение открыли снова (или вернулась связь, сняли PIN): продолжить то, что осталось. Зовёт load()
+  async function resume(){
+    if(rec||busy||isOpen()&&!job)return;
+    if(job){if(job.state==="err"&&job.retry==="send"&&!job.ask)run();return}
+    let v,parts=[];
+    try{await wr;
+      const L=(await tx(s=>s.getAll())).filter(x=>x.u===uid()&&x.id!==curId&&!dead.has(x.id)).sort((a,b)=>!!a.bad-!!b.bad||a.ts-b.ts);
+      v=L[0];if(!v)return;
+      if(!v.text)parts=await tx((s,c)=>c.getAll(range(v.id)))}
+    catch(e){return}
+    if(job||rec||busy||isOpen())return;
+    if(!v.text&&!parts.length){await kill(v.id);return resume()}   // закрыли, не успев ничего сказать
+    job={id:v.id,t:v.t,blob:new Blob(parts,{type:v.mime}),text:v.text,put:v.put,again:true,state:"busy",pct:0,timer:0};
+    if(v.bad){job.state="err";job.msg=v.bad;job.retry="rec";paint()}else run()}
   function retryJob(){
     if(!job)return;
-    if(job.retry==="rec"){const f=job.cb;job=null;$("recP").hidden=true;open(f);return}
+    if(job.retry==="rec"){const t=job.t;drop();open(t);return}
     run()}
-  function drop(){if(job)clearInterval(job.timer);job=null;$("recP").hidden=true;$("recP").classList.remove("err","ok")}
-  $("recBtn").onclick=()=>{if(rec&&rec.state==="recording")finish();else if(!busy&&!(job&&job.state==="busy")){if(job)drop();start()}};
+  function drop(){if(job){clearInterval(job.timer);forget(job.id)}job=null;$("recP").hidden=true;$("recP").classList.remove("err","ok")}
+  $("recBtn").onclick=()=>{if(rec&&rec.state==="recording")finish();else if(!busy&&!job)start()};
   $("recDone").onclick=finish;
   $("recRetry").onclick=retryJob;
-  $("recNo").onclick=()=>{if(job&&job.state==="err"&&isOpen()){close();return}close()};
+  $("recNo").onclick=close;
   $("recPR").onclick=retryJob;
-  $("recPX").onclick=drop;
+  $("recPX").onclick=()=>{if(job&&job.retry==="send"&&!job.ask){job.ask=true;paintP();const j=job;setTimeout(()=>{j.ask=false;if(job===j)paintP()},5000)}else drop()};
+  new MutationObserver(paintP).observe($("evt"),{attributes:true,attributeFilter:["class"]});
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden){wake&&wake();return}
+    try{rec&&rec.state==="recording"&&rec.requestData()}catch(e){}});   // сворачивают — дописать последний кусок
   window.__dictate=open;
+  window.__voice={place:paintP,resume,
+    // новую запись сохранили — её диктовка теперь принадлежит сохранённой
+    moved(id){const f=t=>t.k==="form"&&!t.e?{...t,e:id}:t;if(job)job.t=f(job.t);const u=uid();
+      later(()=>tx(s=>{s.getAll().onsuccess=ev=>ev.target.result.forEach(v=>{if(v.u===u&&f(v.t)!==v.t&&!dead.has(v.id))s.put({...v,t:f(v.t)})})}))},
+    // «Удалить всё»
+    wipe(){if(isOpen())close();if(job)dead.add(job.id);drop();return later(()=>tx((s,c)=>{s.clear();c.clear()}))}};
   // «Надиктовать» в форме: текст с пометкой — в комментарий
-  document.addEventListener("click",ev=>{const b=ev.target.closest("[data-dict]");if(!b)return;const ta=document.getElementById(b.dataset.dict);
-    open(t=>{const line="🎤 Розшифровка голосового: "+t;ta.value=ta.value.trim()?ta.value.trim()+"\n"+line:line;ta.dispatchEvent(new Event("input",{bubbles:true}));flash("Розшифровку додано в коментар")})});
+  document.addEventListener("click",ev=>{if(ev.target.closest("[data-dict]"))open({k:"form",e:window.__app.editId})});
 }
 </script>
 <!--NT--><div id="langM" role="dialog" aria-modal="true" aria-labelledby="langH"><div class="lgin">
@@ -853,27 +911,85 @@ $("scale").onclick=e=>{const b=e.target.closest(".lv");if(b){setLevel(+b.dataset
 function showTime(){const ts=editId?editTs:customTs;$("tLabel").textContent=fmt(ts||Date.now())+(ts?"":" · зараз")}
 setInterval(()=>{if(cur==="rec"&&!(editId?editTs:customTs))showTime()},15000);
 $("tBtn").onclick=()=>{const on=$("dtBox").classList.toggle("on");$("dt").value=toLocal((editId?editTs:customTs)||Date.now());if(on)try{$("dt").focus();$("dt").showPicker()}catch(e){}};
-$("dt").oninput=()=>{const t=new Date($("dt").value).getTime();if(isNaN(t))return;if(editId)editTs=t;else customTs=t;showTime()};
-$("tNow").onclick=()=>{if(editId)editTs=Date.now();else customTs=null;$("dtBox").classList.remove("on");showTime()};
+$("dt").oninput=()=>{const t=new Date($("dt").value).getTime();if(isNaN(t))return;if(editId)editTs=t;else customTs=t;showTime();draftSoon()};
+$("tNow").onclick=()=>{if(editId)editTs=Date.now();else customTs=null;$("dtBox").classList.remove("on");showTime();draftSoon()};
 
 const vdur=v=>v&&v.dur?` ${Math.floor(v.dur/60)}:${pad(v.dur%60)}`:"";
 function renderVoices(){$("vList").innerHTML=voices.map((v,i)=>`<div class="vitem"><span style="flex:1">🎤 Голосове${esc(vdur(v))}</span><button type="button" class="ghost" data-vi="${i}">Прибрати</button></div>`).join("")}
 $("vList").onclick=e=>{const b=e.target.closest("[data-vi]");if(b){voices.splice(+b.dataset.vi,1);renderVoices();draft()}};
 
-function resetForm(){["sit","bodyT","th","helpT","note"].forEach(i=>$(i).value="");trig=[];needs=[];needOk=null;xsc=[];emo0=defEmo();$("emoPick0").hidden=true;if($("bFold"))$("bFold").open=false;sel={sit:[],body:[],th:[],help:[],note:[]};addK=null;editK=null;renderAllQA();setLevel(null);editId=null;editTs=null;customTs=null;voices=[];renderVoices();bmap=new Set();renderBM();$("dtBox").classList.remove("on");showTime();$("saveB").textContent="Зберегти й закрити";$("openB").textContent="Ще в процесі";try{localStorage.removeItem("ad_draft")}catch(e){}updPv();if(cur==="rec")$("hTitle").textContent=TITLES.rec}
-$("clearB").onclick=resetForm;
+function blankForm(){["sit","bodyT","th","helpT","note"].forEach(i=>$(i).value="");trig=[];needs=[];needOk=null;xsc=[];emo0=defEmo();$("emoPick0").hidden=true;if($("bFold"))$("bFold").open=false;sel={sit:[],body:[],th:[],help:[],note:[]};addK=null;editK=null;renderAllQA();setLevel(null);editId=null;editTs=null;customTs=null;voices=[];renderVoices();bmap=new Set();renderBM();$("dtBox").classList.remove("on");showTime();$("saveB").textContent="Зберегти й закрити";$("openB").textContent="Ще в процесі";updPv();if(cur==="rec")$("hTitle").textContent=TITLES.rec}
+// очистить форму: у правки — забыть только её черновик, черновик новой записи вернуть на место
+function resetForm(){clearTimeout(draftT);draftT=0;const id=editId;blankForm();
+  if(id){dropEdit(id);loadNew()}else try{localStorage.removeItem("ad_draft")}catch(e){}paintDr()}
+$("clearB").onclick=()=>{const ed=editId;resetForm();if(ed)flash("Правку скасовано, запис залишився без змін")};
 
 function readForm(){const o={level,emo:emo0,scales:xsc.filter(x=>x.v!=null).map(x=>({e:x.e,v:x.v})),trig:[...trig],needs:[...needs],needOk:needs.length?needOk:null,voice:[...voices],bodyMap:[...bmap],sel:JSON.parse(JSON.stringify(sel))};for(const k in QK){o[QK[k][0]]=[...sel[k]];o[QK[k][1]]=$(TA[k]).value.trim()}return o}
 function fillForm(e,raw){for(const k in QK){const arr=ru(e[QK[k][0]]);if(raw&&e.sel){sel[k]=[...(e.sel[k]||[])];$(TA[k]).value=e[QK[k][1]]||"";continue}sel[k]=arr.filter(x=>quick[k].includes(x));$(TA[k]).value=[...arr.filter(x=>!quick[k].includes(x)),e[QK[k][1]]].filter(Boolean).join(", ")}emo0=e.emo&&EMO[e.emo]?e.emo:(e.level!=null?"anx":defEmo());xsc=(e.scales||[]).filter(x=>x&&EMO[x.e]).map(x=>({e:x.e,v:x.v}));trig=[...(e.trig||[])];needs=[...(e.needs||[])];needOk=e.needOk||null;setLevel(e.level??null);voices=[...(e.voice||[])];renderVoices();bmap=new Set((e.bodyMap||[]).filter(z=>ZN[z]));renderBM();addK=null;editK=null;renderAllQA();updPv()}
-function draft(){if(editId)return;try{localStorage.setItem("ad_draft",JSON.stringify(readForm()))}catch(e){}}
+/* Черновики. ad_draft — новая запись. ad_edits — правки сохранённых: {id:{u,b,d}}, b — какой запись была, когда её открыли,
+   d — что в форме сейчас. Запись тем временем поменялась (бот, другой телефон) — merge3 берёт правки поверх свежей версии. */
+let edB=null,loaded=false,saving=null;
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),stGet=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
+const meId=()=>{try{return String(JSON.parse(new URLSearchParams(INIT).get("user")).id)}catch(e){return""}};
+const getEdits=()=>stGet("ad_edits")||{},setEdits=m=>{if(Object.keys(m).length)localStorage.setItem("ad_edits",JSON.stringify(m));else localStorage.removeItem("ad_edits")};
+function dropEdit(id){const m=getEdits();if(m[id]){delete m[id];try{setEdits(m)}catch(e){}}}
+const formEmpty=f=>f.level==null&&!["scales","trig","needs","voice","bodyMap"].some(k=>(f[k]||[]).length)&&Object.keys(QK).every(k=>!(f[QK[k][0]]||[]).length&&!f[QK[k][1]]);
+function merge3(b,c,d){const o={...c};b=b||{};
+  for(const k in d){if(same(d[k],b[k])||same(d[k],c[k]))continue;
+    if(same(c[k],b[k])||c[k]==null){o[k]=d[k];continue}          // поменяли только мы
+    if(typeof c[k]==="string")o[k]=c[k].includes(d[k])?c[k]:d[k].includes(c[k])||!c[k]?d[k]:c[k]+"\n"+d[k];
+    else if(Array.isArray(c[k])){const B=b[k]||[],has=(L,x)=>L.some(y=>same(x,y)||(x&&x.e&&y&&x.e===y.e));
+      o[k]=[...c[k].filter(x=>!has(B,x)||has(d[k]||[],x)),...(d[k]||[]).filter(x=>!has(B,x)&&!has(c[k],x))]}
+    else if(k==="sel")o[k]=merge3(b[k],c[k],d[k])}
+  return o}
+const formNow=()=>({...readForm(),ts:editId?editTs:customTs});
+function draft(){draftT=0;try{const f=formNow();
+    if(editId){const m=getEdits();if(same(f,edB))delete m[editId];else m[editId]={u:meId(),b:edB,d:f};setEdits(m)}
+    else localStorage.setItem("ad_draft",JSON.stringify(f))}catch(e){return false}
+  paintDr();return true}
+function flushDraft(){if(draftT){clearTimeout(draftT);draft()}}
+function loadNew(){const d=stGet("ad_draft");if(d){fillForm(d,true);customTs=d.ts||null;showTime()}}
+// какой была бы форма для записи e (саму форму не меняем)
+function formOf(e){const f=readForm();fillForm(e);const o={...readForm(),ts:e.ts};fillForm(f,true);return o}
+function startEdit(e){if(saving)return;flushDraft();const id=e.id;fillForm(e);editId=id;editTs=e.ts;edB=formNow();
+  const s=getEdits()[id];if(s){const ch=!same(s.b,edB),f=ch?merge3(s.b,edB,s.d):s.d;fillForm(f,true);editTs=f.ts||e.ts;draft();
+    flash(ch?"Запис відтоді змінився — додали твою правку до нової версії":"Повернули незавершену правку")}
+  showTime();$("saveB").textContent=e.open?"Зберегти й підбити підсумок":"Зберегти зміни";$("openB").textContent=e.open?"Зберегти, ще триває":"Повернути в процес";go("rec")}
+// ушли из формы посреди правки: правка остаётся черновиком, в форму возвращается новая запись
+function leaveEdit(){clearTimeout(draftT);if(!draft())return;blankForm();loadNew()}
+function paintDr(){const L=[],n=stGet("ad_draft"),me=meId();if(n&&!formEmpty(n))L.push(["","Новий запис"]);
+  if(loaded)for(const [id,x] of Object.entries(getEdits()))if(x.u===me)L.push([id,"Правка запису від "+fmt(x.b.ts)]);
+  $("drB").innerHTML=L.map(x=>`<button type="button" data-dr="${esc(x[0])}"><b>Є незавершений запис</b><span>${esc(x[1])}</span></button>`).join("");$("drB").hidden=!L.length}
+$("drB").onclick=ev=>{const b=ev.target.closest("[data-dr]");if(!b)return;const id=b.dataset.dr,e=entries.find(x=>x.id===id);if(e){startEdit(e);return}
+  if(id){const x=getEdits()[id],n=stGet("ad_draft")||formNow();   // запись уже удалена — текст правки переносим в новую
+    if(x){try{localStorage.setItem("ad_draft",JSON.stringify({...merge3({},n,x.d),ts:n.ts||null}))}catch(e){return}dropEdit(id);blankForm();loadNew();flash("Того запису вже немає — перенесли текст у новий")}}
+  go("rec")};
+// готовая расшифровка → в ту запись, для которой диктовали. was — вставка уже начиналась: проверить, нет ли текста на месте
+async function putVoice(tgt,text,was){while(saving)await saving;
+  const t=tgt(),line="🎤 Розшифровка голосового: "+text,add=s=>{s=String(s||"").trim();return was&&s.includes(line)?s:s?s+"\n"+line:line};
+  const e=t.e?entries.find(x=>x.id===t.e):null,full=()=>{throw new Error("storage")};
+  if(t.k==="form"||!e){
+    if((e?e.id:null)===editId){const n=$("note");n.value=add(n.value);n.dispatchEvent(new Event("input",{bubbles:true}));clearTimeout(draftT);if(!draft())full();
+      flash(cur==="rec"?"Розшифровку додано в коментар":"Розшифровку додано в незавершений запис");return}
+    const m=getEdits(),x=e?m[e.id]:null;
+    if(x||!e){const d=x?x.d:stGet("ad_draft")||{sel:{}};d.note=add(d.note);
+      try{if(x)setEdits(m);else localStorage.setItem("ad_draft",JSON.stringify(d))}catch(_){full()}
+      paintDr();flash("Розшифровку додано в незавершений запис");return}}
+  // запись уже сохранена: дописываем в неё. Сразу и в память — чтобы соседнее сохранение не затёрло
+  const rec={...e};delete rec.id;delete rec.saved;
+  if(t.k==="evt"&&e.open){const L=Array.isArray(e.log)?e.log:[];if(was&&L.some(x=>x.k==="voice"&&x.v===text))return;rec.log=[...L,{t:Date.now(),k:"voice",v:text}]}
+  else{rec.note=add(e.note);if(rec.note===e.note)return}
+  const i=entries.indexOf(e),mine={...rec,id:e.id};entries[i]=mine;
+  try{await saveRec(e.id,rec)}catch(er){const k=entries.indexOf(mine);if(k>=0)entries[k]=e;throw er}
+  window.__evPaint&&window.__evPaint();flash("Розшифровку додано в запис")}
 // черновик сохраняем не на каждую букву, а через паузу; превью обновляем только у своего раздела
 let draftT=0,pvT=0;
 function draftSoon(){clearTimeout(draftT);draftT=setTimeout(draft,600)}
 $("form").addEventListener("input",e=>{if(e.target.id==="dt")return;draftSoon();
   const sec=e.target.closest(".sec[data-k]");cancelAnimationFrame(pvT);pvT=requestAnimationFrame(()=>updPv(sec))});
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&draftT){clearTimeout(draftT);draft()}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flushDraft()});
 $("form").addEventListener("click",()=>setTimeout(updPv));
-emo0=defEmo();try{const d=JSON.parse(localStorage.getItem("ad_draft")||"null");if(d)fillForm(d,true)}catch(e){}
+emo0=defEmo();try{loadNew()}catch(e){}
 showTime();renderV2();
 
 function flash(t){$("msg").textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>$("msg").textContent="",4000)}
@@ -890,21 +1006,22 @@ async function delX(id){if(online)await api("DELETE","/api/entries/"+encodeURICo
 $("form").onsubmit=async ev=>{
   ev.preventDefault();
   const mode=(ev.submitter&&ev.submitter.dataset.m)||"close";
-  const f=readForm();
-  if(f.level==null&&!f.scales.length&&!f.trig.length&&!f.needs.length&&!f.voice.length&&!f.bodyMap.length&&Object.keys(QK).every(k=>!f[QK[k][0]].length&&!f[QK[k][1]])){flash("Запис порожній — заповни хоч щось");return}
-  delete f.sel;
-  const base=editId?entries.find(x=>x.id===editId):null;const keep={...(base||{})};delete keep.id;delete keep.saved;
+  if(saving)return;let f=readForm();
+  if(formEmpty(f)){flash("Запис порожній — заповни хоч щось");return}
+  const base=editId?entries.find(x=>x.id===editId):null;
+  if(base){const c=formOf(base);if(!same(c,edB)){f=merge3(edB,c,{...f,ts:editTs});editTs=f.ts}}   // запись поменялась, пока её правили
+  delete f.sel;const keep={...(base||{})};delete keep.id;delete keep.saved;
   const finishAfter=mode==="close"&&base&&base.open;
   const e={...keep,...f,ts:editId?editTs:(customTs||Date.now()),open:mode==="open"||finishAfter};
   if(mode==="open"){delete e.endTs;delete e.levelEnd}
   const id=editId||("e"+e.ts.toString(36)+Math.random().toString(36).slice(2,6));
-  $("saveB").disabled=$("openB").disabled=true;
+  $("saveB").disabled=$("openB").disabled=true;let done;saving=new Promise(r=>done=r);
   try{
-    await saveRec(id,e);
+    await saveRec(id,e);if(!editId)window.__voice&&window.__voice.moved(id);
     flash(mode==="open"?"Збережено · висить угорі, поки не підіб’єш підсумок":(editId?"Зміни збережено ✓":"Записано ✓ ")+(editId?"":fmt(e.ts)));resetForm();go("home");
     if(finishAfter)setTimeout(()=>openFinish(id),50);
   }catch(err){flash(err&&err.code==="quota_exceeded"?"Сховище заповнене — видали старі записи":"Не вдалося зберегти, спробуй ще раз")}
-  $("saveB").disabled=$("openB").disabled=false;
+  saving=null;done();$("saveB").disabled=$("openB").disabled=false;
 };
 
 const sorted=()=>[...entries].sort((a,b)=>b.ts-a.ts);
@@ -930,20 +1047,20 @@ function render(){
   $("list").innerHTML=groups.length?groups.map(g=>{const d=new Date(g.a[0].ts);const t=g.k===today?"Сьогодні":g.k===yest?"Вчора":d.toLocaleDateString("uk-UA",{day:"numeric",month:"long",weekday:"short"});
     return `<details class="dg" open><summary><b>${esc(t)}</b><small>${g.a.length} ${plural(g.a.length)}</small><span class="chev">›</span></summary>${g.a.map(card).join("")}</details>`}).join(""):(calDay?`<div class="empty">Цього дня записів немає.</div>`:histF!=="all"?`<div class="empty">Таких записів поки немає.</div>`:`<div class="empty">Поки порожньо. Натисни олівець, щоб зробити перший запис.</div>`);
   {const nr=entries.filter(e=>!isDay(e)).length;$("histSub").textContent=nr?nr+" "+plural(nr):"поки порожньо"}
-  try{window.__v2refresh&&window.__v2refresh()}catch(e){}
+  paintDr();try{window.__v2refresh&&window.__v2refresh()}catch(e){}
 }
 $("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[data-a]");if(!b)return;{const km=b.closest(".km");if(km)km.open=false}const id=b.closest("[data-id]").dataset.id;const e=entries.find(x=>x.id===id);if(!e)return;
   if(b.dataset.a==="fin"){openFinish(id);return}
   if(b.dataset.a==="voice"){const v=(e.voice||[])[+b.dataset.i]||{};api("POST",`/api/voice/${encodeURIComponent(id)}/${b.dataset.i}`,e2eOn?{tg:v.tg,kind:v.kind,ts:e.ts}:undefined).then(()=>{flash("Надіслав голосове в чат");try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}).catch(()=>flash("Не вдалося надіслати"));return}
   if(b.dataset.a==="edit"&&e.open&&window.__openEvent&&!window.__fullEdit){window.__openEvent(id);return}
-  if(b.dataset.a==="edit"){fillForm(e);editId=id;editTs=e.ts;showTime();$("saveB").textContent=e.open?"Зберегти й підбити підсумок":"Зберегти зміни";$("openB").textContent=e.open?"Зберегти, ще триває":"Повернути в процес";go("rec")}
+  if(b.dataset.a==="edit")startEdit(e);
   else{delId=id;delOpen=!!e.open;$("cQ").textContent=online&&trashDays>0?`Запис переміститься у видалені, його можна повернути протягом ${trashDays} дн.`:delOpen?"Видалити незавершений запис? Усе, що в ньому написано, не збережеться.":"Видалити цей запис?";cAct="del";$("cYes").textContent="Видалити";$("confirm").classList.add("on");$("cNo").focus()}};
 let delOpen=false;
 let cAct="del",trAct=null;
 $("cNo").onclick=()=>{$("confirm").classList.remove("on");delId=null;trAct=null};
 $("cYes").onclick=async()=>{if(cAct==="trash"){const f=trAct;trAct=null;cAct="del";$("confirm").classList.remove("on");if(f)f();return}
   const id=delId,op=delOpen;$("confirm").classList.remove("on");delId=null;if(!id)return;
-  try{if(online){try{await api("DELETE","/api/entries/"+encodeURIComponent(id)+(op?"?open=1":""))}catch(er){if(!(op&&er.status===404))throw er}entries=entries.filter(x=>x.id!==id);if(trashDays>0){trashN++;renderTrashN()}render()}else{const a=local.all().filter(x=>x.id!==id);local.save(a);entries=a.filter(isMain);render()}flash("Видалено")}catch(e){flash("Не вдалося видалити")}};
+  try{if(online){try{await api("DELETE","/api/entries/"+encodeURIComponent(id)+(op?"?open=1":""))}catch(er){if(!(op&&er.status===404))throw er}entries=entries.filter(x=>x.id!==id);if(trashDays>0){trashN++;renderTrashN()}render()}else{const a=local.all().filter(x=>x.id!==id);local.save(a);entries=a.filter(isMain);render()}dropEdit(id);paintDr();flash("Видалено")}catch(e){flash("Не вдалося видалити")}};
 $("histF").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;histF=b.dataset.f;$("histF").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));render()};
 $("seg").onclick=e=>{const b=e.target.closest("button");if(!b)return;days=+b.dataset.d;$("seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
 
@@ -1128,7 +1245,7 @@ let wipeStep=0;
 $("wipeB").onclick=async()=>{if(!online)return;
   if(wipeStep===0){wipeStep=1;$("wipeB").textContent="Точно видалити все? Натисни ще раз";setTimeout(()=>{if(wipeStep===1){wipeStep=0;$("wipeB").textContent="Видалити все"}},5000);return}
   wipeStep=0;$("wipeB").disabled=true;
-  try{await api("DELETE","/api/me");try{localStorage.removeItem("ad_draft");localStorage.removeItem("ad_quick")}catch(e){}if(E){await E.store.clear();dek=null;e2eOn=false}pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}
+  try{await api("DELETE","/api/me");try{localStorage.removeItem("ad_draft");localStorage.removeItem("ad_edits");localStorage.removeItem("ad_quick")}catch(e){}try{await window.__voice.wipe()}catch(e){}if(E){await E.store.clear();dek=null;e2eOn=false}pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}
     quick={sit:[],body:[],th:[],help:[...HELP],note:[]};resetForm();await load();flash("Усі дані видалено")}
   catch(e){flash("Не вдалося видалити")}$("wipeB").disabled=false;$("wipeB").textContent="Видалити все"};
 $("helpL").onclick=ev=>{if(TG&&TG.openLink){ev.preventDefault();TG.openLink(location.origin+"/help?lang=uk")}};
@@ -1176,10 +1293,9 @@ $("shList").onclick=async ev=>{const b=ev.target.closest("button[data-s]");if(!b
 const plural=n=>{const a=n%10,b=n%100;return a===1&&b!==11?"запис":a>=2&&a<=4&&(b<12||b>14)?"записи":"записів"};
 const TITLES={home:"Психологічний щоденник",rec:"Новий запис",hist:"Мій щоденник",help:"Самодопомога",psy:"Психологу",set:"Налаштування",wheel:"Колесо балансу",state:"Мій стан",self:"Самопізнання",wins:"Мої перемоги",grat:"Щоденник вдячності",sup:"Підтримка"};
 let cur="home";
-function go(s){if(!TITLES[s])s="home";cur=s;document.querySelectorAll(".scr").forEach(x=>x.hidden=x.dataset.s!==s);
+function go(s){if(!TITLES[s])s="home";if(s!=="rec"&&!saving){if(editId)leaveEdit();else flushDraft()}cur=s;document.querySelectorAll(".scr").forEach(x=>x.hidden=x.dataset.s!==s);
   $("hTitle").textContent=s==="rec"&&editId?"Змінити запис":TITLES[s];$("backB").hidden=s==="home";
-  document.querySelectorAll("nav.tabs [data-go]").forEach(b=>{if(b.dataset.go===s)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  $("side").hidden=true;document.body.classList.remove("side-on");if(s!=="help")stopBreath();window.scrollTo(0,0);try{window.__v2&&window.__v2(s)}catch(e){console.error(e)}try{window.__onScreen&&window.__onScreen(s)}catch(e){}}
+  $("side").hidden=true;document.body.classList.remove("side-on");if(s!=="help")stopBreath();window.scrollTo(0,0);window.__voice&&window.__voice.place();try{window.__v2&&window.__v2(s)}catch(e){console.error(e)}try{window.__onScreen&&window.__onScreen(s)}catch(e){}}
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-go]");if(b)go(b.dataset.go)});
 $("backB").onclick=()=>go("home");
 $("menuB").onclick=()=>{$("side").hidden=false;document.body.classList.add("side-on");document.querySelectorAll("#side [data-go]").forEach(b=>{if(b.dataset.go===cur)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})};
@@ -1284,12 +1400,12 @@ updPv();go("home");
 let pinOn=false,shares=[];
 async function load(){const st=await api("GET","/api/state");if(st.locked){showLock("unlock");return}
   if(st.e2e){e2eOn=true;if(!(await e2eOpen(st)))return}else e2eOn=false;
-  {const a=st.entries||[];entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;trashDays=st.trash_days??30;trashN=st.trash||0;renderTrashSeg();renderSec();renderTrust();renderRet();
+  {const a=st.entries||[];entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}loaded=true;pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;trashDays=st.trash_days??30;trashN=st.trash||0;renderTrashSeg();renderSec();renderTrust();renderRet();
   if(st.quick){quick={sit:[],body:[],th:[],help:[...HELP],note:[],...st.quick};try{localStorage.setItem("ad_quick",JSON.stringify(quick))}catch(e){}if(!editK&&!addK)renderAllQA()}
   setRem(!!st.reminders);render();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронізовано"
   if(st.e2e_offer&&!e2eLater&&E&&!$("e2eM").classList.contains("on"))e2eShow("e2eIntro","Новий захист щоденника");
   if(st.e2e&&(st.legacy||[]).length)e2eUpgrade(st.legacy);
-  chatInbox(st);if(st.e2e)shareSoon()}
+  chatInbox(st);if(st.e2e)shareSoon();window.__voice&&window.__voice.resume()}
 // --- E2E: экраны и переход
 function e2eShow(part,title){["e2eIntro","e2eCode","e2eAsk"].forEach(x=>$(x).hidden=x!==part);$("e2eH").textContent=title;$("e2eMsg").innerHTML="&nbsp;";$("e2eM").classList.add("on")}
 function e2eHide(){$("e2eM").classList.remove("on");$("e2eV").textContent="";$("e2eIn").value="";$("e2eChk").value="";$("e2eSend").dataset.c=""}
@@ -1404,7 +1520,7 @@ $("e2eNewCode").onclick=async()=>{if(!e2eOn)return;
   catch(e){e2eHide();flash("Не вдалося змінити код")}};
 (async()=>{
   if(TG){try{TG.ready();TG.expand()}catch(e){}}
-  if(!INIT){{const a=local.all();entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}render();$("st").textContent="Відкрий через бота, щоб зберігалося на сервер";$("priv").textContent="Зараз записи зберігаються лише в цьому браузері.";return}
+  if(!INIT){loaded=true;{const a=local.all();entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}render();$("st").textContent="Відкрий через бота, щоб зберігалося на сервер";$("priv").textContent="Зараз записи зберігаються лише в цьому браузері.";return}
   online=true;
   try{await load()}catch(e){$("st").textContent="Не вдається підключитися до сервера"}
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load().catch(()=>{})});
@@ -1429,18 +1545,18 @@ async function shareRefresh(){if(!e2eOn||!dek||!online)return;if(shareBusy)retur
   shareBusy=(async()=>{for(const x of shares.filter(s=>s.fmt===2&&!s.legacy&&s.state!=="declined")){try{const K=await shareMake(x.id,x.key_enc,x.days);await psySeal(x,K)}catch(e){}}})();
   try{await shareBusy}finally{shareBusy=null}renderSec()}
 function shareSoon(){clearTimeout(shareT);shareT=setTimeout(()=>{shareRefresh()},1500)}
-window.__app={shareMake,shareUrl,get shares(){return shares},get entries(){return entries},get xtra(){return xtra},saveX,delX,LG,LS,EMO,emoName,trigName,needName,okName,scalesOf,toneOf,trigOf,needOf,sclStr,dayKey,plural,defEmo,go,renderV2,setEmo0:v=>{emo0=v},get cur(){return cur},get editing(){return !!editId},get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
+window.__app={shareMake,shareUrl,get shares(){return shares},get entries(){return entries},get xtra(){return xtra},saveX,delX,LG,LS,EMO,emoName,trigName,needName,okName,scalesOf,toneOf,trigOf,needOf,sclStr,dayKey,plural,defEmo,go,renderV2,setEmo0:v=>{emo0=v},get cur(){return cur},get editing(){return !!editId},get editId(){return editId},putVoice,get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
 }
 </script>
 <style>
 /* клавиатура открыта: убираем всё, что перекрывает поле ввода */
-body.kb-open nav.tabs{display:none}
 body.kb-open .card>.row{position:static;box-shadow:none}
 body.kb-open{padding-bottom:16px}
 body.kb-open #msg{bottom:8px}
 body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
 @media (orientation:landscape) and (max-height:520px){
   body.kb-open header{display:none}
+  body.kb-open .scr :is([id],textarea,input){scroll-margin-top:0}
   body.kb-open .sec>summary{min-height:44px;padding:6px 12px}
   body.kb-open .sec .si{display:none}
   body.kb-open .sec .body{padding:0 12px 8px}
@@ -1580,9 +1696,9 @@ body.native-btns.native-main-only #saveB{display:none}
     store(rec=>{if(i>=0&&rec.log[i])rec.log[i]={...rec.log[i],v};else rec.log.push({t:Date.now(),k,v});if(k==="level"&&i<0)rec.nudged=0})}
   function open(eid){id=eid;resetAdd();$("evt").classList.add("on")}
   function close(){$("evt").classList.remove("on");id=null}
-  window.__openEvent=open;
+  window.__openEvent=open;window.__evPaint=()=>{if(id)paint()};
   $("evK").onclick=ev=>{const b=ev.target.closest("[data-k]");if(!b)return;editIdx=-1;
-    if(b.dataset.k==="voice"){const eid=id;window.__dictate&&window.__dictate(t=>{if(id!==eid){open(eid);if(!cur())return}pick("voice",t)});return}
+    if(b.dataset.k==="voice"){window.__dictate&&window.__dictate({k:"evt",e:id});return}
     pick(b.dataset.k)};
   $("evChips").onclick=ev=>{const b=ev.target.closest("[data-v]");if(!b)return;const v=b.dataset.v;sel=sel.includes(v)?sel.filter(x=>x!==v):[...sel,v];b.setAttribute("aria-pressed",sel.includes(v))};
   $("evScale").onclick=ev=>{const b=ev.target.closest("[data-l]");if(b)add(+b.dataset.l)};
@@ -1853,11 +1969,6 @@ textarea:focus,input:focus{border-color:var(--g);outline:none;box-shadow:0 0 0 3
 /* разделы записи */
 .sec .si{border-radius:10px}
 .sec.done .si{background:var(--g);color:var(--gi)}
-/* нижнее меню: активный пункт — мягкая «таблетка» под иконкой */
-nav.tabs{background:var(--card);border-top:1px solid var(--line)}
-nav.tabs button svg{padding:3px 14px;box-sizing:content-box;border-radius:999px;transition:background .15s}
-nav.tabs button[aria-current=page]{color:var(--g)}
-nav.tabs button[aria-current=page] svg{background:var(--gs)}
 /* заголовки внутри экранов */
 .scr h2,.wrap h2{font-size:18px;font-weight:700;letter-spacing:-.01em}
 .note,small{color:var(--mut)}
@@ -1874,8 +1985,11 @@ html{background:#13070C}
 body{background:radial-gradient(120% 60% at 80% -10%,rgba(126,46,76,.55),transparent 60%),radial-gradient(90% 50% at -10% 30%,rgba(90,25,52,.45),transparent 60%),radial-gradient(80% 50% at 110% 90%,rgba(126,46,76,.3),transparent 60%),#13070C fixed;color:var(--ink)}
 .amb{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .amb .spr{position:absolute;left:-40px;bottom:-30px;width:min(46vw,300px);opacity:.22}
-header,.wrap,nav.tabs{position:relative;z-index:1}
-header{background:transparent!important}
+.wrap{position:relative;z-index:1}
+/* шапка с ☰ закреплена: выше записей и карандаша, ниже окон; гирлянда висит поверх шапки */
+header{position:sticky;top:0;z-index:8;background:#1B0A12!important}
+[data-skin=winter] header{background:#17212b!important}
+.scr :is([id],textarea,input){scroll-margin-top:96px}
 header .back{background:var(--gs);color:var(--ink)}
 header h1,#hTitle,.scr h2,.wrap h2,.fin-in h2,.serif{font-family:var(--serif);font-weight:600;letter-spacing:0}
 #hTitle{font-size:24px}
@@ -1905,7 +2019,7 @@ textarea:focus,input:focus{border-color:var(--rose)!important;box-shadow:0 0 0 3
 #menuB{flex:none}
 /* главная */
 .hello{position:relative;padding:8px 0 4px;min-height:96px}
-.hello{min-height:150px}.hello .deco{position:absolute;right:-18px;top:-14px;width:168px;height:auto;pointer-events:none;z-index:-1;-webkit-mask-image:radial-gradient(ellipse 70% 72% at 60% 48%,#000 50%,transparent 100%);mask-image:radial-gradient(ellipse 70% 72% at 60% 48%,#000 50%,transparent 100%)}
+.hello{min-height:150px}.hello .deco{position:absolute;right:-14px;top:-14px;width:168px;height:auto;pointer-events:none;z-index:-1;-webkit-mask-image:radial-gradient(ellipse 70% 72% at 60% 48%,#000 50%,transparent 100%);mask-image:radial-gradient(ellipse 70% 72% at 60% 48%,#000 50%,transparent 100%)}
 .hello .hi,.hello .hisub{position:relative}.hisub{margin-right:120px!important}
 .moodl{display:block;margin:10px auto 0;min-height:36px;font-weight:600}
 .chip .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
@@ -1938,9 +2052,9 @@ textarea:focus,input:focus{border-color:var(--rose)!important;box-shadow:0 0 0 3
 .tile .arr svg,.progh .arr svg{display:block;width:16px;height:16px}
 .progh{padding-right:40px;min-height:30px}
 /* шапка: больше воздуха вокруг даты, названия и статуса */
-header{padding:18px max(5vw,18px) 14px}
+header{padding:calc(8px + env(safe-area-inset-top)) max(4vw,14px) 8px}
 header .in{gap:14px}
-header .in>div{min-width:0;padding:4px 2px}
+header .in>div{min-width:0;padding:0 2px;line-height:1.3}header #hTitle{font-size:min(20px,4.5vw);line-height:1.2;margin:1px 0}header #st,header #hDate{font-size:12px}
 #hTitle{overflow-wrap:break-word;margin:2px 0 4px}
 .prog{cursor:pointer;position:relative}
 .progh{display:flex;justify-content:space-between;align-items:center}
@@ -1973,15 +2087,8 @@ header .in>div{min-width:0;padding:4px 2px}
 .sd-f button{display:flex;align-items:center;gap:8px;justify-content:center;background:var(--gs);border:0;border-radius:14px;color:var(--ink);min-height:44px;font-weight:600}
 .sd-f svg{width:18px;height:18px;color:var(--rose)}
 body.side-on{overflow:hidden}
-/* нижнее меню: 5 пунктов */
-nav.tabs{background:rgba(22,8,14,.92)!important;border-top:1px solid var(--line)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-nav.tabs .in{grid-template-columns:repeat(5,minmax(0,1fr))!important}
-nav.tabs button{font-size:10.5px!important;line-height:1.15;text-align:center;padding:0 2px;color:var(--mut);min-width:0;overflow-wrap:anywhere}
 #chatBox{margin-bottom:12px}#chatBox h3{margin:0 0 4px;font-size:15px;font-weight:800;color:var(--ink)}.chatHint{margin:0 0 8px;font-size:13px;color:var(--mut)}
 .chatPick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fromChat{display:inline-block;margin:6px 0 0 6px;font-size:12px;color:var(--mut)}
-nav.tabs button svg{width:22px;height:22px;padding:3px 12px!important}
-nav.tabs button[aria-current=page]{color:var(--rose2)!important}
-nav.tabs button[aria-current=page] svg{background:rgba(233,140,175,.2)!important}
 /* запись */
 .pickb{width:100%;text-align:left;border:1px dashed var(--rose);background:rgba(233,140,175,.08);color:var(--rose2);border-radius:14px;min-height:46px;padding:8px 12px;font-weight:700;margin-bottom:8px}
 .pickb small{color:var(--mut);font-weight:500}
@@ -2033,7 +2140,7 @@ nav.tabs button[aria-current=page] svg{background:rgba(233,140,175,.2)!important
 .km summary{list-style:none;width:36px;height:36px;display:grid;place-items:center;border-radius:12px;cursor:pointer;color:var(--mut);font-size:20px;font-weight:800}
 .km[open] summary{background:var(--gs)}
 .kmm{position:absolute;right:0;top:40px;z-index:5;background:#2A1420;border:1px solid var(--line);border-radius:14px;padding:6px;display:grid;gap:6px;min-width:140px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
-.fab{position:fixed;right:max(18px,calc(50vw - 340px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:7;width:58px;height:58px;border-radius:50%;border:0;background:linear-gradient(135deg,#F4B3CB,#E98CAF 55%,#B4577D);color:#2A0E1A;display:grid;place-items:center;box-shadow:0 10px 28px -6px rgba(233,140,175,.7)}
+.fab{position:fixed;right:max(18px,calc(50vw - 340px));bottom:calc(20px + env(safe-area-inset-bottom));z-index:7;width:58px;height:58px;border-radius:50%;border:0;background:linear-gradient(135deg,#F4B3CB,#E98CAF 55%,#B4577D);color:#2A0E1A;display:grid;place-items:center;box-shadow:0 10px 28px -6px rgba(233,140,175,.7)}
 .fab svg{width:26px;height:26px}
 body.kb-open .fab{display:none}
 /* аналитика */
@@ -2145,19 +2252,15 @@ input[type=range]{accent-color:var(--rose);width:100%;min-height:36px}
 [data-skin=winter] .pickf,[data-skin=winter] .fin-in{background:#1e2836}
 [data-skin=winter] .sd-in{background:linear-gradient(180deg,#1e2836,#17212b)}
 /* winter */
-[data-skin=winter] nav.tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));width:auto;border-radius:28px;background:rgba(35,46,60,.94)!important;border:0!important;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-[data-skin=winter] nav.tabs button{color:#8a9aad}
-[data-skin=winter] nav.tabs button[aria-current=page]{color:#fff}
-[data-skin=winter] nav.tabs button[aria-current=page] svg{background:rgba(62,155,240,.28)!important;color:#5eb5f7;border-radius:999px}
 /* winter */
 .wg,.snow{display:none}
 [data-skin=winter]:not([data-deco=off]) .wg,[data-skin=winter]:not([data-deco=off]) .snow{display:block}
-.wg{position:fixed;left:0;right:0;top:0;height:64px;pointer-events:none;z-index:3}
+.wg{position:fixed;left:0;right:0;top:0;height:64px;pointer-events:none;z-index:9}
 .wg svg{width:100%;height:100%;display:block}
 .wg .b{animation:wgl 3.2s ease-in-out infinite}
 .wg .b2{animation-delay:-1.1s}.wg .b3{animation-delay:-2.2s}
 @keyframes wgl{0%,100%{opacity:.55}50%{opacity:1}}
-[data-skin=winter]:not([data-deco=off]) header{padding-top:22px}
+[data-skin=winter]:not([data-deco=off]) header{padding-top:calc(18px + env(safe-area-inset-top))}
 .snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:4}
 .snow i{position:absolute;top:-24px;color:rgba(235,245,255,.85);font-style:normal;line-height:1;will-change:transform;animation:wsn linear forwards}
 @keyframes wsn{to{transform:translate3d(var(--dx,20px),calc(100vh + 40px),0) rotate(200deg)}}

@@ -11,6 +11,7 @@ import secrets
 import logging
 import os
 import random
+import re
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -926,6 +927,7 @@ async def api_delete_me(request):
     uid = request["uid"]
     await notify_trusted(uid, "Владелец удалил свой дневник. Сохранённый код восстановления больше не нужен.")
     db.delete_user(uid)
+    voice_drop(uid)
     drop_sessions(db.h(uid))
     return web.json_response({"ok": True})
 
@@ -1655,19 +1657,104 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 </script></body></html>"""
 
 
+# ---- Диктовка из мини-аппа. Расшифровка идёт отдельной задачей и не зависит от соединения: приложение можно
+# закрыть, а потом забрать текст по тому же id. Звук и текст живут ТОЛЬКО в памяти процесса — ни диск, ни база,
+# ни журнал их не видят (важно для E2E). Звук выбрасываем сразу после расшифровки, текст — когда приложение
+# подтвердило получение (DELETE) или через VOICE_TTL. Сервер перезапустился → 404 → телефон присылает звук ещё раз.
+VOICE_TTL = 6 * 3600
+VOICE_MAX_FILE = 15 * 1024 * 1024
+VOICE_MAX_TOTAL = 60 * 1024 * 1024  # весь звук, который ждёт расшифровки, у всех вместе
+VOICE_PER_USER = 3   # сколько голосовых одного человека ждут расшифровки
+VOICE_KEEP = 10      # сколько готовых текстов держим для одного человека
+VOICE_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
+VOICE_JOBS: dict[tuple[int, str], dict] = {}  # (uid, id) -> {task, run, size, text (None — ещё идёт), exp}
+VOICE_TURN = asyncio.Lock()  # по одной: очередь ждёт здесь и не занимает потоки
+
+
+async def voice_run(job: dict, data: bytes, lang: str) -> None:
+    text = ""
+    try:
+        async with VOICE_TURN:
+            job["run"] = True
+            text = await transcribe.transcribe(data, lang)
+    except Exception as e:  # только тип ошибки: текста в журнале быть не должно
+        log.error("dictation failed: %s", type(e).__name__)
+    finally:
+        job["text"], job["size"], job["exp"] = text, 0, time.time() + VOICE_TTL
+
+
+def voice_gc(now: float | None = None) -> None:
+    now = now or time.time()
+    for k in [k for k, j in VOICE_JOBS.items() if j["text"] is not None and j["exp"] < now]:
+        VOICE_JOBS.pop(k, None)
+
+
+def voice_drop(uid: int, cid: str | None = None) -> None:
+    """Забыть одну диктовку или все диктовки человека. Ждущую очереди отменяем, уже начатая доработает впустую."""
+    for k in [k for k in VOICE_JOBS if k[0] == uid and cid in (None, k[1])]:
+        job = VOICE_JOBS.pop(k)
+        if not job["run"]:
+            job["task"].cancel()
+
+
+def voice_state(job: dict) -> web.Response:
+    if job["text"] is None:
+        return web.json_response({"state": "busy"})
+    return web.json_response({"state": "done" if job["text"] else "fail", "ok": bool(job["text"]),
+                              "text": job["text"], "label": transcribe.label()},
+                             headers={"Cache-Control": "no-store"})
+
+
 async def api_transcribe(request):
-    """Мини-апп записывает голос и присылает сюда — возвращаем текст. Сам звук не сохраняется."""
+    """Голос из мини-аппа → текст. С ?id= отвечаем сразу, текст забирают через /api/dictation/{id};
+    тот же id второй раз не расшифровываем. Без id (старая страница) — ждём и отдаём текст в ответе."""
     if not transcribe.enabled():
         raise web.HTTPServiceUnavailable(text="transcription off")
+    uid, cid = request["uid"], request.query.get("id")
+    if cid is not None and not VOICE_ID.fullmatch(cid):
+        raise web.HTTPBadRequest(text="bad id")
     reader = await request.multipart()
     field = await reader.next()
     if field is None or field.name != "file":
         raise web.HTTPBadRequest(text="no file")
     data = await field.read(decode=False)
-    if len(data) > 15 * 1024 * 1024:
-        raise web.HTTPRequestEntityTooLarge(max_size=15 * 1024 * 1024, actual_size=len(data))
-    text = await transcribe.transcribe(data, db.get_lang(request["uid"]) or "ru")
-    return web.json_response({"ok": bool(text), "text": text, "label": transcribe.label()})
+    if len(data) > VOICE_MAX_FILE:
+        raise web.HTTPRequestEntityTooLarge(max_size=VOICE_MAX_FILE, actual_size=len(data))
+    voice_gc()
+    key = (uid, cid or "once-" + secrets.token_urlsafe(12))
+    job = VOICE_JOBS.get(key)
+    if job is None or job["text"] == "":  # новая или прошлая попытка не удалась
+        waiting = [k for k, j in VOICE_JOBS.items() if j["text"] is None]
+        if sum(k[0] == uid for k in waiting) >= VOICE_PER_USER:
+            raise web.HTTPTooManyRequests(text="too many voices", headers={"Retry-After": "30"})
+        if sum(j["size"] for j in VOICE_JOBS.values()) + len(data) > VOICE_MAX_TOTAL:
+            raise web.HTTPTooManyRequests(text="voice queue is full", headers={"Retry-After": "60"})
+        ready = sorted((j["exp"], k) for k, j in VOICE_JOBS.items() if k[0] == uid and j["text"] is not None)
+        for _, k in ready[:max(0, len(ready) - VOICE_KEEP + 1)]:
+            VOICE_JOBS.pop(k, None)
+        job = VOICE_JOBS[key] = {"text": None, "run": False, "size": len(data), "exp": 0.0}
+        job["task"] = asyncio.create_task(voice_run(job, data, db.get_lang(uid) or "ru"))
+    del data
+    if cid is None:
+        try:
+            await asyncio.wait([job["task"]])
+        finally:
+            VOICE_JOBS.pop(key, None)
+    return voice_state(job)
+
+
+async def api_dictation_get(request):
+    voice_gc()
+    job = VOICE_JOBS.get((request["uid"], request.match_info["id"]))
+    if job is None:
+        raise web.HTTPNotFound(text="no dictation")
+    return voice_state(job)
+
+
+async def api_dictation_done(request):
+    """Приложение сохранило текст (или человек отказался) — забываем его."""
+    voice_drop(request["uid"], request.match_info["id"])
+    return web.json_response({"ok": True})
 
 
 async def api_lang_get(request):
@@ -1815,6 +1902,8 @@ def make_app() -> web.Application:
     app.router.add_put("/api/psy/{id}/pub", api_psy_pub)
     app.router.add_put("/api/shares/{id}/psykey", api_share_psykey)
     app.router.add_post("/api/transcribe", api_transcribe)
+    app.router.add_get("/api/dictation/{id}", api_dictation_get)
+    app.router.add_delete("/api/dictation/{id}", api_dictation_done)
     app.router.add_post("/api/pin/recover", api_pin_recover)
     app.router.add_post("/api/trust/invite", api_trust_invite)
     app.router.add_delete("/api/trust", api_trust_delete)
@@ -1831,6 +1920,7 @@ async def reminders_loop():
             await check_reminders()
         except Exception:
             log.exception("reminders failed")
+        voice_gc()
         await asyncio.sleep(300)
 
 
