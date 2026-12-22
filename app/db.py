@@ -24,6 +24,9 @@
 ключом его «замка» (ECDH P-256 + HKDF + AES-GCM, seal) и кладутся в inbox. Открыть их может только
 приложение (приватный ключ лежит под DEK); оно вливает их в записи и удаляет из inbox.
 
+Звук диктовок (таблица voice + файлы data/voice) шифруется так же, как записи: у обычных — MASTER_KEY, у E2E —
+в браузере. backup.sh копирует только базу: звука в резервных копиях сервера нет.
+
 Карта полей: что зашифровано и в каком формате.
   «M» = MASTER_KEY: base64(nonce12 + AES-256-GCM(json)), AAD в кавычках; сервер может расшифровать.
   «D» = DEK (E2E): {"v":2,"n":nonce,"c":шифротекст}, шифрует браузер, AAD "ad2|<вид>|<id>"; сервер не может.
@@ -42,6 +45,9 @@
   shares.sid         — sha256 токена ссылки; shares.token — M. shares.fmt: 1 — старые ссылки (сервер расшифровывает);
                        2 — у E2E (этап 3): blob — снимок записей, зашифрованный на клиенте ключом из #фрагмента
                        ссылки (сервер его не видит), key_enc — этот ключ под DEK.
+  voice              — звук диктовок: в строке открыто h, eid (к какой записи), размер, длительность и время; сам звук —
+                       файл data/voice/<file> по voice.fmt: 1 → nonce12 + AES-256-GCM(ключ M), "voice:<h>:<id>";
+                       2 → 0x02 + nonce12 + AES-256-GCM(DEK), "ad2|voice|<id>" (шифрует браузер).
   e2e_backup.data    — старые M-строки перешедших (kind entry|quick|rec), до `e2e_backup.py purge`.
 """
 import base64
@@ -49,8 +55,10 @@ import hashlib
 import hmac
 import json
 import os
+import shutil
 import sqlite3
 import time
+from pathlib import Path
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -119,7 +127,37 @@ CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT
 );
+CREATE TABLE IF NOT EXISTS voice (           -- звук диктовок; сами байты — в файлах data/voice (база и её копии не пухнут)
+    h       TEXT NOT NULL,
+    id      TEXT NOT NULL,
+    eid     TEXT NOT NULL,                 -- id записи. Записи ещё нет — это черновик, id для неё уже выбран
+    fmt     INTEGER NOT NULL,              -- 1 = MASTER_KEY, 2 = E2E
+    file    TEXT NOT NULL,                 -- случайное имя
+    mime    TEXT NOT NULL,
+    dur     INTEGER NOT NULL DEFAULT 0,    -- секунды
+    at      INTEGER NOT NULL,              -- когда надиктовано, мс
+    size    INTEGER NOT NULL,              -- байт на диске
+    seen    INTEGER NOT NULL,              -- для черновиков: когда телефон последний раз сказал «ещё нужен», сек
+    PRIMARY KEY (h, id)
+);
+CREATE INDEX IF NOT EXISTS voice_eid ON voice(h, eid);
+CREATE TABLE IF NOT EXISTS voice_gone (file TEXT PRIMARY KEY);  -- файлы, которые осталось стереть (voice_sweep)
+-- Звук уходит вместе с записью в той же транзакции, каким бы путём её ни удалили (в том числе старой версией кода).
+-- INSERT OR REPLACE эти триггеры не вызывает (recursive_triggers выключен по умолчанию) — сохранение звук не трогает.
+CREATE TRIGGER IF NOT EXISTS voice_entry_gone AFTER DELETE ON entries
+    BEGIN DELETE FROM voice WHERE h=OLD.h AND eid=OLD.id; END;
+CREATE TRIGGER IF NOT EXISTS voice_user_gone AFTER DELETE ON users
+    BEGIN DELETE FROM voice WHERE h=OLD.h; END;
+CREATE TRIGGER IF NOT EXISTS voice_row_gone AFTER DELETE ON voice
+    BEGIN INSERT OR IGNORE INTO voice_gone(file) VALUES(OLD.file); END;
 """
+VOICE_DRAFT_DAYS = 30   # звук, чьей записи так и нет, живёт столько после последней отметки
+VOICE_USER_MAX = int(os.environ.get("VOICE_USER_MB", "300")) * 1024 * 1024   # на человека: ~20 часов при 32 кбит/с
+VOICE_DISK_FREE = 2 * 1024 ** 3   # меньше этого на диске — звук не принимаем, чтобы не остановить базу
+
+
+class VoiceFull(Exception):
+    """Место для голосовых кончилось."""
 
 
 def seal(pubkey_b64: str, obj, aad: str) -> str:
@@ -150,6 +188,7 @@ class DB:
             raise SystemExit("MASTER_KEY не задан или слишком короткий (нужно 32+ символа). См. README.")
         self._pepper = _derive(master_key, b"user-id-pseudonym")
         self._aead = AESGCM(_derive(master_key, b"data-encryption"))
+        self.voice_dir = Path(path).resolve().parent / "voice"
         self.conn = sqlite3.connect(path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
@@ -319,7 +358,7 @@ class DB:
 
     def delete_entry(self, uid: int, eid: str, only_open: bool = False) -> bool:
         """Удаляет свою запись (владелец — по h(uid)). only_open — только незаконченную (open=1).
-        Голосовые и вложения хранятся внутри записи (file_id Telegram), уходят вместе с ней.
+        Голосовые из чата хранятся внутри записи (file_id Telegram), звук диктовок — в voice; уходят вместе с ней.
         Если у пользователя включена корзина (trash_days>0), запись не стирается, а получает deleted_at."""
         h = self.h(uid)
         cond = " WHERE h=? AND id=? AND deleted_at IS NULL" + (" AND open=1" if only_open else "")
@@ -328,6 +367,7 @@ class DB:
         else:
             n = self.conn.execute("DELETE FROM entries" + cond, (h, eid)).rowcount
         self.conn.commit()
+        self.voice_sweep()
         return n > 0
 
     # --- корзина (удалённые записи)
@@ -343,6 +383,7 @@ class DB:
         if int(days) == 0:
             self.conn.execute("DELETE FROM entries WHERE h=? AND deleted_at IS NOT NULL", (h,))
         self.conn.commit()
+        self.voice_sweep()
         if int(days) > 0:
             self.purge_trash()  # срок сократили — просроченное уходит сразу
 
@@ -377,11 +418,13 @@ class DB:
         n = self.conn.execute("DELETE FROM entries WHERE h=? AND id=? AND deleted_at IS NOT NULL",
                               (self.h(uid), eid)).rowcount
         self.conn.commit()
+        self.voice_sweep()
         return n > 0
 
     def trash_clear(self, uid: int) -> int:
         n = self.conn.execute("DELETE FROM entries WHERE h=? AND deleted_at IS NOT NULL", (self.h(uid),)).rowcount
         self.conn.commit()
+        self.voice_sweep()
         return n
 
     def purge_trash(self) -> int:
@@ -394,6 +437,7 @@ class DB:
             "DELETE FROM entries WHERE deleted_at IS NOT NULL AND deleted_at < ? AND h NOT IN (SELECT h FROM users)",
             (now - 30 * 86400,)).rowcount
         self.conn.commit()
+        self.voice_sweep()
         return n
 
     def latest_open(self, uid: int) -> dict | None:
@@ -815,14 +859,137 @@ class DB:
         cutoff = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 60 * 86400))
         self.conn.execute("DELETE FROM activity WHERE day<?", (cutoff,))
         self.conn.commit()
+        self.voice_sweep()
         return n
 
     def delete_user(self, uid: int) -> None:
         """Полное удаление: записи, ссылки, активность, настройки."""
         h = self.h(uid)
-        for t in ("entries", "shares", "activity", "e2e_backup", "inbox", "users"):
+        for t in ("entries", "shares", "activity", "e2e_backup", "inbox", "voice", "users"):
             self.conn.execute(f"DELETE FROM {t} WHERE h=?", (h,))
         self.conn.commit()
+        self.voice_sweep()
+
+    # --- звук диктовок (см. таблицу voice). Запись файла идёт раньше строки, стирание — после: обрыв посередине
+    # оставляет разве что лишний файл с шифротекстом, его подберёт voice_clean
+    def _voice_path(self, file: str) -> Path:
+        return self.voice_dir / file[:2] / file
+
+    def voice_list(self, uid: int) -> list[dict]:
+        return [dict(r) for r in self.conn.execute(
+            "SELECT id, eid, fmt, mime, dur, at, size FROM voice WHERE h=? ORDER BY at, id", (self.h(uid),)).fetchall()]
+
+    def voice_meta(self, uid: int, vid: str) -> dict | None:
+        r = self.conn.execute("SELECT * FROM voice WHERE h=? AND id=?", (self.h(uid), vid)).fetchone()
+        return dict(r) if r else None
+
+    def voice_room(self, uid: int, size: int) -> None:
+        used = self.conn.execute("SELECT COALESCE(SUM(size),0) FROM voice WHERE h=?", (self.h(uid),)).fetchone()[0]
+        if used + size > VOICE_USER_MAX or shutil.disk_usage(self.voice_dir.parent).free < VOICE_DISK_FREE + size:
+            raise VoiceFull
+
+    def voice_write(self, uid: int, vid: str, fmt: int, data: bytes) -> tuple[str, int]:
+        """Байты на диск (можно из потока: базу не трогает). fmt=1 — шифрует сервер, 2 — уже шифротекст. → (имя, размер)"""
+        if fmt == 1:
+            nonce = os.urandom(12)
+            data = nonce + self._aead.encrypt(nonce, data, f"voice:{self.h(uid)}:{vid}".encode())
+        file = os.urandom(16).hex()
+        p = self._voice_path(file)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        return file, len(data)
+
+    def voice_drop_file(self, file: str) -> None:
+        """Файл записали, а строка не понадобилась."""
+        self.conn.execute("INSERT OR IGNORE INTO voice_gone(file) VALUES(?)", (file,))
+        self.conn.commit()
+        self.voice_sweep()
+
+    def voice_add(self, uid: int, vid: str, eid: str, fmt: int, file: str, size: int, mime: str, dur: int, at: int) -> bool:
+        """False — такой звук уже есть (повтор после обрыва)."""
+        self.ensure_user(uid)
+        n = self.conn.execute("INSERT OR IGNORE INTO voice(h, id, eid, fmt, file, mime, dur, at, size, seen) "
+                              "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                              (self.h(uid), vid, eid, fmt, file, mime, dur, at, size, int(time.time()))).rowcount
+        self.conn.commit()
+        return n > 0
+
+    def voice_reseal(self, uid: int, vid: str, file: str, size: int) -> bool:
+        """Переход на E2E: шифротекст телефона встал на место серверного. Одной транзакцией, старый файл стирается после."""
+        h = self.h(uid)
+        with self.conn:
+            r = self.conn.execute("SELECT file FROM voice WHERE h=? AND id=? AND fmt=1", (h, vid)).fetchone()
+            if not r:
+                return False
+            self.conn.execute("UPDATE voice SET fmt=2, file=?, size=? WHERE h=? AND id=?", (file, size, h, vid))
+            self.conn.execute("INSERT OR IGNORE INTO voice_gone(file) VALUES(?)", (r["file"],))
+        self.voice_sweep()
+        return True
+
+    def voice_read(self, uid: int, vid: str, meta: dict) -> bytes | None:
+        """fmt=1 — расшифрованный звук, 2 — шифротекст телефона. None — файла нет (базу вернули из копии)."""
+        try:
+            raw = self._voice_path(meta["file"]).read_bytes()
+        except FileNotFoundError:
+            return None
+        if meta["fmt"] == 2:
+            return raw
+        return self._aead.decrypt(raw[:12], raw[12:], f"voice:{self.h(uid)}:{vid}".encode())
+
+    def voice_delete(self, uid: int, vid: str) -> bool:
+        n = self.conn.execute("DELETE FROM voice WHERE h=? AND id=?", (self.h(uid), vid)).rowcount
+        self.conn.commit()
+        self.voice_sweep()
+        return n > 0
+
+    def voice_touch(self, uid: int, eid: str) -> int:
+        """Черновик ещё жив — его звук не считать брошенным."""
+        n = self.conn.execute("UPDATE voice SET seen=? WHERE h=? AND eid=?", (int(time.time()), self.h(uid), eid)).rowcount
+        self.conn.commit()
+        return n
+
+    def voice_sweep(self) -> None:
+        """Стереть с диска файлы, строк которых уже нет: затереть нулями (как secure_delete в базе) и удалить."""
+        for r in self.conn.execute("SELECT file FROM voice_gone").fetchall():
+            p = self._voice_path(r["file"])
+            try:
+                with open(p, "r+b") as f:
+                    f.write(bytes(os.fstat(f.fileno()).st_size))
+                p.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError:
+                continue   # занят — в следующий раз
+            self.conn.execute("DELETE FROM voice_gone WHERE file=?", (r["file"],))
+        self.conn.commit()
+
+    def voice_clean(self) -> int:
+        """Раз в день: брошенные черновики (записи с таким id нет ни в дневнике, ни в корзине, и телефон давно о звуке
+        не напоминал) и файлы без строк. Файл без строки сначала только помечаем (.orph) и ждём ещё столько же:
+        если базу вернут из копии, строка появится снова и файл пригодится."""
+        old = int(time.time()) - VOICE_DRAFT_DAYS * 86400
+        n = self.conn.execute("DELETE FROM voice WHERE seen<? AND NOT EXISTS "
+                              "(SELECT 1 FROM entries e WHERE e.h=voice.h AND e.id=voice.eid)", (old,)).rowcount
+        self.conn.commit()
+        self.voice_sweep()
+        have = {r["file"] for r in self.conn.execute("SELECT file FROM voice").fetchall()}
+        for p in self.voice_dir.glob("??/*"):
+            try:
+                if p.suffix == ".orph":
+                    if p.stem in have:
+                        p.rename(p.with_suffix(""))
+                    elif p.stat().st_mtime < old:
+                        p.unlink()
+                elif p.name not in have and p.stat().st_mtime < time.time() - 86400:   # сутки: файл мог только что лечь
+                    q = p.with_suffix(".orph")
+                    p.rename(q)
+                    os.utime(q)
+            except OSError:
+                continue
+        return n
 
     # --- язык интерфейса и сообщений бота (ru/uk); None — ещё не выбран
     def get_lang(self, uid: int) -> str | None:

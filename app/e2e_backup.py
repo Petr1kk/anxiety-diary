@@ -48,6 +48,9 @@ def main(argv: list[str]) -> int:
         print("Для restore нужен --user N")
         return 2
     print(f"возвращено записей в старый формат: {db.backup_restore(user)}")
+    n = db.conn.execute("SELECT COUNT(*) FROM voice WHERE h=? AND fmt=2", (user,)).fetchone()[0]
+    if n:
+        print(f"звук {n} диктовок остаётся на сервере, но зашифрован ключом телефона: в старом формате он не проиграется")
     return 0
 
 

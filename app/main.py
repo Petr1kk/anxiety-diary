@@ -28,7 +28,7 @@ from aiogram.types import (ErrorEvent, BufferedInputFile, CallbackQuery, InlineK
 from aiohttp import ClientConnectorError, ConnectionTimeoutError, web
 
 from auth import validate_init_data
-from db import DB
+from db import DB, VOICE_USER_MAX, VoiceFull
 import transcribe
 import uk_bot
 import patchnote
@@ -765,7 +765,7 @@ async def api_state(request):
           "trash_days": u["trash_days"], "trash": db.trash_count(uid),
           "trusted": (db.get_trusted(uid) or {}).get("name"),
           "invite": bool(u["invite"] and (u["invite_exp"] or 0) > time.time()),
-          "shares": [share_view(x) for x in db.list_shares(uid)]}
+          "shares": [share_view(x) for x in db.list_shares(uid)], "audio": db.voice_list(uid)}
     if u["e2e"]:
         # записи — шифротекст клиента; legacy — то, что бот успел записать по-старому (клиент перешифрует)
         st.update(db.e2e_keys(uid), e2e=True, legacy=st["entries"], entries=db.list_blobs(uid), inbox=db.inbox_list(uid))
@@ -1658,9 +1658,10 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 
 
 # ---- Диктовка из мини-аппа. Расшифровка идёт отдельной задачей и не зависит от соединения: приложение можно
-# закрыть, а потом забрать текст по тому же id. Звук и текст живут ТОЛЬКО в памяти процесса — ни диск, ни база,
+# закрыть, а потом забрать текст по тому же id. Здесь звук и текст живут ТОЛЬКО в памяти процесса — ни диск, ни база,
 # ни журнал их не видят (важно для E2E). Звук выбрасываем сразу после расшифровки, текст — когда приложение
 # подтвердило получение (DELETE) или через VOICE_TTL. Сервер перезапустился → 404 → телефон присылает звук ещё раз.
+# Хранение звука — отдельно (api_audio_* ниже): его присылает телефон, когда текст уже вставлен.
 VOICE_TTL = 6 * 3600
 VOICE_MAX_FILE = 15 * 1024 * 1024
 VOICE_MAX_TOTAL = 60 * 1024 * 1024  # весь звук, который ждёт расшифровки, у всех вместе
@@ -1755,6 +1756,92 @@ async def api_dictation_done(request):
     """Приложение сохранило текст (или человек отказался) — забываем его."""
     voice_drop(request["uid"], request.match_info["id"])
     return web.json_response({"ok": True})
+
+
+# ---- Звук диктовок: хранение и прослушивание в дневнике. Не /api/voice/ — тот пересылает голосовые из чата.
+# Всё только по h(uid): чужой и несуществующий id неотличимы (404). Наружу (специалист, ссылки, отчёты) не отдаётся.
+AUDIO_MIME = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/aac"}
+AUDIO_NOW: dict[int, int] = {}   # uid → сколько его загрузок сейчас в памяти
+AUDIO_TOTAL = 8
+
+
+def _int(v, top: int) -> int:
+    return min(int(v), top) if v and v.isascii() and v.isdigit() else 0
+
+
+async def api_audio_put(request):
+    """Тело — байты звука (у E2E — уже шифротекст). Повтор с тем же id безопасен: отвечаем так же, второй файл не заводим.
+    У перешедшего на E2E тот же запрос меняет старый, зашифрованный сервером звук на шифротекст телефона."""
+    uid, vid, q = request["uid"], request.match_info["id"], request.query
+    if not VOICE_ID.fullmatch(vid):
+        raise web.HTTPBadRequest(text="bad id")
+    eid, fmt = valid_id(q.get("eid", "")), 2 if q.get("fmt") == "2" else 1
+    mime = q.get("mime", "").split(";")[0].strip().lower()
+    if mime not in AUDIO_MIME:
+        raise web.HTTPBadRequest(text="bad mime")
+    if db.is_e2e(uid) != (fmt == 2):
+        return web.json_response({"error": "format"}, status=409)
+    if (request.content_length or 0) > VOICE_MAX_FILE + 64:
+        return web.json_response({"error": "too_big"}, status=413)
+    old = db.voice_meta(uid, vid)
+    if old and old["fmt"] == fmt:
+        return web.json_response({"ok": True})
+    if not old and q.get("re"):   # перешифровка звука, который тем временем удалили, — не воскрешать
+        raise web.HTTPNotFound(text="not found")
+    if AUDIO_NOW.get(uid, 0) >= 2 or sum(AUDIO_NOW.values()) >= AUDIO_TOTAL:
+        raise web.HTTPTooManyRequests(text="busy", headers={"Retry-After": "15"})
+    AUDIO_NOW[uid] = AUDIO_NOW.get(uid, 0) + 1
+    try:
+        data = await request.read()   # обрыв посередине — исключение, на диск ничего не попало
+        if len(data) > VOICE_MAX_FILE + 64:
+            return web.json_response({"error": "too_big"}, status=413)
+        if len(data) < 30 or (fmt == 2 and data[0] != 2):
+            raise web.HTTPBadRequest(text="bad audio")
+        if not old:
+            db.voice_room(uid, len(data))
+        file, size = await asyncio.to_thread(db.voice_write, uid, vid, fmt, data)
+    except ConnectionResetError:   # связь пропала посреди загрузки: телефон пришлёт ещё раз
+        return web.Response(status=400)
+    except VoiceFull:
+        return web.json_response({"error": "full", "max_mb": VOICE_USER_MAX // 1024 // 1024}, status=413)
+    finally:
+        AUDIO_NOW[uid] -= 1
+        if not AUDIO_NOW[uid]:
+            del AUDIO_NOW[uid]
+    if db.is_e2e(uid) != (fmt == 2):   # пока писали, человек перешёл на E2E
+        db.voice_drop_file(file)
+        return web.json_response({"error": "format"}, status=409)
+    if old:
+        done = db.voice_reseal(uid, vid, file, size)
+    else:
+        done = db.voice_add(uid, vid, eid, fmt, file, size, mime, _int(q.get("dur"), 86400),
+                            _int(q.get("at"), 10 ** 14) or int(time.time() * 1000))
+    if not done:
+        db.voice_drop_file(file)   # такой же прислали параллельно
+        if not db.voice_meta(uid, vid):
+            raise web.HTTPNotFound(text="not found")   # перешифровывали, а звук тем временем удалили
+    return web.json_response({"ok": True})
+
+
+async def api_audio_get(request):
+    uid, vid = request["uid"], request.match_info["id"]
+    meta = db.voice_meta(uid, vid)
+    data = await asyncio.to_thread(db.voice_read, uid, vid, meta) if meta else None
+    if data is None:
+        raise web.HTTPNotFound(text="not found")
+    return web.Response(body=data, content_type="application/octet-stream", headers={
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Audio-Fmt": str(meta["fmt"])})
+
+
+async def api_audio_delete(request):
+    if not db.voice_delete(request["uid"], request.match_info["id"]):
+        raise web.HTTPNotFound(text="not found")
+    return web.json_response({"ok": True})
+
+
+async def api_audio_keep(request):
+    """Телефон: у меня есть незаконченная новая запись с этим id — её звук не брошен."""
+    return web.json_response({"ok": True, "n": db.voice_touch(request["uid"], valid_id(request.match_info["eid"]))})
 
 
 async def api_lang_get(request):
@@ -1904,6 +1991,10 @@ def make_app() -> web.Application:
     app.router.add_post("/api/transcribe", api_transcribe)
     app.router.add_get("/api/dictation/{id}", api_dictation_get)
     app.router.add_delete("/api/dictation/{id}", api_dictation_done)
+    app.router.add_put("/api/audio/{id}", api_audio_put)
+    app.router.add_get("/api/audio/{id}", api_audio_get)
+    app.router.add_delete("/api/audio/{id}", api_audio_delete)
+    app.router.add_post("/api/audio-keep/{eid}", api_audio_keep)
     app.router.add_post("/api/pin/recover", api_pin_recover)
     app.router.add_post("/api/trust/invite", api_trust_invite)
     app.router.add_delete("/api/trust", api_trust_delete)
@@ -1939,6 +2030,9 @@ async def check_reminders():
         n = db.purge_trash()
         if n:
             log.info("purged %d entries from trash", n)
+        n = db.voice_clean()  # звук брошенных черновиков
+        if n:
+            log.info("purged %d draft voices", n)
         n = db.purge_links()  # просроченные/отозванные ссылки для браузера: стираем снимок
         if n:
             log.info("purged %d browser links", n)

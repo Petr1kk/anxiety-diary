@@ -91,6 +91,15 @@ textarea{min-height:52px}textarea:focus,input:focus{border-color:var(--g);outlin
 .vlist{display:grid;gap:8px;margin-top:8px}
 .vitem{display:flex;gap:8px;align-items:center}.vitem audio{flex:1;height:40px}
 .vitem button{min-height:40px}
+.audl{margin:8px 0 10px}
+.aud{display:flex;gap:10px;align-items:center;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+.aud .amid{flex:1;min-width:0}.aud .amid .note{display:block;font-size:12px;font-variant-numeric:tabular-nums}.aud .amid .note span{display:inline}
+.aud input[type=range]{display:block;width:100%;height:26px;margin:0;padding:0;border:0;background:none;accent-color:var(--g)}
+.aud button{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;font:inherit;cursor:pointer}
+.aud .aplay{background:var(--g);color:var(--gi);font-size:15px;line-height:1}
+.aud .adel{background:none;color:var(--mut);font-size:17px}
+.aud .aerr{display:block;font-size:13px;line-height:1.3}
+.e .aud{margin-left:-56px;margin-right:-48px}
 .chip.add{border-style:dashed;color:var(--g);font-weight:600}
 .qrow{display:flex;gap:6px;margin-bottom:6px}.qrow input{flex:1;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;font-size:16px;min-height:42px}
 .qrow button{min-width:44px;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-weight:700}
@@ -123,7 +132,7 @@ h2{font-size:20px;margin:34px 0 12px;font-weight:800}
 .e .act{display:flex;gap:8px;margin-top:10px}.e .act button{min-height:40px;font-size:13px}
 .empty{color:var(--mut);text-align:center;padding:30px 10px;border:1.5px dashed var(--line);border-radius:14px}
 .note{font-size:13px;color:var(--mut)}
-#confirm{position:fixed;inset:auto 12px 12px;max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 20px 50px -10px rgba(0,0,0,.5);display:none;z-index:9}
+#confirm{position:fixed;inset:auto 12px 12px;max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 20px 50px -10px rgba(0,0,0,.5);display:none;z-index:15}
 #confirm.on{display:block}
 </style>
 <style>
@@ -530,6 +539,7 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
 <div id="evt" role="dialog" aria-modal="true" aria-labelledby="evH"><div class="fin-in">
   <div class="evtop"><div><h2 id="evH">Событие</h2><p class="note" id="evSub"></p></div><span class="evlv" id="evLv"></span></div>
   <ol class="tl" id="evTl"></ol>
+  <div id="evAud"></div>
   <div class="evadd">
     <b>Дописать</b>
     <div class="evk" id="evK"></div>
@@ -563,7 +573,7 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
 </style>
 <div id="recM" role="dialog" aria-modal="true" aria-labelledby="recH"><div class="fin-in" style="text-align:center">
   <h2 id="recH">Говори</h2>
-  <p class="note" id="recSt" aria-live="polite">Нажми на кнопку и говори. Звук хранится на телефоне, только пока не станет текстом.</p>
+  <p class="note" id="recSt" aria-live="polite">Нажми на кнопку и говори. Звук и текст сохранятся в записи.</p>
   <button type="button" id="recBtn" aria-label="Начать запись"><span></span></button>
   <div id="recT">0:00</div>
   <div id="recBusy" role="status" hidden><span class="rspin" aria-hidden="true"></span><span>Идёт расшифровка…</span></div>
@@ -600,19 +610,21 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
 <script>
 /* Запись голоса в приложении → расшифровка на сервере → текст с пометкой.
    Звук по кускам пишется в IndexedDB телефона и лежит там, пока текст не окажется в записи (или человек не откажется).
+   Потом тот же звук ждёт в очереди (u:"^…", чтобы старая версия приложения его не трогала): pump() кладёт его на сервер
+   к той же записи, и только после подтверждения копия на телефоне стирается. Слушать — плеер AUD ниже.
    Приложение закрыли — при следующем открытии resume() забирает готовый текст или присылает звук серверу ещё раз.
    Плашка #recP одна: в форме стоит над «очистить форму», на других экранах — под шапкой.
    Проценты примерные: растут плавно и стоят на ~93%, пока не ответит сервер. */
 {
   const $=id=>document.getElementById(id),tg=window.Telegram&&Telegram.WebApp;
-  let rec=null,chunks=[],stream=null,tick=0,cb=null,busy=false,curId=null,nid="",wake=null;
+  let rec=null,chunks=[],stream=null,tick=0,cb=null,busy=false,curId=null,curTs=0,wake=null;
   // cb — куда вставить текст: {k:"form"|"evt",e:id записи или null — новая}
   let job=null; // {id,t,blob,text,put,again,state:"busy"|"err",msg,retry:"send"|"rec",pct,timer}
   const MAX=300,TOP=93;
   const fmtT=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
   const flash=t=>{const a=window.__app;if(a&&a.flash)a.flash(t)};
   const isOpen=()=>$("recM").classList.contains("on");
-  const IDLE="Нажми на кнопку и говори. Звук хранится на телефоне, только пока не станет текстом.";
+  const IDLE="Нажми на кнопку и говори. Звук и текст сохранятся в записи.";
   const uid=()=>{try{return String(JSON.parse(new URLSearchParams(tg.initData).get("user")).id)}catch(e){return""}};
   // --- звук на телефоне: v — записи {id,u,t,mime,ts,text?,put?,bad?}, c — куски [id,n] (ArrayBuffer: Blob в iOS ненадёжен)
   let dbp=null,wr=Promise.resolve();const dead=new Set();
@@ -626,7 +638,32 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
   const keep=v=>later(()=>dead.has(v.id)?0:tx(s=>s.put(v)));
   const patch=(id,o)=>later(()=>tx(s=>{s.get(id).onsuccess=ev=>{const v=ev.target.result;if(v&&!dead.has(id))s.put({...v,...o})}}));
   const kill=id=>{dead.add(id);return later(()=>tx((s,c)=>{s.delete(id);c.delete(range(id))}))};
-  const forget=id=>{kill(id);const a=window.__app;if(a)a.api("DELETE","/api/dictation/"+id).catch(()=>{})};
+  const drops=id=>{const a=window.__app;if(a)a.api("DELETE","/api/dictation/"+id).catch(()=>{})};  // сервер забывает текст диктовки
+  const forget=id=>{kill(id);drops(id)};
+  // --- очередь на сохранение звука
+  const q=new Map(),skip=new Set();let pumping=null,pumpT=0,full=false,hold=false;   // q: id → {id,eid,at,dur,mime,blob?}
+  const kick=ms=>{clearTimeout(pumpT);pumpT=setTimeout(pump,ms)};
+  const partsOf=async x=>{if(x.blob&&x.blob.size)return x.blob;await wr;
+    return new Blob(await tx((s,c)=>c.getAll(range(x.id))),{type:x.mime})};
+  async function store(j,to){const x={id:j.id,eid:to.eid,at:j.ts||Date.now(),dur:j.dur||0,mime:j.mime||j.blob.type||"audio/webm",blob:j.blob};q.set(j.id,x);
+    drops(j.id);window.__app.audPaint();
+    await later(()=>tx(s=>{s.get(j.id).onsuccess=ev=>{const v=ev.target.result;
+      if(v&&!dead.has(j.id))s.put({...v,u:"^"+uid(),eid:x.eid,at:x.at,dur:x.dur,mime:x.mime,text:""})}}));   // текст уже в записи — тут не держим
+    kick(0)}
+  function pump(){if(!pumping)pumping=pump1().catch(()=>kick(30000)).finally(()=>{pumping=null});return pumping}
+  async function pump1(){const a=window.__app;if(!q.size||hold)return;if(!a||!a.online){kick(3000);return}
+    for(const x of [...q.values()]){if(hold)return;if(skip.has(x.id)||x.bad)continue;
+      const b=await partsOf(x);if(skip.has(x.id))continue;
+      if(!b.size){q.delete(x.id);await kill(x.id);a.audPaint();continue}
+      try{await a.audPut(x,await b.arrayBuffer())}
+      catch(e){if(e.body&&e.body.error==="full"){if(!full)a.flash("Место для звука закончилось. Текст сохранён, а звук остался на этом телефоне.");full=true;a.audPaint();return}
+        if(e.status===400||e.status===413){x.bad=true;continue}   // сервер не примет никогда — оставляем на телефоне
+        throw e}
+      full=false;q.delete(x.id);await kill(x.id);a.audPaint()}}
+  async function queue(){try{await wr;const me="^"+uid();
+      (await tx(s=>s.getAll())).forEach(v=>{if(v.u===me&&!dead.has(v.id)&&!q.has(v.id))q.set(v.id,{id:v.id,eid:v.eid,at:v.at,dur:v.dur,mime:v.mime})})}catch(e){}
+    if(q.size){window.__app.audPaint();kick(0)}}
+  window.addEventListener("online",()=>kick(500));
   // --- окно и плашка
   function stopStream(){try{stream&&stream.getTracks().forEach(t=>{t.onended=null;t.stop()})}catch(e){}stream=null;clearInterval(tick)}
   // Окно: показать состояние текущей расшифровки (или обычное «готов к записи»)
@@ -655,7 +692,7 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
     $("recM").classList.remove("on");paintP()}       // расшифровка (если идёт) продолжается — видна плашка
   function open(target){
     if(job){$("recP").hidden=true;$("recM").classList.add("on");paint();return} // уже идёт расшифровка — показать её
-    cb=target;chunks=[];$("recT").textContent="0:00";$("recSt").textContent=IDLE;
+    window.__app.audStop();cb=target;chunks=[];$("recT").textContent="0:00";$("recSt").textContent=IDLE;
     $("recDone").disabled=true;$("recM").classList.add("on");paintM()}
   async function start(){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){noMic();return}
@@ -664,9 +701,9 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
     stream=st;
     const types=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"];
     const type=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
-    const mine=rec=new MediaRecorder(stream,type?{mimeType:type}:undefined);chunks=[];
+    const mine=rec=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),audioBitsPerSecond:32000});chunks=[];curTs=Date.now();
     const id=curId="d"+Date.now().toString(36)+Array.from(crypto.getRandomValues(new Uint8Array(9)),x=>x.toString(36)).join("");let n=0;
-    keep({id,u:uid(),t:cb,mime:mine.mimeType||type||"audio/webm",ts:Date.now()});
+    keep({id,u:uid(),t:cb,mime:mine.mimeType||type||"audio/webm",ts:curTs});
     mine.ondataavailable=e=>{if(!e.data||!e.data.size)return;chunks.push(e.data);const k=n++,b=e.data.arrayBuffer();
       later(async()=>{const a=await b;if(!dead.has(id))await tx((s,c)=>c.put(a,[id,k]))})};
     mine.onstop=send;mine.start(1000);const t0=Date.now();
@@ -678,7 +715,8 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
   function finish(){if(rec&&rec.state==="recording"){busy=true;rec.stop()}stopStream()}
   function send(){
     const blob=new Blob(chunks,{type:(rec&&rec.mimeType)||"audio/webm"}),id=curId;stopStream();rec=null;curId=null;busy=false;
-    job={id,t:cb,blob,state:"busy",pct:0,timer:0};run()}
+    const dur=Math.max(1,chunks.length);chunks=[];   // куски по секунде
+    job={id,t:cb,blob,ts:curTs,dur,mime:blob.type,state:"busy",pct:0,timer:0};run()}
   // --- сервер: отдать звук и дождаться текста. Сначала спрашиваем готовый; 404 — сервер не помнит, шлём звук
   const nap=ms=>new Promise(r=>{wake=r;setTimeout(r,ms)});
   async function ask(j){
@@ -697,18 +735,18 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
     j.state="busy";j.pct=0;j.ask=false;clearInterval(j.timer);
     j.timer=setInterval(()=>{j.pct+=(TOP-j.pct)*.06;if(job===j)paintP()},300);
     paint();
-    let msg="",retry="send";
+    let msg="",retry="send",to=null;
     try{
       if(!j.text){const r=await ask(j);if(job!==j){clearInterval(j.timer);return}   // задачу уже закрыли
         if(r.text)j.text=r.text;else{msg="Не удалось разобрать речь. Попробуй ещё раз чуть громче.";retry="rec"}}
       // put ставим ДО вставки: если приложение закроют посередине, при повторе проверим, нет ли уже этого текста
-      if(j.text){const was=!!j.put;j.put=true;await patch(j.id,{text:j.text,put:true});await window.__app.putVoice(()=>j.t,j.text,was)}}
+      if(j.text){const was=!!j.put;j.put=true;await patch(j.id,{text:j.text,put:true});to=await window.__app.putVoice(()=>j.t,j.text,was)}}
     catch(e){msg=e.status===503?"Расшифровка на сервере сейчас выключена. Попробуй позже.":e.status===413?"Запись слишком длинная. Запиши покороче."
         :e.status===429?"Сервер занят. Запись сохранена, нажми «Повторить» через минуту.":"Не получилось расшифровать — похоже, пропал интернет. Запись сохранена, нажми «Повторить».";
       if(e.status===413)retry="rec"}
     clearInterval(j.timer);if(job!==j)return;
     if(msg){j.state="err";j.msg=msg;j.retry=retry;if(retry==="rec")patch(j.id,{bad:msg});paint();return}
-    job=null;forget(j.id);
+    job=null;if(to&&to.eid&&!dead.has(j.id))store(j,to);else forget(j.id);
     if(isOpen())$("recM").classList.remove("on");
     else{const p=$("recP");p.hidden=false;p.classList.remove("err");p.classList.add("ok");$("recPT").textContent="Готово · 100%";$("recPR").hidden=true;$("recPX").hidden=true}
     setTimeout(()=>{if(!job){$("recP").hidden=true;$("recP").classList.remove("ok")}resume()},2200)}
@@ -720,11 +758,11 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
     try{await wr;
       const L=(await tx(s=>s.getAll())).filter(x=>x.u===uid()&&x.id!==curId&&!dead.has(x.id)).sort((a,b)=>!!a.bad-!!b.bad||a.ts-b.ts);
       v=L[0];if(!v)return;
-      if(!v.text)parts=await tx((s,c)=>c.getAll(range(v.id)))}
+      parts=await tx((s,c)=>c.getAll(range(v.id)))}
     catch(e){return}
     if(job||rec||busy||isOpen())return;
     if(!v.text&&!parts.length){await kill(v.id);return resume()}   // закрыли, не успев ничего сказать
-    job={id:v.id,t:v.t,blob:new Blob(parts,{type:v.mime}),text:v.text,put:v.put,again:true,state:"busy",pct:0,timer:0};
+    job={id:v.id,t:v.t,ts:v.ts,dur:parts.length,mime:v.mime,blob:new Blob(parts,{type:v.mime}),text:v.text,put:v.put,again:true,state:"busy",pct:0,timer:0};
     if(v.bad){job.state="err";job.msg=v.bad;job.retry="rec";paint()}else run()}
   function retryJob(){
     if(!job)return;
@@ -742,12 +780,18 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
     if(!document.hidden){wake&&wake();return}
     try{rec&&rec.state==="recording"&&rec.requestData()}catch(e){}});   // сворачивают — дописать последний кусок
   window.__dictate=open;
-  window.__voice={place:paintP,resume,
+  window.__voice={place:paintP,resume(){queue();return resume()},
+    // звук, который ещё не на сервере
+    waiting:()=>[...q.values()].filter(x=>!skip.has(x.id)).map(x=>({id:x.id,eid:x.eid,at:x.at,dur:x.dur,mime:x.mime,wait:full||x.bad?"full":"yes"})),
+    blob:id=>q.has(id)?partsOf(q.get(id)):null,
+    // удалить звук: придержать загрузку, стереть на сервере, потом на телефоне. Не вышло на сервере — ничего не теряем
+    async del(id,f){skip.add(id);try{if(pumping)await pumping;await f();if(q.delete(id))await kill(id);full=false;kick(500)}catch(e){skip.delete(id);kick(5000);throw e}},
     // новую запись сохранили — её диктовка теперь принадлежит сохранённой
     moved(id){const f=t=>t.k==="form"&&!t.e?{...t,e:id}:t;if(job)job.t=f(job.t);const u=uid();
       later(()=>tx(s=>{s.getAll().onsuccess=ev=>ev.target.result.forEach(v=>{if(v.u===u&&f(v.t)!==v.t&&!dead.has(v.id))s.put({...v,t:f(v.t)})})}))},
-    // «Удалить всё»
-    wipe(){if(isOpen())close();if(job)dead.add(job.id);drop();return later(()=>tx((s,c)=>{s.clear();c.clear()}))}};
+    // «Удалить всё»: сначала остановить загрузку, чтобы звук не лёг на сервер после удаления
+    async hold(on){hold=on;if(on&&pumping)await pumping;if(!on)kick(500)},
+    wipe(){if(isOpen())close();if(job)dead.add(job.id);drop();q.forEach((x,id)=>{skip.add(id);dead.add(id)});q.clear();return later(()=>tx((s,c)=>{s.clear();c.clear()}))}};
   // «Надиктовать» в форме: текст с пометкой — в комментарий
   document.addEventListener("click",ev=>{if(ev.target.closest("[data-dict]"))open({k:"form",e:window.__app.editId})});
 }
@@ -924,14 +968,86 @@ $("tBtn").onclick=()=>{const on=$("dtBox").classList.toggle("on");$("dt").value=
 $("dt").oninput=()=>{const t=new Date($("dt").value).getTime();if(isNaN(t))return;if(editId)editTs=t;else customTs=t;showTime();draftSoon()};
 $("tNow").onclick=()=>{if(editId)editTs=Date.now();else customTs=null;$("dtBox").classList.remove("on");showTime();draftSoon()};
 
+/* Звук диктовок. Записи о нём не знают: привязка — aud[].eid (id записи). Новая запись получает id заранее (ad_nid),
+   поэтому звук черновика уже лежит у нужного id, когда её сохранят. fmt 2 — шифротекст этого устройства (E2E), 1 — сервера. */
+let aud=[];const audNew=new Map(),audGone=new Set(),stRaw=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}};
+const newId=t=>"e"+(t||Date.now()).toString(36)+Math.random().toString(36).slice(2,8);
+function draftId(){let n=stRaw("ad_nid")||draftId.mem;if(!n){n=draftId.mem=newId();try{localStorage.setItem("ad_nid",n)}catch(e){}}return n}
+function dropDraftId(){draftId.mem="";try{localStorage.removeItem("ad_nid")}catch(e){}}
+async function audApi(method,path,body){const r=await fetch(path,{method,body,headers:{"X-Telegram-Init-Data":INIT,"X-Pin-Token":pinTok,...(body?{"Content-Type":"application/octet-stream"}:{})}});
+  if(r.status===423){showLock("unlock");throw new Error("locked")}
+  if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;try{e.body=await r.json()}catch(_){}throw e}return r}
+async function audPut(x,buf,re){const two=e2eOn;if(two&&!dek)throw new Error("nokey");
+  const body=two?await E.encBin(dek,buf,E.voiceAad(x.id)):buf,m=(x.mime||"audio/webm").split(";")[0];
+  await audApi("PUT",`/api/audio/${x.id}?`+new URLSearchParams({eid:x.eid,dur:x.dur||0,at:x.at||0,mime:m,fmt:two?2:1,...(re?{re:1}:{})}),body);
+  if(audGone.has(x.id))return;const o={id:x.id,eid:x.eid,fmt:two?2:1,mime:m,dur:x.dur,at:x.at};audNew.set(x.id,o);aud=[...aud.filter(y=>y.id!==x.id),o]}
+async function audGet(id){const w=await window.__voice.blob(id);if(w)return w;const m=aud.find(x=>x.id===id)||{},r=await audApi("GET","/api/audio/"+id);
+  let b=await r.arrayBuffer();if(r.headers.get("X-Audio-Fmt")==="2"){if(!dek)throw new Error("nokey");b=await E.decBin(dek,b,E.voiceAad(id))}
+  return new Blob([b],{type:m.mime||"audio/webm"})}
+function audState(st){const L=(st.audio||[]).filter(x=>!audGone.has(x.id));L.forEach(x=>audNew.delete(x.id));aud=[...L,...audNew.values()];
+  const n=stRaw("ad_nid"),d=stGet("ad_draft");   // черновик ещё жив — его звук не брошен
+  if(n&&d&&!formEmpty(d)&&aud.some(x=>x.eid===n)&&!audState.k){audState.k=1;api("POST","/api/audio-keep/"+n).catch(()=>{audState.k=0})}
+  if(e2eOn&&dek)audSeal()}
+// включили E2E: звук, зашифрованный сервером, забираем, шифруем здесь и меняем на месте. Оборвалось — продолжим при следующем открытии
+let sealing=false;
+async function audSeal(){if(sealing)return;sealing=true;
+  try{for(const x of aud.filter(x=>x.fmt===1)){if(audGone.has(x.id))continue;try{await audPut(x,await(await audApi("GET","/api/audio/"+x.id)).arrayBuffer(),true)}catch(e){if(e.status!==404)throw e}}}catch(e){}
+  sealing=false}
+const audOf=eid=>{if(!eid)return[];const w=window.__voice?window.__voice.waiting():[],has=new Set(aud.map(x=>x.id));
+  return[...aud,...w.filter(x=>!has.has(x.id))].filter(x=>x.eid===eid).sort((a,b)=>a.at-b.at)};
+const mmss=s=>Math.floor(s/60)+":"+pad(Math.floor(s%60));
+const PL={id:null,el:null,url:"",busy:false,ended:false,err:"",drag:false};
+const SIL="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
+function audHtml(eid){const L=audOf(eid);if(!L.length)return"";
+  return `<div class="audl"><div class="note">🎧 Звук диктовки</div>${L.map(x=>`<div class="aud" data-aud="${esc(x.id)}" data-d="${x.dur||1}"><button type="button" class="aplay" data-ap aria-label="Слушать">▶</button><div class="amid"><input type="range" min="0" max="${x.dur||1}" step="0.1" value="0" aria-label="Перемотка"><span class="note"><span class="atm">${mmss(x.dur||0)}</span> · ${esc(hm(x.at))}${x.wait?` · <span>${x.wait==="full"?"только на этом телефоне":"сохраняется…"}</span>`:""}</span><span class="aerr" role="alert"></span></div><button type="button" class="adel" data-ad aria-label="Удалить звук">🗑</button></div>`).join("")}</div>`}
+function audSync(){document.querySelectorAll("[data-aud]").forEach(d=>{const me=d.dataset.aud===PL.id,el=PL.el,D=+d.dataset.d,on=me&&!!el&&!PL.busy&&!el.paused,t=me&&el&&PL.url?Math.min(el.currentTime,D):0;
+    const b=d.querySelector("[data-ap]"),lab=on?"Пауза":"Слушать",r=d.querySelector("input"),er=me?PL.err:"";
+    b.textContent=me&&PL.busy?"…":on?"❚❚":"▶";b.setAttribute("aria-label",lab);if(!(me&&PL.drag))r.value=t;
+    d.querySelector(".atm").textContent=t?mmss(t)+" / "+mmss(D):mmss(D);d.querySelector(".aerr").textContent=er})}
+// перерисовать плееры на всех экранах, не трогая остальное
+function audPaint(){renderVoices();render();window.__evPaint&&window.__evPaint();audSync()}
+function audStop(){if(PL.el){PL.el.pause();PL.el.removeAttribute("src");PL.el.load()}if(PL.url)URL.revokeObjectURL(PL.url);PL.url="";PL.id=null;PL.busy=false;PL.err="";PL.drag=PL.seek=false;PL.at=0;audSync()}
+function audEl(){if(PL.el)return PL.el;const el=PL.el=new Audio();el.preload="auto";
+  ["play","pause","ended"].forEach(n=>el.addEventListener(n,audSync));
+  el.addEventListener("timeupdate",()=>{if(!PL.url)return;
+    if(!document.hidden&&![...document.querySelectorAll("[data-aud]")].some(d=>d.dataset.aud===PL.id&&d.getClientRects().length)){el.pause();return}   // ушли с экрана — не играем без кнопки паузы
+    audSync()});
+  el.addEventListener("ended",()=>{if(PL.seek)return;el.currentTime=0;audSync()});
+  el.addEventListener("error",()=>{if(PL.url&&el.src===PL.url)audFail({name:"NotSupportedError"})});return el}
+function audFail(e){PL.busy=false;PL.err=e.status===404?"Звук не найден — возможно, его уже удалили.":e.name==="NotAllowedError"?"Готово, нажми ▶ ещё раз.":e.name==="NotSupportedError"||e.name==="EncodingError"?"Этот телефон не умеет играть такой звук. Текст записи на месте.":e.name==="OperationError"?"Не получилось расшифровать звук.":"Не получилось загрузить звук. Проверь интернет и попробуй ещё раз.";audSync()}
+async function audPlay(id){const el=audEl();
+  if(PL.id===id&&PL.url&&!el.error){PL.err="";if(el.paused)el.play().catch(audFail);else el.pause();return}
+  if(PL.id===id&&PL.busy)return;
+  audStop();PL.id=id;PL.busy=true;
+  el.src=SIL;el.play().catch(()=>{});   // iPhone разрешает звук только прямо из нажатия — «будим» плеер, пока грузим
+  audSync();let b;try{b=await audGet(id)}catch(e){if(PL.id===id)audFail(e);return}
+  if(PL.id!==id)return;PL.url=URL.createObjectURL(b);PL.busy=false;el.src=PL.url;
+  if(PL.at){const t=PL.at;PL.at=0;el.addEventListener("loadedmetadata",()=>audSeek(t),{once:true})}
+  el.play().then(audSync).catch(e=>{if(PL.id===id&&e.name!=="AbortError")audFail(e)})}
+// у записей с телефона длина в файле часто не указана — тогда браузер узнаёт её, прыгнув в конец
+function audSeek(t){const el=PL.el,id=PL.id;if(el.duration!==Infinity){el.currentTime=t;return}
+  const go=!el.paused||PL.seek;PL.seek=true;let n=0;
+  const f=()=>{if(n++)return;el.removeEventListener("durationchange",f);if(PL.id!==id)return;el.currentTime=t;
+    setTimeout(()=>{if(PL.id!==id)return;PL.seek=false;if(go)el.play().catch(audFail);audSync()},150)};
+  el.addEventListener("durationchange",f);setTimeout(f,1500);el.currentTime=1e7}
+document.addEventListener("click",ev=>{const d=ev.target.closest("[data-aud]");if(!d)return;const id=d.dataset.aud;
+  if(ev.target.closest("[data-ap]"))audPlay(id);
+  else if(ev.target.closest("[data-ad]"))trAsk("Удалить звук? Текст останется.",async()=>{if(PL.id===id)audStop();
+    try{await window.__voice.del(id,()=>audApi("DELETE","/api/audio/"+id).catch(e=>{if(e.status!==404)throw e}));audGone.add(id);audNew.delete(id);aud=aud.filter(x=>x.id!==id);audPaint();flash("Звук удалён")}
+    catch(e){flash("Не получилось удалить звук")}})});
+// перемотка: перехватываем до формы, чтобы ползунок не считался правкой записи
+["input","change"].forEach(n=>document.addEventListener(n,ev=>{const d=ev.target.closest&&ev.target.closest("[data-aud]");if(!d)return;ev.stopPropagation();const t=+ev.target.value;
+  if(d.dataset.aud!==PL.id||!PL.url){if(n==="change"){audPlay(d.dataset.aud);PL.at=t}return}
+  PL.drag=n==="input";if(n==="input")d.querySelector(".atm").textContent=mmss(t)+" / "+mmss(+d.dataset.d);else audSeek(t)},true));
+
 const vdur=v=>v&&v.dur?` ${Math.floor(v.dur/60)}:${pad(v.dur%60)}`:"";
-function renderVoices(){$("vList").innerHTML=voices.map((v,i)=>`<div class="vitem"><span style="flex:1">🎤 Голосовая${esc(vdur(v))}</span><button type="button" class="ghost" data-vi="${i}">Убрать</button></div>`).join("")}
+function renderVoices(){$("vList").innerHTML=audHtml(editId||stRaw("ad_nid"))+voices.map((v,i)=>`<div class="vitem"><span style="flex:1">🎤 Голосовая${esc(vdur(v))}</span><button type="button" class="ghost" data-vi="${i}">Убрать</button></div>`).join("")}
 $("vList").onclick=e=>{const b=e.target.closest("[data-vi]");if(b){voices.splice(+b.dataset.vi,1);renderVoices();draft()}};
 
 function blankForm(){["sit","bodyT","th","helpT","note"].forEach(i=>$(i).value="");trig=[];needs=[];needOk=null;xsc=[];emo0=defEmo();$("emoPick0").hidden=true;if($("bFold"))$("bFold").open=false;sel={sit:[],body:[],th:[],help:[],note:[]};addK=null;editK=null;renderAllQA();setLevel(null);editId=null;editTs=null;customTs=null;voices=[];renderVoices();bmap=new Set();renderBM();$("dtBox").classList.remove("on");showTime();$("saveB").textContent="Сохранить и закрыть";$("openB").textContent="Ещё в процессе";updPv();if(cur==="rec")$("hTitle").textContent=TITLES.rec}
 // очистить форму: у правки — забыть только её черновик, черновик новой записи вернуть на место
 function resetForm(){clearTimeout(draftT);draftT=0;const id=editId;blankForm();
-  if(id){dropEdit(id);loadNew()}else try{localStorage.removeItem("ad_draft")}catch(e){}paintDr()}
+  if(id){dropEdit(id);loadNew()}else{dropDraftId();renderVoices();try{localStorage.removeItem("ad_draft")}catch(e){}}paintDr()}
 $("clearB").onclick=()=>{const ed=editId;resetForm();if(ed)flash("Правка отменена, запись осталась прежней")};
 
 function readForm(){const o={level,emo:emo0,scales:xsc.filter(x=>x.v!=null).map(x=>({e:x.e,v:x.v})),trig:[...trig],needs:[...needs],needOk:needs.length?needOk:null,voice:[...voices],bodyMap:[...bmap],sel:JSON.parse(JSON.stringify(sel))};for(const k in QK){o[QK[k][0]]=[...sel[k]];o[QK[k][1]]=$(TA[k]).value.trim()}return o}
@@ -961,7 +1077,7 @@ function flushDraft(){if(draftT){clearTimeout(draftT);draft()}}
 function loadNew(){const d=stGet("ad_draft");if(d){fillForm(d,true);customTs=d.ts||null;showTime()}}
 // какой была бы форма для записи e (саму форму не меняем)
 function formOf(e){const f=readForm();fillForm(e);const o={...readForm(),ts:e.ts};fillForm(f,true);return o}
-function startEdit(e){if(saving)return;flushDraft();const id=e.id;fillForm(e);editId=id;editTs=e.ts;edB=formNow();
+function startEdit(e){if(saving)return;flushDraft();const id=e.id;fillForm(e);editId=id;editTs=e.ts;edB=formNow();renderVoices();
   const s=getEdits()[id];if(s){const ch=!same(s.b,edB),f=ch?merge3(s.b,edB,s.d):s.d;fillForm(f,true);editTs=f.ts||e.ts;draft();
     flash(ch?"Запись с тех пор изменилась — добавили твою правку к новой версии":"Вернули незаконченную правку")}
   showTime();$("saveB").textContent=e.open?"Сохранить и подвести итог":"Сохранить изменения";$("openB").textContent=e.open?"Сохранить, ещё идёт":"Вернуть в процесс";go("rec")}
@@ -974,24 +1090,26 @@ $("drB").onclick=ev=>{const b=ev.target.closest("[data-dr]");if(!b)return;const 
   if(id){const x=getEdits()[id],n=stGet("ad_draft")||formNow();   // запись уже удалена — текст правки переносим в новую
     if(x){try{localStorage.setItem("ad_draft",JSON.stringify({...merge3({},n,x.d),ts:n.ts||null}))}catch(e){return}dropEdit(id);blankForm();loadNew();flash("Той записи уже нет — перенесли текст в новую")}}
   go("rec")};
+// Возвращает {eid} — к какой записи теперь относится диктовка (её звук ляжет туда же).
 // готовая расшифровка → в ту запись, для которой диктовали. was — вставка уже начиналась: проверить, нет ли текста на месте
 async function putVoice(tgt,text,was){while(saving)await saving;
   const t=tgt(),line="🎤 Расшифровка голосового: "+text,add=s=>{s=String(s||"").trim();return was&&s.includes(line)?s:s?s+"\n"+line:line};
   const e=t.e?entries.find(x=>x.id===t.e):null,full=()=>{throw new Error("storage")};
+  const at=()=>({eid:e?e.id:draftId()});
   if(t.k==="form"||!e){
     if((e?e.id:null)===editId){const n=$("note");n.value=add(n.value);n.dispatchEvent(new Event("input",{bubbles:true}));clearTimeout(draftT);if(!draft())full();
-      flash(cur==="rec"?"Расшифровка добавлена в комментарий":"Расшифровка добавлена в незаконченную запись");return}
+      flash(cur==="rec"?"Расшифровка добавлена в комментарий":"Расшифровка добавлена в незаконченную запись");return at()}
     const m=getEdits(),x=e?m[e.id]:null;
     if(x||!e){const d=x?x.d:stGet("ad_draft")||{sel:{}};d.note=add(d.note);
       try{if(x)setEdits(m);else localStorage.setItem("ad_draft",JSON.stringify(d))}catch(_){full()}
-      paintDr();flash("Расшифровка добавлена в незаконченную запись");return}}
+      paintDr();flash("Расшифровка добавлена в незаконченную запись");return at()}}
   // запись уже сохранена: дописываем в неё. Сразу и в память — чтобы соседнее сохранение не затёрло
   const rec={...e};delete rec.id;delete rec.saved;
-  if(t.k==="evt"&&e.open){const L=Array.isArray(e.log)?e.log:[];if(was&&L.some(x=>x.k==="voice"&&x.v===text))return;rec.log=[...L,{t:Date.now(),k:"voice",v:text}]}
-  else{rec.note=add(e.note);if(rec.note===e.note)return}
+  if(t.k==="evt"&&e.open){const L=Array.isArray(e.log)?e.log:[];if(was&&L.some(x=>x.k==="voice"&&x.v===text))return at();rec.log=[...L,{t:Date.now(),k:"voice",v:text}]}
+  else{rec.note=add(e.note);if(rec.note===e.note)return at()}
   const i=entries.indexOf(e),mine={...rec,id:e.id};entries[i]=mine;
   try{await saveRec(e.id,rec)}catch(er){const k=entries.indexOf(mine);if(k>=0)entries[k]=e;throw er}
-  window.__evPaint&&window.__evPaint();flash("Расшифровка добавлена в запись")}
+  window.__evPaint&&window.__evPaint();flash("Расшифровка добавлена в запись");return at()}
 // черновик сохраняем не на каждую букву, а через паузу; превью обновляем только у своего раздела
 let draftT=0,pvT=0;
 function draftSoon(){clearTimeout(draftT);draftT=setTimeout(draft,600)}
@@ -1024,7 +1142,7 @@ $("form").onsubmit=async ev=>{
   const finishAfter=mode==="close"&&base&&base.open;
   const e={...keep,...f,ts:editId?editTs:(customTs||Date.now()),open:mode==="open"||finishAfter};
   if(mode==="open"){delete e.endTs;delete e.levelEnd}
-  const id=editId||("e"+e.ts.toString(36)+Math.random().toString(36).slice(2,6));
+  const id=editId||draftId();   // id постоянный: повтор после сбоя не создаст вторую запись, а звук уже привязан к нему
   $("saveB").disabled=$("openB").disabled=true;let done;saving=new Promise(r=>done=r);
   try{
     await saveRec(id,e);if(!editId)window.__voice&&window.__voice.moved(id);
@@ -1053,11 +1171,11 @@ function render(){
   const groups=[];v.forEach(e=>{const k=dayKey(e.ts);let g=groups[groups.length-1];if(!g||g.k!==k){g={k,a:[]};groups.push(g)}g.a.push(e)});
   const today=dayKey(Date.now()),yest=dayKey(Date.now()-864e5);
   const card=e=>{const body=bodyOf(e),help=helpOf(e),sit=sitOf(e),th=thOf(e),nt=noteOf(e),tg=trigOf(e),nd=needOf(e),xs=(e.scales||[]).filter(x=>x&&x.v!=null);const tone=toneOf(e);
-    return `<article class="e t-${tone}" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(hm(e.ts))}${e.level!=null||xs.length?` · <span class="emt">${esc([e.level!=null?emoName(e.emo||"anx"):"",...xs.map(x=>emoName(x.e)+" "+x.v)].filter(Boolean).join(", "))}</span>`:""}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${tg?`<div><dt>Триггер: </dt><dd>${esc(tg)}</dd></div>`:""}${body?`<div><dt>Что чувствую в теле: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Мысли: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Что помогло / сделал: </dt><dd>${esc(help)}</dd></div>`:""}${nd?`<div><dt>Потребности: </dt><dd>${esc(nd)}</dd></div>`:""}${nt?`<div><dt>Комментарий: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Итог: </dt><dd>${esc(e.summary)}</dd></div>`:""}${window.__logHtml?window.__logHtml(e):""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосовая${esc(vdur(v))} — бот пришлёт её в чат послушать</button>${v.chat?`<span class="fromChat">💬 из чата, прикреплена к этой записи</span>`:""}`:"").join(" ")}</div><details class="km"><summary aria-label="Действия">⋮</summary><div class="kmm"><button class="ghost" data-a="edit" type="button">Изменить</button><button class="ghost" data-a="del" type="button">Удалить</button></div></details></article>`};
+    return `<article class="e t-${tone}" data-id="${esc(e.id)}"><div class="badge${e.level==null&&e.levelEnd==null?" no":""}${e.levelEnd!=null?" rng":""}" style="${(e.levelEnd??e.level)!=null?"background:"+col(e.levelEnd??e.level):""}">${esc(e.levelEnd!=null?(e.level??"–")+"→"+e.levelEnd:(e.level??"–"))}</div><div><div class="when">${esc(hm(e.ts))}${e.level!=null||xs.length?` · <span class="emt">${esc([e.level!=null?emoName(e.emo||"anx"):"",...xs.map(x=>emoName(x.e)+" "+x.v)].filter(Boolean).join(", "))}</span>`:""}${durStr(e)?` · <span class="dur">${esc(durStr(e))}</span>`:""}</div>${sit?`<div class="t">${esc(sit)}</div>`:""}<dl>${tg?`<div><dt>Триггер: </dt><dd>${esc(tg)}</dd></div>`:""}${body?`<div><dt>Что чувствую в теле: </dt><dd>${esc(body)}</dd></div>`:""}${th?`<div><dt>Мысли: </dt><dd>${esc(th)}</dd></div>`:""}${help?`<div><dt>Что помогло / сделал: </dt><dd>${esc(help)}</dd></div>`:""}${nd?`<div><dt>Потребности: </dt><dd>${esc(nd)}</dd></div>`:""}${nt?`<div><dt>Комментарий: </dt><dd>${esc(nt)}</dd></div>`:""}${e.summary?`<div><dt>Итог: </dt><dd>${esc(e.summary)}</dd></div>`:""}${window.__logHtml?window.__logHtml(e):""}</dl>${(e.voice||[]).map((v,i)=>v&&v.tg?`<button class="ghost" style="margin-top:6px" data-a="voice" data-i="${i}" type="button">▶ Голосовая${esc(vdur(v))} — бот пришлёт её в чат послушать</button>${v.chat?`<span class="fromChat">💬 из чата, прикреплена к этой записи</span>`:""}`:"").join(" ")}${audHtml(e.id)}</div><details class="km"><summary aria-label="Действия">⋮</summary><div class="kmm"><button class="ghost" data-a="edit" type="button">Изменить</button><button class="ghost" data-a="del" type="button">Удалить</button></div></details></article>`};
   $("list").innerHTML=groups.length?groups.map(g=>{const d=new Date(g.a[0].ts);const t=g.k===today?"Сегодня":g.k===yest?"Вчера":d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",weekday:"short"});
     return `<details class="dg" open><summary><b>${esc(t)}</b><small>${g.a.length} ${plural(g.a.length)}</small><span class="chev">›</span></summary>${g.a.map(card).join("")}</details>`}).join(""):(calDay?`<div class="empty">В этот день записей нет.</div>`:histF!=="all"?`<div class="empty">Таких записей пока нет.</div>`:`<div class="empty">Пока пусто. Нажми карандаш, чтобы сделать первую запись.</div>`);
   {const nr=entries.filter(e=>!isDay(e)).length;$("histSub").textContent=nr?nr+" "+plural(nr):"пока пусто"}
-  paintDr();try{window.__v2refresh&&window.__v2refresh()}catch(e){}
+  audSync();paintDr();try{window.__v2refresh&&window.__v2refresh()}catch(e){}
 }
 $("list").onclick=$("openList").onclick=ev=>{const b=ev.target.closest("button[data-a]");if(!b)return;{const km=b.closest(".km");if(km)km.open=false}const id=b.closest("[data-id]").dataset.id;const e=entries.find(x=>x.id===id);if(!e)return;
   if(b.dataset.a==="fin"){openFinish(id);return}
@@ -1175,7 +1293,7 @@ $("impF").onchange=async()=>{const f=$("impF").files[0];$("impF").value="";if(!f
 let lockMode="unlock",pinBuf="",pinFirst="";
 $("pad").innerHTML=["1","2","3","4","5","6","7","8","9","","0","⌫"].map(k=>k?`<button type="button" data-k="${k}" aria-label="${k==="⌫"?"Стереть":k}">${k}</button>`:"<span></span>").join("");
 function dots(err){$("dots").querySelectorAll("i").forEach((d,i)=>d.classList.toggle("f",i<pinBuf.length));if(err){$("dots").classList.remove("err");void $("dots").offsetWidth;$("dots").classList.add("err")}}
-function showLock(mode){lockMode=mode;pinBuf="";pinFirst="";dots();$("lock").classList.add("on");
+function showLock(mode){audStop();lockMode=mode;pinBuf="";pinFirst="";dots();$("lock").classList.add("on");
   $("lockH").textContent=mode==="unlock"?"Введи PIN-код":"Придумай PIN-код";$("lockMsg").innerHTML="&nbsp;";
   $("forgotB").hidden=mode!=="unlock";$("recBox").hidden=true;$("lockCancel").hidden=mode==="unlock"}
 $("forgotB").onclick=()=>{$("recBox").hidden=false;$("forgotB").hidden=true;$("recIn").focus()};
@@ -1255,9 +1373,9 @@ let wipeStep=0;
 $("wipeB").onclick=async()=>{if(!online)return;
   if(wipeStep===0){wipeStep=1;$("wipeB").textContent="Точно удалить всё? Нажми ещё раз";setTimeout(()=>{if(wipeStep===1){wipeStep=0;$("wipeB").textContent="Удалить всё"}},5000);return}
   wipeStep=0;$("wipeB").disabled=true;
-  try{await api("DELETE","/api/me");try{localStorage.removeItem("ad_draft");localStorage.removeItem("ad_edits");localStorage.removeItem("ad_quick")}catch(e){}try{await window.__voice.wipe()}catch(e){}if(E){await E.store.clear();dek=null;e2eOn=false}pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}
+  try{audStop();await window.__voice.hold(true);await api("DELETE","/api/me");aud=[];audNew.clear();dropDraftId();try{localStorage.removeItem("ad_draft");localStorage.removeItem("ad_edits");localStorage.removeItem("ad_quick")}catch(e){}try{await window.__voice.wipe()}catch(e){}if(E){await E.store.clear();dek=null;e2eOn=false}pinTok="";try{sessionStorage.removeItem("pinTok")}catch(e){}
     quick={sit:[],body:[],th:[],help:[...HELP],note:[]};resetForm();await load();flash("Все данные удалены")}
-  catch(e){flash("Не получилось удалить")}$("wipeB").disabled=false;$("wipeB").textContent="Удалить всё"};
+  catch(e){flash("Не получилось удалить")}window.__voice.hold(false);$("wipeB").disabled=false;$("wipeB").textContent="Удалить всё"};
 $("helpL").onclick=ev=>{if(TG&&TG.openLink){ev.preventDefault();TG.openLink(location.origin+"/help")}};
 $("privL").onclick=ev=>{if(TG&&TG.openLink){ev.preventDefault();TG.openLink(location.origin+"/help"+(document.documentElement.lang==="uk"?"?lang=uk":"")+"#privacy")}};
 function renderSec(){
@@ -1410,9 +1528,9 @@ updPv();go("home");
 let pinOn=false,shares=[];
 async function load(){const st=await api("GET","/api/state");if(st.locked){showLock("unlock");return}
   if(st.e2e){e2eOn=true;if(!(await e2eOpen(st)))return}else e2eOn=false;
-  {const a=st.entries||[];entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}loaded=true;pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;trashDays=st.trash_days??30;trashN=st.trash||0;renderTrashSeg();renderSec();renderTrust();renderRet();
+  audState(st);{const a=st.entries||[];entries=a.filter(isMain);xtra=a.filter(x=>!isMain(x))}loaded=true;pinOn=!!st.pin;shares=st.shares||[];trusted=st.trusted||null;invitePending=!!st.invite;retain=st.retain||0;trashDays=st.trash_days??30;trashN=st.trash||0;renderTrashSeg();renderSec();renderTrust();renderRet();
   if(st.quick){quick={sit:[],body:[],th:[],help:[...HELP],note:[],...st.quick};try{localStorage.setItem("ad_quick",JSON.stringify(quick))}catch(e){}if(!editK&&!addK)renderAllQA()}
-  setRem(!!st.reminders);render();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронизировано"
+  setRem(!!st.reminders);render();renderVoices();$("st").textContent=entries.filter(e=>!isDay(e)).length+" "+plural(entries.filter(e=>!isDay(e)).length)+" · синхронизировано"
   if(st.e2e_offer&&!e2eLater&&E&&!$("e2eM").classList.contains("on"))e2eShow("e2eIntro","Новая защита дневника");
   if(st.e2e&&(st.legacy||[]).length)e2eUpgrade(st.legacy);
   chatInbox(st);if(st.e2e)shareSoon();window.__voice&&window.__voice.resume()}
@@ -1555,7 +1673,7 @@ async function shareRefresh(){if(!e2eOn||!dek||!online)return;if(shareBusy)retur
   shareBusy=(async()=>{for(const x of shares.filter(s=>s.fmt===2&&!s.legacy&&s.state!=="declined")){try{const K=await shareMake(x.id,x.key_enc,x.days);await psySeal(x,K)}catch(e){}}})();
   try{await shareBusy}finally{shareBusy=null}renderSec()}
 function shareSoon(){clearTimeout(shareT);shareT=setTimeout(()=>{shareRefresh()},1500)}
-window.__app={shareMake,shareUrl,get shares(){return shares},get entries(){return entries},get xtra(){return xtra},saveX,delX,LG,LS,EMO,emoName,trigName,needName,okName,scalesOf,toneOf,trigOf,needOf,sclStr,dayKey,plural,defEmo,go,renderV2,setEmo0:v=>{emo0=v},get cur(){return cur},get editing(){return !!editId},get editId(){return editId},putVoice,get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
+window.__app={audHtml,audPut,audPaint,audSync,audStop,shareMake,shareUrl,get shares(){return shares},get entries(){return entries},get xtra(){return xtra},saveX,delX,LG,LS,EMO,emoName,trigName,needName,okName,scalesOf,toneOf,trigOf,needOf,sclStr,dayKey,plural,defEmo,go,renderV2,setEmo0:v=>{emo0=v},get cur(){return cur},get editing(){return !!editId},get editId(){return editId},putVoice,get quick(){return quick},saveRec,openFinish,render,flash,fmt,fmtDur,esc,col,sitOf,bodyOf,thOf,helpOf,noteOf,api,get online(){return online}};
 }
 </script>
 <style>
@@ -1691,7 +1809,7 @@ body.native-btns.native-main-only #saveB{display:none}
     const base=[["level",e.level!=null?`${e.level} из 10`:""],["sit",a.sitOf(e)],["body",a.bodyOf(e)],["th",a.thOf(e)],["help",a.helpOf(e)],["note",a.noteOf(e)]].filter(r=>r[1]);
     const start=`<li class="start"><div class="tm">${esc(hm(e.ts))} · начало</div><div class="tx">${base.length?base.map(r=>`<b>${esc(LBL[r[0]])}:</b> ${esc(r[1])}`).join("<br>"):"<span class=note>пока пусто</span>"}</div></li>`;
     const items=logOf(e).map(x=>{const i=e.log.indexOf(x);return `<li><div class="tm">${esc(hm(x.t))} · через ${esc(a.fmtDur(x.t-e.ts))}</div><div class="tx"><b>${esc(LBL[x.k])}:</b> ${esc(valTxt(x))}</div><div class="ia"><button class="ghost" type="button" data-ed="${i}">Изменить</button><button class="ghost" type="button" data-del="${i}">Удалить</button></div></li>`}).join("");
-    $("evTl").innerHTML=start+items;
+    $("evTl").innerHTML=start+items;$("evAud").innerHTML=a.audHtml(id);a.audSync();
     $("evK").innerHTML=KINDS.map(k=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${kind===k}">${k==="level"?"Уровень сейчас":k==="voice"?"🎤 Голосом":LBL[k]}</button>`).join("")}
   function pick(k,val){kind=k;sel=[];$("evBox").hidden=false;const isL=k==="level";$("evScale").hidden=!isL;$("evTxtBox").hidden=isL;
     if(isL){$("evScale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" aria-pressed="${val===i}" style="${val===i?"background:"+A().col(i)+";color:#fff":""}">${i}</button>`).join("");$("evAdd").hidden=true}

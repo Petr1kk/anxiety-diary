@@ -24,15 +24,30 @@
     const base = await C.importKey("raw", te.encode(code), "PBKDF2", false, ["deriveKey"]);
     return C.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   }
-  async function encRaw(key, bytes, aad) {
+  // общее ядро: и для записей (JSON), и для звука (двоичный вид). Nonce всегда новый
+  async function gcm(key, bytes, aad) {
     const n = rnd(12);
-    const c = await C.encrypt({ name: "AES-GCM", iv: n, additionalData: te.encode(aad) }, key, bytes);
+    return [n, await C.encrypt({ name: "AES-GCM", iv: n, additionalData: te.encode(aad) }, key, bytes)];
+  }
+  const ungcm = (key, n, c, aad) => C.decrypt({ name: "AES-GCM", iv: n, additionalData: te.encode(aad) }, key, c);
+  // звук: 0x02 + nonce(12) + шифротекст — без base64, чтобы не раздувать файл
+  async function encBin(key, bytes, aad) {
+    const [n, c] = await gcm(key, bytes, aad), o = new Uint8Array(13 + c.byteLength);
+    o[0] = 2; o.set(n, 1); o.set(new Uint8Array(c), 13); return o;
+  }
+  async function decBin(key, buf, aad) {
+    const b = new Uint8Array(buf);
+    if (b[0] !== 2) throw new Error("format");
+    return new Uint8Array(await ungcm(key, b.subarray(1, 13), b.subarray(13), aad));
+  }
+  async function encRaw(key, bytes, aad) {
+    const [n, c] = await gcm(key, bytes, aad);
     return JSON.stringify({ v: 2, n: b64(n), c: b64(c) });
   }
   async function decRaw(key, blob, aad) {
     const o = typeof blob === "string" ? JSON.parse(blob) : blob;
     if (!o || o.v !== 2) throw new Error("format");
-    return new Uint8Array(await C.decrypt({ name: "AES-GCM", iv: unb64(o.n), additionalData: te.encode(aad) }, key, unb64(o.c)));
+    return new Uint8Array(await ungcm(key, unb64(o.n), unb64(o.c), aad));
   }
 
   class BadCode extends Error {}
@@ -152,6 +167,6 @@
     },
   };
 
-  window.E2E = { ITER, CROCK, codeGen, codeNorm, codeFmt, wrap, unwrap, resetToken, importDek, enc, dec, newLock, lockKey, openSealed, seal, viewerKey, check, BadCode, store, b64, unb64, rnd,
+  window.E2E = { ITER, CROCK, codeGen, codeNorm, codeFmt, wrap, unwrap, resetToken, importDek, enc, dec, newLock, lockKey, openSealed, seal, viewerKey, check, BadCode, store, b64, unb64, rnd, encBin, decBin, voiceAad: id => "ad2|voice|" + id,
     entryAad: id => "ad2|entry|" + id, inboxAad: id => "ad2|inbox|" + id, QUICK: "ad2|quick" };
 })();
