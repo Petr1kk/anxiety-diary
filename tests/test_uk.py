@@ -40,7 +40,7 @@ miss = b.render()[1]
 b.UK.update(saved)
 check(all(k in miss for k in saved), "без перевода «Самопомощь», «Поддержка», «синхронизировано» — замечены")
 check(not b.russian_left('"Новий запис" "Щоденник вдячності" "Дбайливість до себе — теж сила"'), "украинский текст не считается русским")
-check(bool(b.russian_left('"Что я чувствую" "Психологический дневник"')), "русский текст без ы/э/ъ/ё замечен")
+check(bool(b.russian_left('"Что я чувствую" "Дневник"')), "русский текст без ы/э/ъ/ё замечен")
 
 print("3. lists.js")
 s = (ROOT / "app/static/lists.js").read_text(encoding="utf-8")

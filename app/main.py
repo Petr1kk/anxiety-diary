@@ -204,7 +204,7 @@ async def notify_trusted(uid: int, text: str) -> None:
 
 
 PSY_EXPLAIN = (
-    "Тебя приглашают посмотреть личный дневник тревоги — обычно так делают для психолога.\n\n"
+    "Тебя приглашают посмотреть личный дневник — обычно так делают для специалиста.\n\n"
     "Что это значит: если согласишься, записи владельца можно будет читать только из этого "
     "Telegram-аккаунта, через кнопку бота. Переслать доступ другому человеку нельзя. "
     "Владелец может закрыть доступ в любой момент — бот тебе об этом сообщит.")
@@ -217,7 +217,7 @@ async def cmd_start_psy(m: Message):
     if not inv:
         return await m.answer("Приглашение недействительно или устарело. Попроси владельца дневника прислать новое.")
     if inv["uid"] == m.from_user.id:
-        return await m.answer("Это приглашение нужно отправить психологу, а не открывать самому 🙂")
+        return await m.answer("Это приглашение нужно отправить специалисту, а не открывать самому 🙂")
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="Принять", callback_data="psyok:" + code),
         InlineKeyboardButton(text="Отказаться", callback_data="psyno:" + code)]])
@@ -239,13 +239,13 @@ async def cb_psy(c: CallbackQuery):
         await c.message.edit_text("Приглашение недействительно или устарело.")
         return await c.answer()
     if inv["uid"] == c.from_user.id:
-        await c.message.edit_text("Своё приглашение принять нельзя — его нужно отправить психологу.")
+        await c.message.edit_text("Своё приглашение принять нельзя — его нужно отправить специалисту.")
         return await c.answer()
     if action == "psyno":
         db.decline_psy_invite(code)
         await c.message.edit_text("Ты отказался(ась). Доступа к дневнику нет.")
         try:
-            await bot.send_message(inv["uid"], "Психолог отказался от доступа к дневнику. Можно создать новое приглашение.")
+            await bot.send_message(inv["uid"], "Специалист отказался от доступа к дневнику. Можно создать новое приглашение.")
         except Exception:
             pass
         return await c.answer()
@@ -269,7 +269,7 @@ async def cmd_start(m: Message):
         return await m.answer("Это личный дневник, доступ закрыт.")
     db.ensure_user(m.from_user.id)
     touch(m.from_user.id)
-    text = ("Привет! Это твой дневник тревоги.\n\n"
+    text = ("Привет! Это твой дневник.\n\n"
             "• Открой дневник кнопкой ниже или через кнопку меню слева от поля ввода.\n"
             "• Голосовую или текст можно отправить сюда — бот спросит, к какой записи их добавить.\n"
             "• /reminders — включить или выключить напоминания.\n"
@@ -296,7 +296,7 @@ async def cmd_resetpin(m: Message):
 async def cmd_help(m: Message):
     url = help_url()
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Как всё устроено", url=url)]]) if url else None
-    await m.answer("Как работает дневник, PIN, код восстановления, доверенный человек, доступ для психолога "
+    await m.answer("Как работает дневник, PIN, код восстановления, доверенный человек, доступ для специалиста "
                    "и что происходит с данными — всё на одной странице.", reply_markup=kb)
 
 
@@ -994,7 +994,7 @@ async def api_share_create(request):
     invite = f"https://t.me/{BOT_USERNAME}?start=psy_{code}"
     period = f"последние {days} дней" if days else "все записи"
     try:
-        await bot.send_message(request["uid"], f"Приглашение для психолога ({period}). Перешли это сообщение психологу — "
+        await bot.send_message(request["uid"], f"Приглашение для специалиста ({period}). Перешли это сообщение специалисту — "
                                f"он(а) откроет бота и примет доступ. Приглашение одноразовое и действует 3 дня.\n{invite}",
                                disable_web_page_preview=True)
     except Exception:
@@ -1054,12 +1054,12 @@ async def api_share_public(request):
         if db.link_notify_due(s["id"], SHARE_NOTIFY_MIN * 60):
             try:
                 await bot.send_message(s["uid"], "👀 Ссылку открыли (ссылка для браузера). "
-                                                 "Закрыть доступ можно в приложении: Ещё → Доступ для психолога.")
+                                                 "Закрыть доступ можно в приложении: Ещё → Доступ для специалиста.")
             except Exception:
                 pass
     elif s["first_view"]:
         try:
-            await bot.send_message(s["uid"], "👀 Ссылку для психолога только что открыли впервые.")
+            await bot.send_message(s["uid"], "👀 Ссылку для специалиста только что открыли впервые.")
         except Exception:
             pass
     return web.json_response({"id": s["id"], "days": s["days"], "expires": s["expires"], "blob": s["blob"],
@@ -1106,7 +1106,7 @@ async def api_psy_get(request):
         return web.json_response({"error": "not found"}, status=404, headers=PSY_HEADERS)
     if s["first_view"]:
         try:
-            await bot.send_message(s["uid"], "👀 Психолог впервые открыл дневник.")
+            await bot.send_message(s["uid"], "👀 Специалист впервые открыл дневник.")
         except Exception:
             pass
     out = {"id": s["id"], "days": s["days"], "expires": s["expires"], "fmt": s["fmt"],
@@ -1254,7 +1254,7 @@ async def api_send_report(request):
     if len(data) > 15 * 1024 * 1024:
         raise web.HTTPRequestEntityTooLarge(max_size=15 * 1024 * 1024, actual_size=len(data))
     name = field.filename or "report.png"
-    caption = request.query.get("caption", "Дневник тревоги")[:200]
+    caption = request.query.get("caption", "Дневник")[:200]
     # отправляем файлом, а не фото: так Telegram не пережимает и текст отчёта остаётся чётким
     await bot.send_document(uid, BufferedInputFile(data, name), caption=caption)
     return web.json_response({"ok": True})
@@ -1533,7 +1533,7 @@ async def share_page(request):
                             .replace("{SUB}", ""), content_type="text/html", headers=headers, status=404)
     if s["first_view"]:
         try:
-            await bot.send_message(s["uid"], "👀 Ссылку для психолога только что открыли впервые.")
+            await bot.send_message(s["uid"], "👀 Ссылку для специалиста только что открыли впервые.")
         except Exception:
             pass
     return web.Response(text=render_share_html(s), content_type="text/html", headers=headers)
