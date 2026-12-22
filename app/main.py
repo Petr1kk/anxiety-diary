@@ -10,6 +10,7 @@ import json
 import secrets
 import logging
 import os
+import random
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -17,10 +18,12 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, Dispatcher, F
+from aiogram.exceptions import (ClientDecodeError, TelegramAPIError, TelegramBadRequest, TelegramForbiddenError,
+                                TelegramMigrateToChat, TelegramNetworkError, TelegramNotFound, TelegramRetryAfter)
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (ErrorEvent, BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
                            ChatMemberUpdated, MenuButtonWebApp, Message, WebAppInfo)
-from aiohttp import web
+from aiohttp import ClientConnectorError, ConnectionTimeoutError, web
 
 from auth import validate_init_data
 from db import DB
@@ -1748,7 +1751,28 @@ async def health(request):
     return web.Response(text="ok")
 
 
+def signed_uid(request: web.Request) -> int | None:
+    """Для лимита запросов: чей это запрос, если подпись Telegram верна (иначе None — считаем по IP)."""
+    if request.path.startswith("/api/"):
+        data = request.headers.get("X-Telegram-Init-Data", "")
+    elif request.path in ("/", "/uk"):
+        data = request.query.get("tg", "")
+    else:
+        return None
+    try:
+        user = validate_init_data(data, BOT_TOKEN)
+    except ValueError:  # не-UTF-8 байты в заголовке: иначе исключение обошло бы лимит
+        return None
+    return user["id"] if user else None
+
+
+def link_live(token: str) -> bool:
+    """Для лимита запросов: действует ли ссылка для браузера."""
+    return bool(token) and len(token) <= 64 and all(c in TOKEN_OK for c in token) and db.share_status(token) == "live"
+
+
 def make_app() -> web.Application:
+    ratelimit.setup(signed_uid, link_live)
     app = web.Application(middlewares=[ratelimit.rate_mw, errors_mw, auth_mw], client_max_size=16 * 1024 * 1024)
     app.router.add_get("/", index)
     app.router.add_get("/uk", index_uk)
@@ -1863,24 +1887,137 @@ async def check_reminders():
                 log.warning("stats to admin failed (он нажал /start в боте?)")
 
     # 3) вечером: если за день не было ни одной записи
-    # цикл крутится раз в ~5 минут: без отметки весь час REMIND_HOUR он ~12 раз
-    # проходил бы по всем пользователям; отметка в meta переживает перезапуск
+    # цикл крутится раз в ~5 минут: отметка в meta не даёт весь час REMIND_HOUR ходить по всем
+    # пользователям и переживает перезапуск. Ставим её, только когда неотправленных не осталось
     if now.hour != REMIND_HOUR or db.get_meta("remind_day") == today:
         return
+    if await send_reminders(now):
+        db.set_meta("remind_day", today)
+
+
+REMIND_TEXT = "Как прошёл день? Если была тревога — запиши пару слов, пока помнишь."
+REMIND_PAUSE = 0.05       # секунд между отправками: не больше ~20 сообщений в секунду
+REMIND_TIMEOUT = 20       # секунд ждём ответа Telegram
+REMIND_WAIT_MAX = 90      # Telegram просит ждать дольше — не держим цикл, продолжим на следующем проходе
+REMIND_UNKNOWN_MAX = 3    # столько отправок без ответа за проход — прерываемся, чтобы не потерять остальных
+REMIND_TRIES = 3          # попыток одному человеку за проход, если Telegram просит подождать
+
+
+def remind_due(uid: int, now: datetime) -> bool:
+    """Нужно ли напоминание прямо сейчас. Читает базу заново: проход может идти долго."""
+    today = now.strftime("%Y-%m-%d")
+    u = db.get_user(uid)
+    # «дата?» — отправка была начата, но исход неизвестен (см. send_reminder): второй раз не шлём
+    if not u or not u["reminders"] or u["last_remind"] in (today, today + "?") or not allowed(uid):
+        return False
     day_start = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
-    for u in db.all_users():
-        uid = u["uid"]
-        if not u["reminders"] or u["last_remind"] == today or not allowed(uid):
-            continue
+    if db.count_since(uid, day_start):
         db.set_last_remind(uid, today)
-        if db.count_since(uid, day_start):
-            continue
+        return False
+    return True
+
+
+async def send_reminder(uid: int, today: str) -> tuple[str, float]:
+    """Одна попытка. Возвращает (исход, сколько секунд ждать):
+    done — больше сегодня не слать; wait — Telegram просит подождать; retry — точно не дошло, повторить позже;
+    unknown — неизвестно, дошло ли.
+
+    Перед отправкой пишем «дата?», после успеха — «дата», при точной неудаче отметку снимаем. Если процесс
+    упал посреди отправки или ответ потерялся (таймаут, обрыв), остаётся «дата?», и сегодня человеку больше
+    не пишем: лучше пропустить одно напоминание, чем прислать два."""
+    db.set_last_remind(uid, today + "?")
+    try:
+        await bot.send_message(uid, REMIND_TEXT, reply_markup=open_kb(), request_timeout=REMIND_TIMEOUT)
+    except TelegramRetryAfter as e:
+        db.set_last_remind(uid, None)
+        return "wait", e.retry_after
+    except TelegramNetworkError as e:
+        # исходная ошибка: в aiogram 3.34 — e.original, в более старых — __cause__
+        if isinstance(getattr(e, "original", None) or e.__cause__, (ClientConnectorError, ConnectionTimeoutError)):
+            db.set_last_remind(uid, None)  # соединения не было — сообщение точно не ушло
+            return "retry", 0
+        return "unknown", 0
+    except (TelegramForbiddenError, TelegramBadRequest, TelegramNotFound, TelegramMigrateToChat) as e:
+        log.info("reminder refused: %s", type(e).__name__)  # бот заблокирован, чат не найден — повтор не поможет
+    except (TelegramAPIError, ClientDecodeError) as e:  # остальные отказы: 5xx, 502 с HTML вместо JSON, сбой токена
+        if not said_ok(e):
+            db.set_last_remind(uid, None)
+            return "retry", 0
+    except Exception as e:  # непонятно что — могло и уйти
+        log.warning("reminder failed: %s", type(e).__name__)
+        return "unknown", 0
+    db.set_last_remind(uid, today)
+    return "done", 0
+
+
+def said_ok(e: Exception) -> bool:
+    """Telegram ответил «ok», но aiogram не разобрал сам ответ (новое поле в API): запрос выполнен."""
+    if not isinstance(e, ClientDecodeError):
+        return False
+    data = e.data
+    if isinstance(data, str):  # aiogram 3.34 кладёт сюда текст ответа, более старые — разобранный словарь
         try:
-            await bot.send_message(uid, "Как прошёл день? Если была тревога — запиши пару слов, пока помнишь.",
-                                   reply_markup=open_kb())
-        except Exception:
-            log.warning("reminder failed")
-    db.set_meta("remind_day", today)  # после прохода: упавший проход повторится через 5 минут
+            data = json.loads(data)
+        except ValueError:
+            return False
+    return isinstance(data, dict) and data.get("ok") is True
+
+
+async def telegram_ready() -> bool:
+    """Отвечает ли Telegram. Проверяем безобидным запросом, чтобы при сбое не терять чьё-то напоминание на таймауте."""
+    try:
+        await bot.get_me(request_timeout=REMIND_TIMEOUT)
+        return True
+    except Exception as e:
+        if said_ok(e):
+            return True
+        log.warning("reminders: telegram not ready (%s)", type(e).__name__)
+        return False
+
+
+async def send_reminders(start: datetime) -> bool:
+    """Проход вечерних напоминаний. True — неотправленных не осталось, день можно закрыть."""
+    today = start.strftime("%Y-%m-%d")
+
+    def clock() -> datetime | None:  # None — час напоминаний кончился
+        now = datetime.now(TZ)
+        return now if now.hour == REMIND_HOUR and now.strftime("%Y-%m-%d") == today else None
+
+    todo = [u["uid"] for u in db.all_users() if remind_due(u["uid"], start)]
+    if not todo:
+        return True
+    if not await telegram_ready():
+        return False
+    random.shuffle(todo)  # чтобы те, у кого всё время ошибка, не задерживали одних и тех же людей
+    left = unknown = 0
+    for uid in todo:
+        for attempt in range(REMIND_TRIES):
+            now = clock()
+            if not now:
+                log.warning("reminders: hour is over, some were not sent")
+                return False
+            if not remind_due(uid, now):
+                break
+            result, delay = await send_reminder(uid, today)
+            await asyncio.sleep(REMIND_PAUSE)
+            if result == "wait":
+                if delay > REMIND_WAIT_MAX or attempt == REMIND_TRIES - 1:  # лимит общий для бота — остальным тоже рано
+                    log.warning("reminders: flood limit, continue on next pass")
+                    return False
+                await asyncio.sleep(delay)
+                continue
+            if result == "retry":
+                left += 1
+            if result == "unknown":
+                unknown += 1
+                if unknown >= REMIND_UNKNOWN_MAX:
+                    return False
+            if result != "done" and not await telegram_ready():
+                return False
+            break
+    if left:
+        log.warning("reminders: %d not sent, retry on next pass", left)
+    return not left
 
 
 # ---------------------------------------------------------------- запуск

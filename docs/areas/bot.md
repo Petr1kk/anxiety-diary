@@ -13,6 +13,8 @@
 - Входящие из чата: `to_inbox`, `bind_kb`, `apply_inbox`, `bind_inbox`, `on_voice`, `voice_to_text` (распознавание — `app/transcribe.py`, модель в `./models`), `on_text`, `cb_bind`. Содержимое попадает в таблицу `inbox`.
 - Ошибки бота: `on_bot_error` (журнал `app/errlog.py`).
 - Фон: `reminders_loop` / `check_reminders` (напоминания), запуск всего — `main()`.
+- Вечернее напоминание — `send_reminders` / `send_reminder`. `users.last_remind`: «дата?» перед отправкой, «дата» после успеха, пусто после точной неудачи (429, 5xx, нет соединения) — тогда повтор на следующем проходе, пока идёт `REMIND_HOUR`. Осталось «дата?» (таймаут, обрыв, перезапуск посреди отправки) — исход неизвестен, сегодня больше не шлём: лучше пропуск, чем дубль. `meta.remind_day` ставится, только когда неотправленных нет. Скорость до 20/с, при 429 ждём до 90 с. Тесты: `tests/test_reminders_retry.py`, `tests/test_remind_once.py`.
+- Ошибки aiogram у версий 3.31 и 3.34 устроены по-разному (`e.original` / `__cause__`, `ClientDecodeError.data`): правки проверять на версии из `requirements.txt`.
 
 ## Грабли
 - Порядок регистрации обработчиков важен: deep link `/start psy_…` должен идти раньше общего `cmd_start`, а `on_text` — последним, иначе перехватит всё.

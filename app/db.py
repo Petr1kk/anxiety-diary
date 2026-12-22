@@ -277,7 +277,7 @@ class DB:
         self.conn.execute("UPDATE users SET reminders=? WHERE h=?", (1 if on else 0, self.h(uid)))
         self.conn.commit()
 
-    def set_last_remind(self, uid: int, day: str) -> None:
+    def set_last_remind(self, uid: int, day: str | None) -> None:
         self.conn.execute("UPDATE users SET last_remind=? WHERE h=?", (day, self.h(uid)))
         self.conn.commit()
 

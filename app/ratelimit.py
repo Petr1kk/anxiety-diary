@@ -1,4 +1,11 @@
-"""Лимит запросов по IP (защита от спама, перебора ссылок и простого ддоса).
+"""Лимит запросов (защита от спама, перебора ссылок и простого ддоса).
+
+Кого считаем:
+- запрос с ПРОВЕРЕННОЙ подписью Telegram — по пользователю: люди за одним IP друг другу не мешают;
+- без подписи или с неверной — по IP, uid из такого запроса не используется;
+- живая ссылка /s/ — по паре «IP + ссылка», её открывает и тот, чей IP забанен за чужой перебор;
+- сверху общий потолок на IP. В него идут только пропущенные запросы: спам, уже отбитый своим
+  лимитом, не съедает потолок соседей.
 
 Только в памяти процесса (после перезапуска счётчики пустые), IP в журнал не пишется.
 Перед приложением стоит Caddy: настоящий адрес клиента берём из X-Forwarded-For,
@@ -8,14 +15,18 @@ Caddy без trusted_proxies не доверяет чужому X-Forwarded-For 
 
 Настройки (env, значения по умолчанию — в скобках):
   RATE_LIMIT        on | off (on)
-  RL_SHARE_PER_MIN  /s/…, /api/s/… — ссылка для браузера (30)
-  RL_MISS_PER_HOUR  неверные / просроченные ссылки (404/410) с одного IP, потом 429 на все /s/ (30)
+  RL_IP_PER_MIN     общий потолок на один IP по всем адресам вместе (3000)
+  RL_SHARE_PER_MIN  /s/…, /api/s/… — на одну живую ссылку с одного IP; неживые — все вместе с одного IP (30)
+  RL_MISS_PER_HOUR  неверные / просроченные ссылки (404/410) с одного IP, потом 429 на все неживые (30)
+  RL_SHARE_CHECK_PER_MIN  сколько раз в минуту с одного IP вообще проверяем ссылку по базе (600)
   RL_PSY_PER_MIN    /p/…, /api/psy/… — психолог из бота (60)
   RL_API_PER_MIN    остальное API мини-аппа (300)
   RL_HEAVY_PER_MIN  тяжёлое: расшифровка голоса, отчёты, импорт, файлы (12)
-  RL_PAGE_PER_MIN   страницы и скрипты (120)
+  RL_STATIC_PER_MIN одинаковые для всех страницы и скрипты мини-аппа, подписи у них нет (1200)
+  RL_PAGE_PER_MIN   остальные страницы и файлы (120)
   TRUSTED_PROXIES   сети, от которых верим X-Forwarded-For (частные сети docker и localhost)
 """
+import hashlib
 import ipaddress
 import os
 import time
@@ -32,6 +43,9 @@ def _env_int(name: str, default: int) -> int:
 
 ENABLED = os.environ.get("RATE_LIMIT", "on").strip().lower() not in ("off", "0", "no", "false")
 LIMITS = {  # имя корзины → (запросов, за секунд)
+    "ip": (_env_int("RL_IP_PER_MIN", 3000), 60),
+    "check": (_env_int("RL_SHARE_CHECK_PER_MIN", 600), 60),
+    "static": (_env_int("RL_STATIC_PER_MIN", 1200), 60),
     "share": (_env_int("RL_SHARE_PER_MIN", 30), 60),
     "miss": (_env_int("RL_MISS_PER_HOUR", 30), 3600),
     "psy": (_env_int("RL_PSY_PER_MIN", 60), 60),
@@ -49,6 +63,7 @@ for _n in os.environ.get("TRUSTED_PROXIES",
 MAX_KEYS = 50_000  # больше адресов — чистим старые (память не растёт бесконечно)
 HEAVY = ("/api/transcribe", "/api/send/", "/api/voice/", "/api/import", "/api/dl")
 SKIP = ("/health",)
+STATIC = ("/", "/uk", "/lists.js", "/e2e.js", "/help")
 
 
 class Bucket:
@@ -83,8 +98,11 @@ class Bucket:
     def _gc(self, now: float) -> None:
         full = self.cap / self.rate
         self.d = {k: v for k, v in self.d.items() if now - v[1] < full}
-        if len(self.d) > MAX_KEYS:
-            self.d.clear()
+        # выкидываем самых давних с запасом: иначе чистка шла бы на каждый запрос, а сброс всего снимал бы баны
+        extra = len(self.d) - MAX_KEYS * 4 // 5
+        if extra > 0:
+            for k in sorted(self.d, key=lambda k: self.d[k][1])[:extra]:
+                del self.d[k]
 
 
 BUCKETS = {k: Bucket(*v) for k, v in LIMITS.items()}
@@ -120,7 +138,18 @@ def bucket_of(path: str) -> str | None:
         return "heavy"
     if path.startswith("/api/"):
         return "api"
-    return "page"
+    return "static" if path in STATIC else "page"
+
+
+# Подключает main.make_app: сам модуль не знает ни токена бота, ни базы
+_signed_uid = lambda request: None  # noqa: E731
+_link_live = lambda token: False  # noqa: E731
+
+
+def setup(signed_uid, link_live) -> None:
+    """signed_uid(request) → id пользователя с проверенной подписью или None; link_live(token) → ссылка действует."""
+    global _signed_uid, _link_live
+    _signed_uid, _link_live = signed_uid, link_live
 
 
 TOO_MANY_HTML = ("<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\">"
@@ -148,19 +177,40 @@ async def rate_mw(request: web.Request, handler):
     if not name:
         return await handler(request)
     ip = client_ip(request)
-    if name == "share":  # кто много раз промахнулся мимо живой ссылки — подождёт (перебор токенов)
-        retry = BUCKETS["miss"].wait(ip)
-        if retry:
-            return too_many(request.path, retry)
-    retry = BUCKETS[name].hit(ip)
+    path = request.path
+    retry = BUCKETS["ip"].wait(ip)
     if retry:
-        return too_many(request.path, retry)
+        return too_many(path, retry)
+    live = False
+    if name == "share":
+        # Сначала узнаём, живая ли ссылка: настоящую открываем даже с забаненного IP.
+        # Число таких проверок ограничено, поэтому гадать без конца после бана нельзя.
+        retry = BUCKETS["check"].hit(ip)
+        if retry:
+            return too_many(path, retry)
+        token = path.split("/s/", 1)[1]
+        live = _link_live(token)
+        if not live:  # кто много раз промахнулся, получает 429 на любую неживую ссылку
+            retry = BUCKETS["miss"].wait(ip)
+            if retry:
+                return too_many(path, retry)
+        key = f"{ip}|{hashlib.sha256(token.encode()).hexdigest()[:16]}" if live else ip
+    else:
+        uid = _signed_uid(request)
+        key = ip if uid is None else f"u:{uid}"
+        if uid is not None and name == "static":
+            name = "page"  # страница с подписью — обычный лимит, но на человека
+    retry = BUCKETS[name].hit(key)
+    if retry:
+        return too_many(path, retry)
+    BUCKETS["ip"].hit(ip)
+    miss = name == "share" and not live
     try:
         resp = await handler(request)
     except web.HTTPException as e:
-        if name == "share" and e.status in (404, 410):
+        if miss and e.status in (404, 410):
             BUCKETS["miss"].hit(ip)
         raise
-    if name == "share" and resp.status in (404, 410):
+    if miss and resp.status in (404, 410):
         BUCKETS["miss"].hit(ip)
     return resp
