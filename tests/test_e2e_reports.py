@@ -99,11 +99,11 @@ async def run():
 
         # --- «Сохранить на устройство»: временная ссылка
         before = set(os.listdir(TMP))
-        r = await cl.post("/api/dl", data=form(PNG, "dnevnik-trevogi-2026.png", "image/png"), headers=hdr(ADMIN))
+        r = await cl.post("/api/dl", data=form(PNG, "dnevnik-2026.png", "image/png"), headers=hdr(ADMIN))
         ok(r.status == 200, f"/api/dl: 200 ({r.status})")
         j = await r.json()
         path = j.get("path", "")
-        ok(path.startswith("/dl/") and path.endswith("/dnevnik-trevogi-2026.png"), f"ссылка вида /dl/<токен>/<имя>: {path}")
+        ok(path.startswith("/dl/") and path.endswith("/dnevnik-2026.png"), f"ссылка вида /dl/<токен>/<имя>: {path}")
         r = await cl.get(path)  # без initData: Telegram скачивает по ссылке сам
         body = await r.read()
         ok(r.status == 200 and body == PNG, "по ссылке отдаются те же байты")
