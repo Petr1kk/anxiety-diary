@@ -454,10 +454,11 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
 <div id="needM" role="dialog" aria-modal="true" aria-labelledby="needMH"><div class="fin-in"><h2 id="needMH"></h2><div id="needMB"></div><button type="button" class="ghost" id="needMX" style="width:100%;margin-top:12px">Закрыть</button></div></div>
 <div id="talkM" role="dialog" aria-modal="true" aria-labelledby="tkH"><div class="fin-in">
   <div class="tkh"><h2 id="tkH">Поговорить потом</h2><button type="button" class="ghost" id="tkClose" aria-label="Закрыть">✕</button></div>
-  <div class="tkf"><label for="tkT" id="tkL"></label><p class="note" id="tkSrc" hidden></p>
-    <textarea id="tkT" rows="4" maxlength="4000"></textarea>
-    <p class="note tkw">Специалист увидит тему, если у него есть доступ к твоей сводке.</p>
-    <div class="tkb"><button type="button" class="save" id="tkSave">Сохранить тему</button><button type="button" class="ghost" id="tkNo" hidden>Не менять</button></div></div>
+  <div id="tkNew"><button type="button" class="save" id="tkAdd">Записать тему</button><p class="note" id="tkHas" hidden>Есть несохранённый текст</p>
+    <div class="tkf" id="tkF" hidden><label for="tkT" id="tkL">Новая тема</label><p class="note" id="tkSrc" hidden></p>
+      <textarea id="tkT" rows="4" maxlength="4000" placeholder="О чём хочешь поговорить со специалистом?"></textarea>
+      <p class="note tkw">Специалист увидит тему, если у него есть доступ к твоей сводке.</p>
+      <div class="tkb"><button type="button" class="save" id="tkSave">Сохранить</button><button type="button" class="ghost" id="tkNo">Отмена</button></div></div></div>
   <div id="tkList"></div>
 </div></div>
 <div id="momM" role="dialog" aria-modal="true" aria-labelledby="momH"><div class="fin-in">
@@ -1144,47 +1145,66 @@ async function saveX(id,rec){
 async function delX(id){if(online)await api("DELETE","/api/entries/"+encodeURIComponent(id));else local.save(local.all().filter(x=>x.id!==id));xtra=xtra.filter(x=>x.id!==id);render();if(online)shareSoon()}
 /* ---------- «Поговорить потом»: темы для специалиста ----------
    Запись kind:"talk" {t, ts, done — когда обсудили, eid — id исходной записи}. Лежит в xtra, шифруется как все. */
-let tkCur=null,tkFrom=null,tkBack=null;   // что в поле: правим тему tkCur / новая из записи tkFrom / просто новая
+let tkOn=false,tkCur=null,tkFrom=null,tkBack=null;   // поле открыто? и что в нём: правим тему tkCur / новая из записи tkFrom / просто новая
 const tkDrafts={};                        // несохранённый текст живёт только в памяти, на диск открытым не пишем
 const tkAll=()=>xtra.filter(x=>x.kind==="talk"&&typeof x.t==="string"&&x.t.trim());
 const tkOf=eid=>tkAll().find(x=>x.eid===eid&&!x.done);
 const tkKey=()=>tkCur?"t:"+tkCur:tkFrom?"e:"+tkFrom:"new";
 const tkWord=n=>{const a=n%10,b=n%100;return a===1&&b!==11?`${n} тема ждёт встречи`:a>=2&&a<=4&&(b<12||b>14)?`${n} темы ждут встречи`:`${n} тем ждут встречи`};
 function tkBtn(eid){return `<button class="ghost tkgo" data-a="talk" type="button">${tkOf(eid)?"Тема для встречи записана ✓":"Поговорить об этом потом"}</button>`}
+const tkDate=ms=>{const d=new Date(ms),y=d.getFullYear();return d.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+(y===new Date().getFullYear()?"":" "+y)+", "+pad(d.getHours())+":"+pad(d.getMinutes())};
+const tkCard=id=>[...$("tkList").querySelectorAll(".tki")].find(c=>c.dataset.id===id);
 function tkRender(){const a=tkAll(),w=a.filter(x=>!x.done).sort((x,y)=>y.ts-x.ts),d=a.filter(x=>x.done).sort((x,y)=>y.done-x.done);
   $("talkN").textContent=w.length?tkWord(w.length):"Запиши, о чём не забыть сказать на встрече";
-  const li=x=>`<div class="tki${x.done?" done":""}" data-id="${esc(x.id)}"><p>${esc(x.t)}</p><small>${esc(fmt(x.ts))}${x.done?` · обсудили ${esc(new Date(x.done).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}))}`:""}</small><div class="act"><button class="ghost" type="button" data-t="done">${x.done?"Вернуть":"Обсудили"}</button><button class="ghost" type="button" data-t="edit">Изменить</button><button class="ghost" type="button" data-t="del">Удалить</button></div></div>`;
-  const h=(w.length?`<h3>Ждут встречи</h3>${w.map(li).join("")}`:"")+(d.length?`<h3>Уже обсудили</h3>${d.map(li).join("")}`:"");
-  if(tkRender.h!==h){tkRender.h=h;$("tkList").innerHTML=h}}
-function tkForm(text,src){$("tkL").textContent=tkCur?"Изменить тему":"О чём хочешь поговорить со специалистом?";
-  $("tkT").value=tkDrafts[tkKey()]??text;$("tkSrc").textContent=src||"";$("tkSrc").hidden=!src;$("tkNo").hidden=!tkCur}
-function tkEdit(x,src){tkCur=x.id;tkFrom=null;tkForm(x.t,src)}
-function tkNew(){tkCur=tkFrom=null;tkForm("")}
-function tkOpen(e){tkBack=document.activeElement;tkRender();
-  if(e){const x=tkOf(e.id);if(x)tkEdit(x,"По этой записи тема уже есть. Её можно поправить.");else{tkCur=null;tkFrom=e.id;tkForm(sitOf(e)||"","По записи: "+fmt(e.ts))}}
-  else tkNew();
+  const dirty=x=>{const v=tkDrafts["t:"+x.id];return v!=null&&v.trim()!==x.t.trim()&&!(tkOn&&tkCur===x.id)};
+  const li=x=>`<div class="tki${x.done?" done":""}" data-id="${esc(x.id)}"><div class="tkd"><b>${x.done?"Записано ":""}${esc(tkDate(x.ts))}</b>${x.done?`<b class="ok">Обсудили ${esc(tkDate(x.done))}</b>`:""}</div><p>${esc(x.t)}</p>${dirty(x)?`<small>Есть несохранённая правка</small>`:""}<div class="act"><button class="ghost" type="button" data-t="done">${x.done?"Вернуть":"Обсудили"}</button><button class="ghost" type="button" data-t="edit">Изменить</button><button class="ghost" type="button" data-t="del">Удалить</button></div></div>`;
+  const h=(w.length?`<h3>Ждут встречи</h3>${w.map(li).join("")}`:"")+(d.length?`<h3>Уже обсудили</h3>${d.map(li).join("")}`:"")||`<p class="tke">Пока тем нет. Нажми «Записать тему», чтобы не забыть о важном до встречи.</p>`;
+  if(tkRender.h!==h){tkRender.h=h;
+    // поле может стоять внутри карточки: на время перерисовки забираем его, потом возвращаем вместе с курсором
+    const t=$("tkT"),box=$("talkM").firstElementChild,f=document.activeElement===t,p=[t.selectionStart,t.selectionEnd,t.scrollTop,box.scrollTop];
+    $("tkNew").append($("tkF"));$("tkList").innerHTML=h;tkPlace();
+    if(f){t.focus({preventScroll:true});t.setSelectionRange(p[0],p[1])}t.scrollTop=p[2];box.scrollTop=p[3]}
+  else tkPlace()}
+/* Поле одно на всё окно: новая тема — вверху вместо кнопки, правка — внутри карточки этой темы */
+function tkPlace(){const c=tkOn&&tkCur?tkCard(tkCur):null,to=c||$("tkNew"),f=$("tkF"),add=tkOn&&!c,has=!!(tkDrafts.new||"").trim();
+  if(f.parentNode!==to)to.append(f);
+  $("tkList").querySelectorAll(".tki.ed").forEach(x=>{if(x!==c)x.classList.remove("ed")});if(c)c.classList.add("ed");
+  f.hidden=!tkOn;$("tkL").textContent=c?"Изменить тему":"Новая тема";
+  $("tkAdd").hidden=add;$("tkAdd").textContent=has?"Продолжить новую тему":"Записать тему";$("tkHas").hidden=add||!has;
+  $("tkList").classList.toggle("add",add)}
+function tkForm(cur,from,text,src){tkOn=true;tkCur=cur;tkFrom=from;
+  $("tkT").value=tkDrafts[tkKey()]??text;$("tkSrc").textContent=src||"";$("tkSrc").hidden=!src;tkRender()}
+function tkHide(){const id=tkCur;tkOn=false;tkCur=tkFrom=null;$("tkT").blur();tkRender();
+  if(!$("talkM").classList.contains("on"))return;
+  const c=id&&tkCard(id);(c?c.querySelector("[data-t=edit]"):$("tkAdd")).focus({preventScroll:true});
+  if(c)c.scrollIntoView({block:"nearest"});else $("talkM").firstElementChild.scrollTop=0}
+function tkOpen(e){tkBack=document.activeElement;tkOn=false;tkCur=tkFrom=null;tkRender();
+  const x=e&&tkOf(e.id);
+  if(x)tkForm(x.id,null,x.t,"По этой записи тема уже есть. Её можно поправить.");
+  else if(e)tkForm(null,e.id,sitOf(e)||"","По записи: "+fmt(e.ts));
   $("talkM").classList.add("on");$("talkM").firstElementChild.scrollTop=0;
-  if(!$("tkT").value&&!tkAll().length)$("tkT").focus();else $("tkClose").focus({preventScroll:true})}
+  $("tkClose").focus({preventScroll:true});if(x)tkCard(x.id).scrollIntoView({block:"start"})}
 function tkShut(){$("tkT").blur();$("talkM").classList.remove("on");if(tkBack&&tkBack.isConnected)tkBack.focus({preventScroll:true});tkBack=null}
 $("talkB").onclick=()=>tkOpen();
 $("tkClose").onclick=tkShut;
 $("talkM").onclick=ev=>{if(ev.target===$("talkM"))tkShut()};
-$("tkNo").onclick=()=>{delete tkDrafts[tkKey()];tkNew()};
+$("tkAdd").onclick=()=>{tkForm(null,null,"");$("tkT").focus()};
+$("tkNo").onclick=()=>{delete tkDrafts[tkKey()];tkHide()};
 $("tkT").oninput=()=>{tkDrafts[tkKey()]=$("tkT").value};
 $("tkSave").onclick=async()=>{const t=$("tkT").value.trim(),k=tkKey(),b=$("tkSave");if(!t){flash("Сначала напиши тему");$("tkT").focus();return}
   if(b.disabled)return;b.disabled=true;
   try{const old=tkCur&&xtra.find(x=>x.id===tkCur),ts=Date.now();
     if(old){const{id,...r}=old;await saveX(id,{...r,t})}
     else await saveX("t"+ts.toString(36)+Math.random().toString(36).slice(2,6),{kind:"talk",t,ts,...(tkFrom?{eid:tkFrom}:{})});
-    delete tkDrafts[k];if(tkKey()===k){$("tkT").blur();tkNew()}flash("Тема сохранена ♡")}
-  catch(e){tkDrafts[k]=tkDrafts[k]??t;flash("Не получилось сохранить. Текст на месте, попробуй ещё раз")}
+    delete tkDrafts[k];if(tkOn&&tkKey()===k)tkHide();else tkRender();flash("Тема сохранена ♡")}
+  catch(e){tkDrafts[k]=tkDrafts[k]??t;tkRender();flash("Не получилось сохранить. Текст на месте, попробуй ещё раз")}
   b.disabled=false};
 $("tkList").onclick=async ev=>{const b=ev.target.closest("[data-t]");if(!b)return;const id=b.closest(".tki").dataset.id,x=tkAll().find(y=>y.id===id);if(!x)return;
-  if(b.dataset.t==="edit"){tkEdit(x);$("tkT").focus();$("tkT").scrollIntoView({block:"center"});return}
+  if(b.dataset.t==="edit"){tkForm(id,null,x.t);$("tkT").focus();return}
   if(b.dataset.t==="done"){b.disabled=true;const{id:_,done,...r}=x;
     try{await saveX(id,done?r:{...r,done:Date.now()});flash(done?"Тема снова ждёт встречи":"Отмечено: обсудили ✓")}catch(e){b.disabled=false;flash("Не получилось сохранить")}return}
   trAsk(online&&trashDays>0?`Тема переместится в удалённые, её можно вернуть в течение ${trashDays} дн.`:"Удалить эту тему?",async()=>{
-    try{await delX(id);if(online&&trashDays>0){trashN++;renderTrashN()}delete tkDrafts["t:"+id];if(tkCur===id)tkNew();flash("Удалено")}catch(e){flash("Не получилось удалить")}})};
+    try{await delX(id);if(online&&trashDays>0){trashN++;renderTrashN()}delete tkDrafts["t:"+id];if(tkCur===id)tkHide();flash("Удалено")}catch(e){flash("Не получилось удалить")}})};
 $("form").onsubmit=async ev=>{
   ev.preventDefault();
   const mode=(ev.submitter&&ev.submitter.dataset.m)||"close";
@@ -2467,14 +2487,19 @@ input[type=range]{accent-color:var(--rose);width:100%;min-height:36px}
 #talkM.on{display:flex}
 .tkh{display:flex;align-items:center;gap:12px;position:sticky;top:-18px;z-index:2;background:inherit;padding:4px 0}
 .tkh h2{flex:1;min-width:0}.tkh .ghost{width:44px;min-height:44px;padding:0;flex:none}
-.tkf{background:inherit}.tkf label{display:block;color:var(--mut);margin:2px 0 6px}
+#tkNew,.tkf,.tkb{background:inherit}.tkf label{display:block;font-weight:700;margin:2px 0 6px}
+#tkNew{margin-top:4px}#tkAdd{min-height:54px;margin-top:8px}#tkHas{text-align:center;margin:8px 0 0}
 .tkf .note{margin:6px 0}.tkf textarea{width:100%;margin:0}
-.tkb{background:inherit}.tkb .save{margin-top:6px}.tkb .ghost{width:100%;min-height:44px;margin-top:8px}
-#tkList h3{margin:20px 0 2px;font-size:15px}
-.tki{padding:12px 0;border-bottom:1px solid var(--line)}
-.tki p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.tki small{display:block;color:var(--mut);margin-top:4px}
-.tki.done p{color:var(--mut)}
-.tki .act{display:flex;gap:8px;margin-top:10px}.tki .act button{flex:1;min-width:0;min-height:44px;padding:0 6px;font-size:14px}
+.tkb{display:flex;gap:8px;padding-top:6px}.tkb button{flex:1;min-width:0;min-height:48px;margin:0}
+#tkList h3{margin:22px 0 0;font-size:15px}
+.tke{margin:16px 0 4px;color:var(--mut);text-align:center}#tkList.add .tke{display:none}
+.tki{margin-top:10px;padding:14px;border:1px solid rgba(255,190,210,.32);border-radius:16px;background:#2A1420;scroll-margin:64px 0 12px}
+[data-skin=winter] .tki{border-color:rgba(140,180,220,.34);background:#232e3c}
+.tki.ed{border-color:var(--rose)}.tki.ed>p,.tki.ed>.act{display:none}
+.tkd{margin-bottom:8px}.tkd b{display:block;color:var(--rose2);font-size:15px}.tkd .ok{color:var(--ink)}
+.tki>p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.tki small{display:block;color:var(--rose2);margin-top:6px}
+.tki.done>p{color:var(--mut)}
+.tki .act{display:flex;gap:8px;margin-top:12px}.tki .act button{flex:1;min-width:0;min-height:44px;padding:0 6px;font-size:14px}
 body.kb-open #talkM{top:var(--vvt,0px);bottom:auto;height:var(--vvh,100%)}
 body.kb-open #talkM .fin-in{max-height:100%}
 body.kb-open #talkM textarea{max-height:max(48px,min(140px,calc(var(--vvh,100vh) - 230px)))}
