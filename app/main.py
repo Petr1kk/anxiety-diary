@@ -1639,6 +1639,29 @@ async def share_page(request):
     return web.Response(text=render_share_html(s), content_type="text/html", headers=headers)
 
 
+def share_talks(entries: list, since: float) -> tuple[int, str]:
+    """Темы «Поговорить потом»: необсуждённые — все, обсуждённые — ниже, если обсудили за период."""
+    def num(v):
+        return v if isinstance(v, (int, float)) else 0
+
+    def dt(v, fmt="%d.%m.%Y %H:%M"):
+        return datetime.fromtimestamp(num(v) / 1000, TZ).strftime(fmt)
+
+    def item(e):
+        d = e.get("done")
+        was = f'<small>обсудили {dt(d, "%d.%m.%Y")}</small>' if d else ""
+        cls = ' class="dn"' if d else ""
+        return f'<li{cls}><span class="wd">{dt(e.get("ts"))}{was}</span><span class="u">{html.escape(str(e["t"]))}</span></li>'
+
+    def items(a):
+        return '<ul class="wins">' + "".join(item(e) for e in a) + "</ul>"
+    talks = [e for e in entries if e.get("kind") == "talk" and str(e.get("t") or "").strip()]
+    wait = sorted((e for e in talks if not e.get("done")), key=lambda e: -num(e.get("ts")))
+    done = sorted((e for e in talks if num(e.get("done")) and num(e["done"]) >= since), key=lambda e: -num(e["done"]))
+    out = items(wait) if wait else '<p class="empty">Тем для разговора пока нет.</p>'
+    return len(wait), out + (f'<h3 class="tkh">Уже обсудили</h3>{items(done)}' if done else "")
+
+
 def render_share_html(s: dict) -> str:
     """Страница записей для психолога, собранная сервером (формат 1, без шифрования на устройстве)."""
     if db.is_e2e(s["uid"]):  # записи зашифрованы на устройстве владельца — сервер их показать не может (этап 3)
@@ -1668,6 +1691,9 @@ def render_share_html(s: dict) -> str:
                {k: sum(1 for e in rows if e.get("kind") == "day" and e.get("bg") == k) for k in (1, 2, 3)}))
     wins_tab = (f'<button type="button" role="tab" data-v="wins" aria-selected="false">Победы ({len(wins)})</button>')
     wins_view = f'<div class="view" data-v="wins" hidden><h2 class="ph">Победы</h2>{wins_html}</div>'
+    talk_n, talk_html = share_talks(db.list_entries(s["uid"]), since)
+    wins_tab += f'<button type="button" role="tab" data-v="talk" aria-selected="false">Поговорить ({talk_n})</button>'
+    wins_view += f'<div class="view" data-v="talk" hidden><h2 class="ph">Поговорить</h2>{talk_html}</div>'
     if not rows:
         body = (f'<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">Записи</button>'
                 f'{wins_tab}<button type="button" class="pr" onclick="window.print()">Распечатать / PDF</button></div>'
@@ -1704,9 +1730,9 @@ header{padding:22px max(4vw,14px) 6px}header div,main{max-width:1200px;margin:0 
 h1{margin:0;font-size:26px;letter-spacing:-.01em}header p{margin:4px 0 0;color:var(--mut);font-size:14px}
 main{padding:10px max(4vw,14px) 40px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;align-items:center}
-.tabs [role=tab]{min-height:42px;padding:0 18px;border-radius:12px;border:0;background:var(--gs);color:var(--mut);font:600 15px system-ui;cursor:pointer}
+.tabs [role=tab]{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--gs);color:var(--mut);font:600 15px system-ui;cursor:pointer}
 .tabs [aria-selected=true]{background:var(--g);color:light-dark(#fff,#0E1714)}
-.pr{margin-left:auto;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
+.pr{margin-left:auto;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
 .tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
 table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 .sheet th{background:var(--gs);text-align:left;font-weight:700;padding:10px;border-bottom:1px solid var(--line);vertical-align:bottom;font-size:13px}
@@ -1730,10 +1756,10 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 .ph{display:none;margin:18px 0 8px;font-size:18px}.wsum{color:var(--mut);margin:0 0 12px}.wsum b{color:var(--ink);font-size:18px}
 .wins{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .wins li{display:flex;gap:14px;padding:12px 14px;border-top:1px solid var(--line)}.wins li:first-child{border-top:0}
-.wins .wd{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13px;min-width:118px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
+.wins .wd{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13px;min-width:118px}.wins .u{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}.wins .dn .u{color:var(--mut)}.wins .dn small{display:block;color:var(--mut)}.tkh{margin:18px 0 8px;font-size:15px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
 :focus-visible{outline:3px solid var(--g);outline-offset:2px}
 @media print{@page{size:A4 landscape;margin:10mm}:root{color-scheme:light}body{background:#fff;color:#000;font-size:11px}
- .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table],.view[data-v=wins]{display:block!important}.ph{display:block}
+ .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table],.view[data-v=wins],.view[data-v=talk]{display:block!important}.ph{display:block}
  .wins{border:0}.wins li{border-top:1px solid #999;break-inside:avoid}.tw{border:0;overflow:visible}
  table.sheet{min-width:0}.sheet th{background:#eee}.sheet td,.sheet th{border:1px solid #999!important;padding:5px}tr{break-inside:avoid}
  .sheet td.lv span{color:#000;border:1px solid #999;background:none!important}}

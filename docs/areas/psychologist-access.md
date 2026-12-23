@@ -26,6 +26,9 @@
 ## Ссылка для браузера (с 21.12)
 Второй способ, кроме бота: `shares.kind='link'`, `POST /api/shares {"link":true, days, expires_days: 1|7|30}`, только при E2E (иначе 409). Открывается `/s/<токен>#<ключ>` → `share.html` → `/api/s/<токен>`; токен `token_urlsafe(32)`, ключ только во фрагменте. `db.share_status()`: нет строки → 404, `expired`/`revoked` → 410 с понятным текстом. «Отозвать» = `DELETE /api/shares/{id}`: для `link` ставит `revoked`, стирает `blob`/`key_enc`, строку не удаляет. «👀 Ссылку открыли» — `db.link_notify_due()` раз в `SHARE_NOTIFY_MIN` минут. Заголовки — `SHARE_HEADERS` (PSY_HEADERS + CSP). Лимиты — `app/ratelimit.py`: с проверенной подписью Telegram по пользователю, иначе по IP; живая ссылка открывается и с IP, забаненного за перебор (`tests/test_rate_shared_ip.py`); подробности и остающиеся дыры — `docs/SHARE_LINK_PLAN.md`. Тест: `tests/test_share_link.py`.
 
+## Темы «Поговорить потом»
+Запись `kind:"talk"` (`t`, `ts`, `done` — время «обсудили», `eid` — исходная запись; `eid` специалисту не уходит). В сводке вкладка «Поговорить»: необсуждённые — все, без учёта периода, обсуждённые — за период. Отбор: `shareMake` в `index.html` (E2E) и `share_talks` в `main.py` (без E2E). Тест: `tests/test_talk.py`.
+
 ## Грабли
 - Не логировать код приглашения, `sealed`, публичные ключи.
 - Любая новая запись про психолога должна проверять `viewer_h`, срок и `legacy=0`.
