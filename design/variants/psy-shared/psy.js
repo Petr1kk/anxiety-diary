@@ -21,9 +21,35 @@ var PSY = {
   moods: {"2026-12-20":3,"2026-12-19":2,"2026-12-18":4,"2026-12-17":4,"2026-12-16":3,"2026-12-14":4,"2026-12-12":5,"2026-12-10":3,"2026-12-09":4,"2026-12-07":2,"2026-12-04":4,"2026-12-01":3}
 };
 PSY.q = new URLSearchParams(location.search);
+/* Темы «Поговорить потом»: не обсуждённые видны все, обсуждённые — только за период сводки (как в share.html и psy.html).
+   ?tab=talk — вкладка открыта, ?talk=empty — тем нет, ?lang=uk — украинский. */
+PSY.uk = PSY.q.get('lang') === 'uk';
+PSY.talks = PSY.q.get('talk') === 'empty' ? [] : PSY.uk ? [
+  {d:"2026-12-20T21:25",t:"Чому після розмов з керівником так довго не можу заспокоїтися"},
+  {d:"2026-12-19T10:05",t:"Що робити, коли поїзд зупиняється в тунелі"},
+  {d:"2026-12-14T19:00",t:"Як відмовляти без почуття провини"},
+  {d:"2026-12-03T12:00",t:"Чи варто повертатися до ранкових прогулянок",done:"2026-12-12"}] : [
+  {d:"2026-12-20T21:25",t:"Почему после разговоров с начальником так долго не могу успокоиться"},
+  {d:"2026-12-19T10:05",t:"Что делать, когда поезд встаёт в тоннеле"},
+  {d:"2026-12-14T19:00",t:"Как отказывать без чувства вины"},
+  {d:"2026-12-03T12:00",t:"Стоит ли вернуться к утренним прогулкам",done:"2026-12-12"}];
+PSY.talkN = PSY.talks.filter(function(x){return !x.done}).length;
+PSY.talkHtml = function(){
+  var li=function(x){return '<li class="tk'+(x.done?' done':'')+'"><p>'+PSY.esc(x.t)+'</p><small>'+PSY.dt(x.d)+(x.done?' · обсудили '+PSY.dt(x.done):'')+'</small></li>'};
+  var w=PSY.talks.filter(function(x){return !x.done}), d=PSY.talks.filter(function(x){return x.done});
+  if(!PSY.talks.length) return '<p class="tk0">Тем для разговора пока нет.</p>';
+  return (w.length?'<ul class="tks">'+w.map(li).join('')+'</ul>':'')+(d.length?'<h3 class="tkh">Уже обсудили</h3><ul class="tks">'+d.map(li).join('')+'</ul>':'');
+};
+PSY.tabs = function(){return '<div class="tabs" role="tablist"><button type="button" role="tab" data-v="list">Записи ('+PSY.entries.length+')</button><button type="button" role="tab" data-v="talk">Поговорить ('+PSY.talkN+')</button></div>'};
+PSY.tabsOn = function(){
+  var set=function(v){document.querySelectorAll('[role=tab]').forEach(function(b){b.setAttribute('aria-selected',b.dataset.v===v)});
+    document.querySelectorAll('[data-view]').forEach(function(x){x.hidden=x.dataset.view!==v})};
+  document.querySelectorAll('[role=tab]').forEach(function(b){b.addEventListener('click',function(){set(b.dataset.v)})});
+  set(PSY.q.get('tab')==='talk'?'talk':'list');
+};
 PSY.dark = (PSY.q.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
 document.documentElement.classList.toggle('dark', PSY.dark);
-PSY.MON = ["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"];
+PSY.MON = PSY.uk ? ["січ","лют","бер","кві","тра","чер","лип","сер","вер","жов","лис","гру"] : ["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"];
 PSY.WD = ["вс","пн","вт","ср","чт","пт","сб"];
 PSY.dt = function(s){var d=new Date(s);return d.getDate()+" "+PSY.MON[d.getMonth()]};
 PSY.tm = function(s){return s.slice(11,16)};

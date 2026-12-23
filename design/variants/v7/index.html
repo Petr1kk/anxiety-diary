@@ -4,6 +4,8 @@
 <title>v7 · Ясный (крупно и контрастно) — макет</title>
 <link rel="stylesheet" href="../shared/kit.css">
 <script src="../shared/kit.js"></script>
+<script src="../shared/talk.js"></script>
+<script src="../shared/uk.js"></script>
 <style id="theme">
 /* v7 «Ясный»: доступность прежде всего — системный шрифт, крупнее, контраст AA+, без размытия и градиентов */
 :root{color-scheme:dark;--bg:#121014;--card:#1D1A21;--card-hi:#2A2630;--line:#3A3540;--ink:#FFFFFF;--mut:#D2CBD6;
@@ -100,6 +102,7 @@ nav.bar button.act svg{transform:translateY(-1px)}
         <h2>Настроение</h2><p class="sub">Одно касание — отметка в дневнике</p>
         <div class="moods" id="moods"></div>
       </div>
+      <div id="talkC"></div>
       <button class="cta rv press" data-haptic="medium"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Записать тревогу</button>
       <div id="openEnt"></div>
       <div class="card rv">
@@ -157,12 +160,14 @@ var mc=["#F28B8B","#F2A77B","#F2C46B","#B9D98A","#7FD1A6"];
 document.getElementById("moods").innerHTML=[1,2,3,4,5].map(function(v){return '<button aria-pressed="'+(v===3)+'" style="--m:'+mc[v-1]+'"><i></i>'+["","Тяжело","Плохо","Так себе","Хорошо","Отлично"][v]+'</button>';}).join("");
 document.getElementById("moods").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b)});K.haptic("select");});
 var op=D.entries.filter(function(e){return e.open})[0];
-document.getElementById("openEnt").innerHTML=K.entryCard(op,0,{short:true}).replace("</article>",'<div class="acts"><button class="pri" data-haptic="success">Завершить</button><button data-haptic="light">Дополнить</button><button class="more" aria-label="Ещё: удалить и другое">⋯</button></div></article>');
+document.getElementById("openEnt").innerHTML=K.entryCard(op,0,{short:true}).replace("</article>",'<div class="acts"><button class="pri" data-haptic="success">Завершить</button><button data-haptic="light">Дополнить</button><button class="more" aria-label="Ещё: удалить и другое">⋯</button></div>'+TALK.btn(op)+'</article>');
+document.getElementById("talkC").innerHTML=TALK.card();
 document.getElementById("spark").innerHTML=K.sparkline(360,96);document.getElementById("spark2").innerHTML=K.sparkline(360,140);
 document.getElementById("recent").innerHTML=D.entries.filter(function(e){return!e.open}).slice(0,2).map(function(e,i){return K.entryCard(e,i,{short:true})}).join("");
 document.getElementById("flt").innerHTML=["Все","Тревога","Страх","Другие","Высокая 7+"].map(function(t,i){return '<button aria-pressed="'+(i===0)+'" data-haptic="select">'+t+'</button>'}).join("");
-var h="",last="";D.entries.forEach(function(e,i){var d=K.dayName(e.ts);if(d!==last){h+='<div class="dayh rv">'+d+'</div>';last=d}h+=K.entryCard(e,i,{noDay:true})});
+var h="",last="";D.entries.forEach(function(e,i){var d=K.dayName(e.ts);if(d!==last){h+='<div class="dayh rv">'+d+'</div>';last=d}h+=K.entryCard(e,i,{noDay:true}).replace("</article>",TALK.btn(e)+"</article>")});
 document.getElementById("hist").innerHTML=h;
+TALK.mount();UKT({"Дневник": "Щоденник", "Привет!": "Привіт!", "Как ты сейчас?": "Як ти зараз?", "Настроение": "Настрій", "Одно касание — отметка в дневнике": "Один дотик — позначка в щоденнику", "Тяжело": "Важко", "Плохо": "Погано", "Так себе": "Так собі", "Хорошо": "Добре", "Отлично": "Чудово", "Записать тревогу": "Записати тривогу", "в процессе": "у процесі", "Завершить": "Завершити", "Дополнить": "Доповнити", "Тревога": "Тривога", "Грусть": "Смуток", "Спокойствие": "Спокій", "Раздражение": "Роздратування", "На работе": "На роботі", "Дома": "Вдома", "В транспорте": "У транспорті", "Врач": "Лікар", "Сегодня": "Сьогодні", "Вчера": "Вчора", "Помогло:": "Допомогло:", "Неделя": "Тиждень", "средняя тревога": "середня тривога", "после записи": "після запису", "записей": "записів", "Для тебя": "Для тебе", "Самопомощь": "Самодопомога", "дыхание, заземление": "дихання, заземлення", "Мои победы": "Мої перемоги", "за неделю": "за тиждень", "Благодарность": "Вдячність", "сегодня": "сьогодні", "Последние записи": "Останні записи", "Все": "Усі", "Главная": "Головна", "Состояние": "Стан", "Настройки": "Налаштування", "Другие": "Інші", "Высокая 7+": "Висока 7+", "Мои записи": "Мої записи", "Совещание перенесли, начальник позвал «поговорить»": "Нараду перенесли, керівник покликав «поговорити»", "Меня уволят": "Мене звільнять", "Дыхание 4-7-8": "Дихання 4-7-8", "Не мог уснуть, прокручивал разговор": "Не вдавалося заснути, прокручувалась розмова", "Я всё испортил": "Я все зіпсував", "Прогулка": "Прогулянка", "Метро застряло между станциями": "Метро зупинилося між станціями", "Сейчас станет плохо": "Зараз стане погано", "Написал другу": "Написав другові"});
 var titles={home:"Дневник",hist:"Мои записи",state:"Моё состояние",set:"Настройки"};
 document.addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(b)document.getElementById("h1").textContent=titles[b.dataset.go]||"Дневник"});
 })();

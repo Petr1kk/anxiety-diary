@@ -103,6 +103,31 @@ G = [
     ]),
 ]
 
+# Пункт 25: одна функция — несколько мест, поэтому несколько пар снимков. Номера 24 пунктов выше не меняются.
+TALK = {
+    "num": "25", "group": "Поговорить потом", "title": "Кнопка «Поговорить потом» в новом дизайне", "cx": "S–M",
+    "text": "Функция уже работает на сервере. Она остаётся при любом выборе пунктов — здесь показано, как она выглядит в новом стиле. "
+            "Что делает, не меняется: записать тему к встрече, отметить «Обсудили», изменить, удалить; специалист видит темы на своей вкладке.",
+    "rows": [
+        ("talk-home", "Главная: кнопка со счётчиком", ["тёмная", "зимняя, украинский"]),
+        ("talk-empty", "Главная: тем ещё нет", ["макет v1"]),
+        ("talk-win", "Окно с темами", ["тёмная", "светлая"]),
+        ("talk-open", "Карточка «В процессе»", ["макет v1"]),
+        ("talk-hist", "Карточка в «Моём дневнике»", ["макет v1"]),
+        ("talk-psy", "Вкладка у специалиста", ["psy-a", "psy-d"]),
+    ],
+}
+
+STAGE2 = [
+    "Какие бы пункты дизайна ни выбрали, «Поговорить потом» остаётся во всех местах и работает.",
+    "Места: главная под карточкой настроя (`#talkB`, счётчик `#talkN`, вид без тем); окно `#talkM` (поле, «Ждут встречи», «Уже обсудили», "
+    "«Обсудили» / «Изменить» / «Удалить», закрытие кнопкой «назад»); кнопка «Поговорить об этом потом» в карточках «В процессе» (`#openList`) "
+    "и «Мой дневник» (`article.e`); вкладка «Поговорить» у специалиста — в `share.html` и в `psy.html`. Всё — и на украинском.",
+    "`python tests/test_talk.py` проходит. Если меняется вёрстка, id и классы, на которые смотрит тест, сохраняются; "
+    "проверки из теста не убирать.",
+    "Описание функции — `docs/areas/psychologist-access.md`; макеты — `variants/shared/talk.js`, `variants/psy-a`, `variants/psy-d`.",
+]
+
 WIDE = {"p2-desk", "pol-desk"}
 
 ALREADY = [
@@ -141,8 +166,22 @@ def anchor(g):
             "Психолог (браузер)": "psy-web", "Политика": "policy"}[g]
 
 
+def talk_caps(iid, caps):
+    """[(подпись, файл, вид)] для строки пункта 25."""
+    out, ai = [], 0
+    for lab, fn, kind in shots(iid):
+        if kind == "a":
+            lab = f"Станет — {caps[ai]}"
+            ai += 1
+        else:
+            lab = "Сейчас"
+        out.append((lab, fn, kind))
+    return out
+
+
 def html():
     toc = "".join(f'<a href="#{anchor(g)}">{escape(g)} <small>{len(it)}</small></a>' for g, it in G)
+    toc += f'<a href="#talk">{escape(TALK["group"])} <small>1</small></a>'
     body = []
     for g, items in G:
         body.append(f'<section id="{anchor(g)}"><h2>{escape(g)}</h2>')
@@ -161,6 +200,14 @@ def html():
             body.append(f'<article class="it{" wide" if iid in WIDE else ""}" id="{iid}"><div class="hd"><b>{num}</b><h3>{escape(title)}</h3>{tags}</div>'
                         f'<div class="pics">{"".join(figs)}</div><p>{escape(text)}</p></article>')
         body.append("</section>")
+    rows = "".join(
+        f'<h4>{escape(t)}</h4><div class="pics">' + "".join(
+            f'<figure class="{k}"><figcaption>{escape(lab)}</figcaption><img src="shots/ba/{fn}" alt="{escape("25 " + t + ": " + lab)}" loading="lazy"></figure>'
+            for lab, fn, k in talk_caps(iid, caps)) + "</div>"
+        for iid, t, caps in TALK["rows"])
+    body.append(f'<section id="talk"><h2>{escape(TALK["group"])}</h2><article class="it"><div class="hd"><b>{TALK["num"]}</b>'
+                f'<h3>{escape(TALK["title"])}</h3><span class="cx">{TALK["cx"]}</span><span class="fn">остаётся обязательно</span></div>'
+                f'<p class="top">{escape(TALK["text"])}</p>{rows}</article></section>')
     already = "".join(f"<li><b>{n} · {escape(t)}</b> {escape(d)}</li>" for n, t, d in ALREADY)
     pol = "".join(f"<tr><td>{n}</td><td>{escape(t)}</td><td>{escape(s)}</td></tr>" for n, t, s in POLICY)
     tpl = (DESIGN / "tools" / "ba_page.html").read_text(encoding="utf-8")
@@ -170,12 +217,14 @@ def html():
 
 def md():
     L = ["# Дизайн-разбор «Дневник тревоги» · было → стало", "",
-         "Каждый пункт: слева «Было» — снимок текущего экрана (код origin/main f8e4888), красная рамка — что меняем; "
+         "Каждый пункт: слева «Было» — снимок текущего экрана (код origin/main f8e4888, пункт 25 — a1fa136), красная рамка — что меняем; "
          "справа «Станет» — тот же экран с изменением, зелёная рамка. Снимки — `shots/ba/`, сняты Playwright "
          "на локальном сервере с демо-записями (`tools/shoot_ba.py`). Telegram на телефоне не проверялся.", "",
          "Сложность: S — до дня, M — 2–4 дня, L — неделя и больше.", "", "## Оглавление", ""]
     for g, it in G:
         L.append(f"- **{g}**: " + ", ".join(f"{n} {t}" for _, n, t, *_ in it))
+    L.append(f"- **{TALK['group']}**: {TALK['num']} {TALK['title']}")
+    L.append("- **[Требования этапа 2 (обязательно)](#требования-этапа-2-обязательно)**")
     L.append("")
     for g, items in G:
         L += [f"## {g}", ""]
@@ -191,6 +240,10 @@ def md():
                     ai += 1
                 row.append(f"![{lab}](shots/ba/{fn})")
             L += [" ".join(row), "", text, ""]
+    L += [f"## {TALK['group']}", "", f"### {TALK['num']}. {TALK['title']} · {TALK['cx']} · остаётся обязательно", "", TALK["text"], ""]
+    for iid, t, caps in TALK["rows"]:
+        L += [f"**{t}**", "", " ".join(f"![{lab}](shots/ba/{fn})" for lab, fn, _ in talk_caps(iid, caps)), ""]
+    L += ["## Требования этапа 2 (обязательно)", ""] + [f"{i}. {t}" for i, t in enumerate(STAGE2, 1)] + [""]
     L += ["## Уже есть (экран не нужен)", ""] + [f"- **{n} · {t}.** {d}" for n, t, d in ALREADY] + [""]
     L += ["## Неясности в тексте политики и справки (текст не менял — решать владельцу)", "",
           "| # | Что | Основание |", "|---|---|---|"] + [f"| {n} | {t} | {s} |" for n, t, s in POLICY] + [""]

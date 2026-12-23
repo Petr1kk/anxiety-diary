@@ -70,3 +70,30 @@ button{font:inherit;color:inherit;cursor:pointer}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
   .rv{transform:none}.sk::after{display:none}
 }
+
+/* --- «Поговорить потом»: кнопка на главной, кнопка в карточке, окно с темами --- */
+.talkc{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin-bottom:12px;padding:11px 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:left}
+.talkc .bub{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--acc-soft);color:var(--acc)}
+.talkc svg,.tkgo svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.talkc .tx{flex:1;min-width:0}.talkc b{display:block;font:700 16px/1.25 var(--ui)}
+.talkc small{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:var(--acc);font-weight:600}
+.talkc.none small{color:var(--mut);font-weight:400}
+.talkc i{flex:none;font:400 24px/1 var(--ui);color:var(--mut)}
+.tkgo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:10px;padding:6px 10px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);font:600 14px/1.25 var(--ui)}
+.tkgo svg{width:18px;height:18px;color:var(--acc)}
+.tkgo.on{border-color:transparent;background:var(--acc-soft);color:var(--acc)}
+.talk .body{background:var(--sheet,var(--bg2,var(--bg)));color:var(--ink);border-top:1px solid var(--line)}
+.tkh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.tkh h2{flex:1;margin:0;font:700 21px/1.2 var(--head)}
+.tkh .x{flex:none;width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px}
+.tkf label{display:block;font:700 15.5px/1.35 var(--ui);margin-bottom:8px}
+.tkf p{margin:0 0 8px;color:var(--mut);font-size:13px;line-height:1.4}
+.tkf textarea{display:block;width:100%;min-height:92px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:16px/1.45 var(--ui);resize:vertical;margin-bottom:8px}
+.tkb{display:flex;gap:8px}.tkb button{min-height:50px;border-radius:16px;font:700 16px var(--ui)}
+.tkb .save{flex:1;border:0;background:var(--acc);color:var(--acc-ink)}.tkb .no{padding:0 16px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:15px}
+.tkl h3{margin:20px 2px 8px;font:700 17px var(--head)}.tkl ul{list-style:none;margin:0;padding:0}
+.tki{padding:12px 14px;margin-bottom:8px;border-radius:18px;border:1px solid var(--line);background:var(--card)}
+.tki p{margin:0;font-size:15.5px;line-height:1.4;overflow-wrap:anywhere}.tki small{display:block;margin-top:3px;color:var(--mut);font-size:12.5px}
+.tki.done p{color:var(--mut)}
+.tka{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tka button{flex:1 1 auto;min-height:44px;padding:0 10px;border-radius:13px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13.5px var(--ui)}
+.tka .ok{border-color:transparent;background:var(--acc-soft);color:var(--acc)}

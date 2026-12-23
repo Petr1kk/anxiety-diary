@@ -94,6 +94,27 @@ def leaf_scroll(text: str, off: int = 0) -> str:
     return JS_LEAF + f"var e=__leaf({text!r});if(e){{e.scrollIntoView({{block:'start'}});scrollBy(0,-{off})}}"
 
 
+def center(sel: str) -> str:
+    return ("(function(){var e=[].slice.call(document.querySelectorAll(%r)).filter(function(x){return x.offsetParent})[0];"
+            "if(e)e.scrollIntoView({block:'center'})})()" % sel)
+
+
+# темы для встречи (выдуманные, те же, что в макетах): id, текст, дней назад, обсудили дней назад, запись
+def talks(now):
+    for i, t, d, done, eid in (
+        ("t0demo", "Почему после разговоров с начальником так долго не могу успокоиться", 1, None, "e1demo"),
+        ("t1demo", "Что делать, когда поезд встаёт в тоннеле", 2, None, "e2demo"),
+        ("t2demo", "Как отказывать без чувства вины", 5, None, None),
+        ("t3demo", "Стоит ли возвращаться к утренним прогулкам", 12, 6, None),
+    ):
+        r = {"kind": "talk", "t": t, "ts": now - d * 86_400_000}
+        if done:
+            r["done"] = now - done * 86_400_000
+        if eid:
+            r["eid"] = eid
+        yield i, r
+
+
 # ---------- что снимаем ----------
 # app: {"screen", "theme", "skin", "pre" (js до метки), "delay_api"}
 # mock: {"path", "q", "size", "theme"}
@@ -210,6 +231,35 @@ ITEMS = {
         "before": dict(policy=dict(size="d"), marks=[dict(rect=[8, 8, 1424, 130], label="Чипы-меню и сплошной текст", below=True)]),
         "a": dict(mock=dict(path="policy", q="style=doc", size="d", theme="light"), marks=[dict(rect=[8, 8, 1424, 884], label="Оглавление слева, текст колонкой", below=True)]),
     },
+    # 25. «Поговорить потом» — «Было» с origin/main a1fa136, где кнопка уже есть.
+    # talk-empty снимается первым: остальные с talks=True сначала засевают темы.
+    "talk-empty": {
+        "before": dict(app=dict(screen="home", pre=center("#talkB")), marks=[dict(sel="#talkB", pad=5, label="Тем ещё нет")]),
+        "a": dict(mock=dict(path="v1", q="talk=empty", pre=center(".talkc")), marks=[dict(sel=".talkc", pad=5, label="Тем ещё нет")]),
+    },
+    "talk-home": {
+        "before": dict(talks=True, app=dict(screen="home", pre=center("#talkB")), marks=[dict(sel="#talkB", pad=5, label="Кнопка со счётчиком")]),
+        "a": dict(mock=dict(path="v1", pre=center(".talkc")), marks=[dict(sel=".talkc", pad=5, label="Там же, под настроем")]),
+        "b": dict(mock=dict(path="v3", q="lang=uk", pre=center(".talkc")), marks=[dict(sel=".talkc", pad=5, label="Зимняя тема, украинский")]),
+    },
+    "talk-win": {
+        "before": dict(talks=True, app=dict(screen="home", pre="document.querySelector('#talkB').click()"), marks=[dict(sel="#talkM > *", pad=-3, label="Окно с темами")]),
+        "a": dict(mock=dict(path="v1", q="sheet=talk"), marks=[dict(sel="#talk", pad=-3, label="Шторка: поле и темы")]),
+        "b": dict(mock=dict(path="v2", q="sheet=talk", theme="light"), marks=[dict(sel="#talk", pad=-3, label="Светлая тема")]),
+    },
+    "talk-open": {
+        "before": dict(talks=True, app=dict(screen="home", pre=center("#openList .tkgo")), marks=[dict(sel="#openList .tkgo", pad=5, label="Карточка «В процессе»", below=True)]),
+        "a": dict(mock=dict(path="v1", pre=center(".tkgo")), marks=[dict(sel=".tkgo", pad=5, label="Карточка «В процессе»", below=True)]),
+    },
+    "talk-hist": {
+        "before": dict(talks=True, app=dict(screen="hist", pre=center("article.e .tkgo")), marks=[dict(sel="article.e .tkgo", pad=5, label="Карточка в «Моём дневнике»")]),
+        "a": dict(mock=dict(path="v1", q="go=hist", pre=center(".tkgo")), marks=[dict(sel=".tkgo", pad=5, label="Карточка в «Моём дневнике»")]),
+    },
+    "talk-psy": {
+        "before": dict(share=dict(kind="talk", size="m"), marks=[dict(union=[dict(sel="[role=tab][data-v=talk]"), dict(sel=".view[data-v=talk]")], pad=4, label="Вкладка «Поговорить»")]),
+        "a": dict(mock=dict(path="psy-a", q="tab=talk", theme="light", pre=center("[data-view=talk]")), marks=[dict(sel="[data-view=talk]", pad=4, label="Вкладка «Поговорить»")]),
+        "b": dict(mock=dict(path="psy-d", q="tab=talk", theme="light"), marks=[dict(sel="[data-view=talk]", pad=4, label="Вкладка «Поговорить»")]),
+    },
 }
 
 
@@ -284,12 +334,20 @@ def main(only):
                 pg.evaluate(put, [eid, rec, init])
             ctx.close()
 
+            def seed_talks(b, ini):
+                c, p = app_page(b=b, ini=ini)
+                for eid, rec in talks(now):
+                    p.evaluate(put, [eid, rec, ini])
+                c.close()
+
             share = {}
             need_share = any("share" in s for it in todo.values() for s in it.values())
             if need_share:
                 ctx, pg = app_page(b=base2, ini=ia)
                 for eid, rec in demo(now):
                     pg.evaluate(put, [eid, rec, ia])
+                if any(k.startswith("talk-") for k in todo):  # остальные пункты снимаются без тем
+                    seed_talks(base2, ia)
                 pg.reload()
                 pg.wait_for_timeout(1300)
                 pg.evaluate("document.querySelectorAll('#onb.on').forEach(x=>x.classList.remove('on'))")
@@ -312,10 +370,14 @@ def main(only):
                     "await __app.api('DELETE','/api/shares/'+r.id);return u})()")
                 ctx.close()
 
+            seeded = False
             for iid, it in todo.items():
                 for key, spec in it.items():
                     color = RED if key == "before" else GREEN
                     out = OUT / (f"{iid}-before.png" if key == "before" else f"{iid}-after-{key}.png")
+                    if spec.get("talks") and not seeded:
+                        seed_talks(base, init)
+                        seeded = True
                     if "app" in spec:
                         a = spec["app"]
                         ctx, pg = app_page(a.get("theme", "dark"), a.get("skin", ""), a.get("delay_api", False))
@@ -344,8 +406,8 @@ def main(only):
                         pg.on("pageerror", lambda e: print("  JS:", e))
                         pg.goto(share["gone"] if sh["kind"] == "gone" else share["url"]["u"])
                         pg.wait_for_timeout(2500)
-                        if sh["kind"] == "cal":
-                            pg.click("[role=tab][data-v=cal]")
+                        if sh["kind"] in ("cal", "talk"):
+                            pg.click(f"[role=tab][data-v={sh['kind']}]")
                             pg.wait_for_timeout(400)
                     elif "policy" in spec:
                         ctx = ctx_new(br, M if spec["policy"]["size"] == "m" else D, "light")

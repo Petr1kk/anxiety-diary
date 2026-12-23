@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>psy-d · Лента с фильтрами + состояния ссылки — макет</title>
 <script src="../psy-shared/psy.js"></script>
+<script src="../shared/uk.js"></script>
 <style>
 /* psy-d «Лента»: сначала телефон (психолог часто открывает между сессиями с телефона).
    Компактные строки, раскрытие по нажатию, фильтры-чипы, на десктопе — список слева и запись справа.
@@ -33,6 +34,16 @@ header .in{max-width:1200px;margin:0 auto;padding:12px 18px 10px}
 .tag{display:inline-block;background:var(--soft);color:var(--acc);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;margin-right:4px}
 .note{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:8px}
 .open{display:none}
+.tabs{display:flex;gap:6px;margin-bottom:12px;padding:4px;border-radius:16px;background:var(--soft)}
+.tabs button{flex:1;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:var(--mut);font:650 15px var(--ui);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+[hidden]{display:none!important}
+.tks{list-style:none;margin:0;padding:0}
+.tk{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:16px;padding:13px 16px;margin-bottom:10px}
+.tk p{margin:0;font:600 16px/1.4 var(--ui);overflow-wrap:anywhere}.tk small{display:block;margin-top:3px;color:var(--mut);font-size:13px}
+.tk.done{border-left-color:var(--line)}.tk.done p{color:var(--mut);font-weight:400}
+.tkh{margin:20px 4px 10px;font:700 16px var(--ui)}.tk0{padding:34px 16px;text-align:center;color:var(--mut)}
+header .tabs{margin:10px 0 0;max-width:460px}.tv{max-width:760px;margin:0 auto;padding:16px 18px 40px}
 /* состояния */
 .state{max-width:440px;margin:12vh auto;padding:0 22px;text-align:center}
 .state .ic{width:64px;height:64px;border-radius:20px;margin:0 auto 16px;display:grid;place-items:center;font-size:30px;background:var(--soft)}
@@ -58,7 +69,7 @@ else if(st==='loading'){R.innerHTML='<header><div class="in"><div class="t"><h1>
   '<div class="sk" style="width:40%"></div>'+Array(6).join('<div class="sk" style="height:58px;border-radius:14px"></div>')+'<p style="color:var(--mut);text-align:center">Расшифровываем записи на этом устройстве…</p></div>'}
 else{
  var fl=['Все','Пик ≥ 7','Тревога','Страх','Паника','С заметкой','Дом','Работа'];
- var h='<header><div class="in"><div class="t"><h1>Дневник Ани</h1><small>12 записей · до 27 дек<br>просмотр</small></div><div class="chips">'+fl.map(function(f,i){return '<button class="chip'+(i?'':' on')+'">'+f+'</button>'}).join('')+'</div></div></header><div class="lay"><div class="feed">';
+ var h='<header><div class="in"><div class="t"><h1>Дневник Ани</h1><small>12 записей · до 27 дек<br>просмотр</small></div>'+PSY.tabs()+'<div class="chips" data-view="list">'+fl.map(function(f,i){return '<button class="chip'+(i?'':' on')+'">'+f+'</button>'}).join('')+'</div></div></header><div class="tv" data-view="talk">'+PSY.talkHtml()+'</div><div class="lay" data-view="list"><div class="feed">';
  var wk='';
  function det(e){return '<div class="f"><small>Тело</small>'+x(e.body)+'</div><div class="f"><small>Мысли</small>'+x(e.th)+'</div><div class="f"><small>Эмоции</small>'+e.emo.map(function(t){return '<span class="tag">'+t+'</span>'}).join('')+'</div>'+
    (e.trig?'<div class="f"><small>Триггер</small>'+x(e.trig)+'</div>':'')+'<div class="f"><small>Что помогло</small>'+x(e.help)+'</div>'+(e.needs?'<div class="f"><small>Потребность</small>'+x(e.needs)+'</div>':'')+(e.note?'<div class="note">💬 '+x(e.note)+'</div>':'')}
@@ -68,6 +79,6 @@ else{
    '<div class="lv"><i class="'+PSY.lv(e.l0)+'">'+e.l0+'</i><span>→</span><i class="'+PSY.lv(e.l1)+'">'+e.l1+'</i></div></div>'+(i===0?'<div class="open">'+det(e)+'</div>':'')});
  var e=E[0];h+='</div><div class="det"><div class="m">'+PSY.wd(e.d)+', '+PSY.dt(e.d)+' · '+PSY.tm(e.d)+' · '+x(e.place)+'</div><h2>'+x(e.sit)+'</h2>'+
   '<div class="sc"><div><small>Пик</small><b style="color:var(--hi)">'+e.l0+'</b>/10</div><div><small>После</small><b style="color:var(--mid)">'+e.l1+'</b>/10</div><div><small>Снижение</small><b>−'+(e.l0-e.l1)+'</b></div></div>'+det(e)+'</div></div>';
- R.innerHTML=h;
+ R.innerHTML=h;PSY.tabsOn();UKT({"Дневник клиента · только просмотр": "Щоденник клієнта · лише перегляд", "Дневник Ани": "Щоденник Ані", "Доступ до 27 дек · просмотров 3": "Доступ до 27 гру · переглядів 3", "записей": "записів", "21 ноя – 20 дек": "21 лис – 20 гру", "до 27 дек": "до 27 гру", "Коротко за месяц": "Коротко за місяць", "средний пик": "середній пік", "снижение после": "зниження після", "Уровень тревоги": "Рівень тривоги", "пик": "пік", "после": "після", "Частые триггеры": "Часті тригери", "Частые потребности": "Часті потреби", "Поговорить": "Поговорити", "Уже обсудили": "Вже обговорили", "обсудили": "обговорили", "Тем для разговора пока нет.": "Тем для розмови поки немає.", "Только просмотр. Дневник ведёт клиент, править записи нельзя.": "Лише перегляд. Щоденник веде клієнт, змінювати записи не можна.", "Поиск по записям": "Пошук за записами", "просмотр": "перегляд", "Критика": "Критика", "Неопределённость": "Невизначеність", "Поддержка": "Підтримка", "Безопасность": "Безпека", "Оценка": "Оцінка", "Срочность": "Терміновість"});
 }
 </script></body></html>

@@ -4,6 +4,7 @@
 <title>v5 · Лента и календарь — макет</title>
 <link rel="stylesheet" href="../shared/kit.css">
 <script src="../shared/kit.js"></script>
+<script src="../shared/talk.js"></script>
 <style>
 /* v5 «Лента и календарь»: история как линия времени + месяц цветными днями + подсказка-закономерность */
 :root{color-scheme:dark;--bg:#110910;--card:#1C121A;--card-hi:#271A23;--line:#35252F;--ink:#F7EBF0;--mut:#B9A0AC;--acc:#EC93B5;--acc-ink:#2A0E1A;
@@ -72,8 +73,8 @@ main{padding:6px 16px 60px;position:relative}
 (function(){var K=KIT,D=K.D;
 var col=function(l){return l>=7?"var(--hi)":l>=4?"var(--mid)":"var(--lo)"};
 var h="",last="";D.entries.forEach(function(e,i){var d=K.dayName(e.ts);if(d!==last){if(last)h+="</div>";h+='<div class="day rv"><span>'+d+'</span></div><div class="tl">';last=d}
-h+=K.entryCard(e,i,{noDay:true}).replace('<article class="','<article style="--dot:'+col(e.level)+'" class="')});h+="</div>";
-document.getElementById("feed").innerHTML=h;
+h+=K.entryCard(e,i,{noDay:true}).replace("</article>",TALK.btn(e)+"</article>").replace('<article class="','<article style="--dot:'+col(e.level)+'" class="')});h+="</div>";
+document.getElementById("feed").innerHTML=h;TALK.mount();
 var now=new Date(),y=now.getFullYear(),m=now.getMonth();
 document.getElementById("mn").textContent=now.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}).replace(" г.","");
 var byDay={};D.entries.forEach(function(e){var d=new Date(e.ts);if(d.getMonth()===m){var k=d.getDate();byDay[k]=Math.max(byDay[k]||0,e.level)}});

@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>psy-a · Сводка + карточки — макет</title>
 <script src="../psy-shared/psy.js"></script>
+<script src="../shared/uk.js"></script>
 <style>
 /* psy-a «Сводка + карточки»: гамма приложения (v6), сначала короткая сводка, ниже записи карточками, новые сверху.
    Пустые поля не показываются. Пик → после видно в каждой записи. */
@@ -41,6 +42,15 @@ dl{margin:6px 0 0;display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px
 .tag{display:inline-block;background:var(--soft);color:var(--acc);border-radius:999px;padding:1px 9px;font-size:13px;font-weight:600;margin:0 4px 2px 0}
 .note{grid-column:1/-1;background:var(--soft);border-radius:12px;padding:8px 12px;font-size:14px}
 foot,.foot{display:block;color:var(--mut);font-size:13px;margin-top:22px;text-align:center}
+.tabs{display:flex;gap:6px;margin-bottom:12px;padding:4px;border-radius:16px;background:var(--soft)}
+.tabs button{flex:1;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:var(--mut);font:650 15px var(--ui);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+[hidden]{display:none!important}
+.tks{list-style:none;margin:0;padding:0}
+.tk{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:16px;padding:13px 16px;margin-bottom:10px}
+.tk p{margin:0;font:600 16px/1.4 var(--ui);overflow-wrap:anywhere}.tk small{display:block;margin-top:3px;color:var(--mut);font-size:13px}
+.tk.done{border-left-color:var(--line)}.tk.done p{color:var(--mut);font-weight:400}
+.tkh{margin:20px 4px 10px;font:700 16px var(--ui)}.tk0{padding:34px 16px;text-align:center;color:var(--mut)}
 @media(max-width:860px){.w{padding:16px 14px 40px}h1{font-size:24px}.grid{display:block}aside{position:static;margin-bottom:14px}
   .acc{margin-left:0;width:100%;flex-wrap:wrap}.e{grid-template-columns:1fr 64px;padding:12px 14px}.lvl b{font-size:22px}
   dl{grid-template-columns:1fr;gap:0}dt{font-size:12.5px;margin-top:6px}.bars-card{display:none}.tools{flex-wrap:nowrap;overflow-x:auto}.search{min-width:150px}}
@@ -59,8 +69,10 @@ foot,.foot{display:block;color:var(--mut);font-size:13px;margin-top:22px;text-al
     <div class="card bars-card"><h2>Частые потребности</h2><div class="bars" id="hp"></div></div>
   </aside>
   <main>
-    <div class="tools"><input class="search" placeholder="Поиск по записям"><button class="chip on">Все</button><button class="chip">Пик ≥ 7</button><button class="chip">Тревога</button><button class="chip">Страх</button><button class="chip">С заметкой</button></div>
-    <div id="list"></div>
+    <div id="tabs"></div>
+    <div data-view="list"><div class="tools"><input class="search" placeholder="Поиск по записям"><button class="chip on">Все</button><button class="chip">Пик ≥ 7</button><button class="chip">Тревога</button><button class="chip">Страх</button><button class="chip">С заметкой</button></div>
+    <div id="list"></div></div>
+    <div data-view="talk" id="talk"></div>
     <span class="foot">Только просмотр. Дневник ведёт клиент, править записи нельзя.</span>
   </main>
 </div></div>
@@ -80,4 +92,5 @@ E.forEach(function(e){var dd=PSY.dt(e.d);if(dd!==last){h+='<div class="day">'+PS
    '<dl style="grid-column:1/-1">'+rows.map(function(r){return '<dt>'+r[0]+'</dt><dd>'+PSY.esc(r[1])+'</dd>'}).join('')+'</dl>'+
    (e.note?'<div class="note">💬 '+PSY.esc(e.note)+'</div>':'')+'</article>'});
 document.getElementById('list').innerHTML=h;
+document.getElementById('tabs').innerHTML=PSY.tabs();document.getElementById('talk').innerHTML=PSY.talkHtml();PSY.tabsOn();UKT({"Дневник клиента · только просмотр": "Щоденник клієнта · лише перегляд", "Дневник Ани": "Щоденник Ані", "Доступ до 27 дек · просмотров 3": "Доступ до 27 гру · переглядів 3", "записей": "записів", "21 ноя – 20 дек": "21 лис – 20 гру", "до 27 дек": "до 27 гру", "Коротко за месяц": "Коротко за місяць", "средний пик": "середній пік", "снижение после": "зниження після", "Уровень тревоги": "Рівень тривоги", "пик": "пік", "после": "після", "Частые триггеры": "Часті тригери", "Частые потребности": "Часті потреби", "Поговорить": "Поговорити", "Уже обсудили": "Вже обговорили", "обсудили": "обговорили", "Тем для разговора пока нет.": "Тем для розмови поки немає.", "Только просмотр. Дневник ведёт клиент, править записи нельзя.": "Лише перегляд. Щоденник веде клієнт, змінювати записи не можна.", "Поиск по записям": "Пошук за записами", "просмотр": "перегляд", "Критика": "Критика", "Неопределённость": "Невизначеність", "Поддержка": "Підтримка", "Безопасность": "Безпека", "Оценка": "Оцінка", "Срочность": "Терміновість"});
 </script></body></html>

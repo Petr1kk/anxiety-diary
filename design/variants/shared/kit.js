@@ -4,6 +4,7 @@
 (function () {
   "use strict";
   var DAY = 864e5, now = Date.now();
+  var LOC = new URLSearchParams(location.search).get("lang") === "uk" ? "uk-UA" : "ru-RU";
   var EMO = { anx: "Тревога", fear: "Страх", sad: "Грусть", calm: "Спокойствие", irr: "Раздражение", joy: "Радость" };
   var raw = [
     [0.1, 6, "anx", ["На работе"], "Совещание перенесли, начальник позвал «поговорить»", ["Сжатие в груди", "Ком в горле"], ["Меня уволят"], ["Дыхание 4-7-8"], true],
@@ -34,11 +35,11 @@
     var d = new Date(ts), t = new Date(); t.setHours(0, 0, 0, 0);
     var diff = Math.round((t - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / DAY);
     if (diff === 0) return "Сегодня"; if (diff === 1) return "Вчера";
-    return d.toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "long" });
+    return d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "long" });
   }
-  function hm(ts) { return new Date(ts).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }); }
+  function hm(ts) { return new Date(ts).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }); }
   function lvlClass(l) { return l >= 7 ? "hi" : l >= 4 ? "mid" : "lo"; }
-  function today() { return new Date().toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "long" }); }
+  function today() { return new Date().toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "long" }); }
 
   /* Карточка записи. Место — отдельной меткой, а не склейкой «Дома, Не мог уснуть» (баг текущей версии). */
   function entryCard(e, i, opt) {
@@ -170,6 +171,6 @@
     }, delay);
   }
   window.KIT = { D: D, EMO: EMO, MOOD: MOOD, esc: esc, dayName: dayName, hm: hm, today: today, lvlClass: lvlClass,
-    entryCard: entryCard, sparkline: sparkline, haptic: haptic, go: go, reveal: reveal, reduce: reduce, now: now, DAY: DAY };
+    entryCard: entryCard, sparkline: sparkline, haptic: haptic, go: go, reveal: reveal, reduce: reduce, now: now, DAY: DAY, LOC: LOC };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
