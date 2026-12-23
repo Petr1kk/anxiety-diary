@@ -309,7 +309,9 @@ def main():
             pg.click("#cYes")
             ok(gone(ADMIN, v) and ids(ADMIN) == {k, late}, "голосовая удалена вместе с парной расшифровкой")
             drop(pg, late)
-            pg.click("#cYes")
+            with pg.expect_request(lambda r: r.method == "DELETE" and r.url.endswith("/api/inbox")) as rq:
+                pg.click("#cYes")
+            ok(rq.value.post_data_json.get("drop") is True, "приложение говорит серверу, что будущая расшифровка тоже не нужна")
             ok(gone(ADMIN, late), "голосовая без расшифровки удалена")
             lt = M.to_inbox(ADMIN, {"k": "voice_text", "tg": "TG2", "v": "опоздала", "dur": 3})
             pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")   # приложение снова на экране → загрузка

@@ -375,7 +375,7 @@ def main() -> int:
             M.transcribe.enabled = lambda: False  # расшифровку вызываем сами, чтобы дождаться
             arun(M.on_voice(msg(ADMIN, voice=vo)))
             iv = con.execute("SELECT id FROM inbox WHERE h=? ORDER BY ts DESC, rowid DESC LIMIT 1", (ha,)).fetchone()[0]
-            arun(M.voice_to_text(msg(ADMIN), iv, "FILEID-voice-1", 7, e2e=True))
+            arun(M.voice_to_text(msg(ADMIN), iv, "FILEID-voice-1", 7))
             ok("голосом " + SECRET in replies[-1] and "под замок" in replies[-1], "расшифровка голоса показана в чате, текст ушёл под замок")
             rows = con.execute("SELECT id, data FROM inbox WHERE h=?", (ha,)).fetchall()
             ok(len(rows) == 3, "во входящих 3 элемента: текст, голосовая, расшифровка")

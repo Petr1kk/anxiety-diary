@@ -547,7 +547,7 @@ async def on_voice(m: Message):
     dur = int(getattr(media, "duration", 0) or 0)
     if in_test(m):   # решается здесь один раз: дальше режим уже не перепроверяется
         if transcribe.enabled():
-            asyncio.create_task(voice_to_text(m, "", media.file_id, dur, test=True))
+            chat_voice(voice_to_text(m, "", media.file_id, dur, test=True))
         else:
             await m.reply(f"{TEST_MARK}.\nРасшифровка голосовых выключена.")
         return
@@ -558,11 +558,59 @@ async def on_voice(m: Message):
         return
     await m.reply(E2E_SAVED if e2e else PLAIN_SAVED, reply_markup=bind_kb(uid, iid))
     if transcribe.enabled():
-        asyncio.create_task(voice_to_text(m, iid, media.file_id, dur, e2e=e2e))
+        if e2e:
+            CHAT_JOBS[(uid, iid)] = {"text": None, "drop": False, "exp": 0.0}
+        chat_voice(voice_to_text(m, iid, media.file_id, dur))
 
 
-async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool = False,
-                        test: bool = False) -> None:
+# Голосовые из чата. Модель считает по одной, поэтому от одного человека в общую очередь идёт одна голосовая за раз:
+# пачка от одного не задерживает остальных, а звук скачивается, только когда дошла очередь.
+CHAT_TASKS: set[asyncio.Task] = set()      # ссылки: без них сборщик мусора может убрать ждущую задачу
+CHAT_TURN: dict[int, asyncio.Lock] = {}    # uid -> очередь человека
+# E2E: (uid, id голосовой) -> {text: id её расшифровки, drop: голосовую удалили, exp}. Только id и только в памяти:
+# содержимое сервер не видит, а текст удалённой голосовой не должен прийти в дневник отдельным сообщением.
+CHAT_JOBS: dict[tuple[int, str], dict] = {}
+
+
+def chat_voice(work) -> None:
+    t = asyncio.create_task(work)
+    CHAT_TASKS.add(t)
+    t.add_done_callback(CHAT_TASKS.discard)
+
+
+def chat_drop(uid: int, ids: list[str]) -> list[str]:
+    """Человек удалил голосовые. Вернёт id их расшифровок, если те уже во входящих; ещё не готовые не сохраним."""
+    now = time.time()
+    for k in [k for k, j in CHAT_JOBS.items() if j["exp"] and j["exp"] < now]:
+        del CHAT_JOBS[k]
+    out = []
+    for job in filter(None, (CHAT_JOBS.get((uid, i)) for i in ids)):
+        job["drop"] = True
+        if job["text"]:
+            out.append(job["text"])
+    return out
+
+
+async def chat_hear(m: Message, file_id: str) -> str:
+    uid = m.from_user.id
+    turn = CHAT_TURN.setdefault(uid, asyncio.Lock())
+    try:
+        async with turn:
+            f = await bot.get_file(file_id)
+            buf = await bot.download_file(f.file_path)
+            return await transcribe.transcribe(buf.read(), db.get_lang(uid) or "ru")
+    except Exception:
+        log.exception("voice download failed")
+        return ""
+    finally:
+        if not turn.locked() and not getattr(turn, "_waiters", None):
+            CHAT_TURN.pop(uid, None)
+
+
+VOICE_GONE = "Голосовой в дневнике уже нет, поэтому текст туда не попал."
+
+
+async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, test: bool = False) -> None:
     """Скачивает голосовую, расшифровывает на сервере и дописывает текст к ней.
     E2E: звук и текст только в памяти; текст сразу запечатывается во входящие (приложение само прикрепит рядом с голосовой).
     Обычный аккаунт: если голосовая ещё ждёт выбора — текст ложится к ней во входящие, иначе — в запись, куда её прикрепили.
@@ -570,31 +618,36 @@ async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool 
     uid = m.from_user.id
     status = None
     try:
-        status = await m.answer("🎤 Расшифровываю голосовое…")
-        f = await bot.get_file(file_id)
-        buf = await bot.download_file(f.file_path)
-        text = await transcribe.transcribe(buf.read(), db.get_lang(uid) or "ru")
-    except Exception:
-        log.exception("voice download failed")
-        text = ""
+        status = await m.answer("🎤 Расшифровываю голосовое… Обычно это минута-две, длинное — дольше.")
+    except Exception as e:  # не дошло сообщение о ходе — расшифровать всё равно надо
+        log.warning("voice status not sent: %s", type(e).__name__)
+
+    async def say(t: str) -> None:
+        await (status.edit_text(t) if status else m.answer(t))
+
+    text = await chat_hear(m, file_id)
     if test:
-        if status:
-            await status.edit_text(f"{TEST_MARK}.\n" + (f"{transcribe.label(dur)}:\n«{text[:3500]}»" if text
-                                                        else "Не получилось расшифровать голосовое."))
+        await say(f"{TEST_MARK}.\n" + (f"{transcribe.label(dur)}:\n«{text[:3500]}»" if text
+                                       else "Не получилось расшифровать голосовое."))
         return
     if not text:
-        if status:
-            await status.edit_text("Не получилось расшифровать голосовое — сама голосовая сохранена.")
+        CHAT_JOBS.pop((uid, iid), None)
+        await say("Не получилось расшифровать голосовое — сама голосовая сохранена.")
         return
-    if e2e:
+    shown = f"{transcribe.label(dur)}:\n«{text[:3500]}»\n\n"
+    if db.is_e2e(uid):  # именно сейчас: пока ждали, человек мог включить шифрование или удалить аккаунт
+        job = CHAT_JOBS.get((uid, iid), {})
+        if job.get("drop"):
+            del CHAT_JOBS[(uid, iid)]
+            await say(shown + VOICE_GONE)
+            return
         saved = to_inbox(uid, {"k": "voice_text", "tg": file_id, "v": text, "dur": dur})
-        text_out = text[:3500]
         del text
-        if status:
-            await status.edit_text(f"{transcribe.label(dur)}:\n«{text_out}»\n\n"
-                                   + ("Текст сохранил под замок, он будет рядом с голосовой." if saved else E2E_NO_LOCK))
+        job.update(text=saved, exp=time.time() + VOICE_TTL)
+        await say(shown + ("Текст сохранил под замок, он будет рядом с голосовой." if saved else E2E_NO_LOCK))
         return
-    item = db.inbox_get(uid, iid)
+    CHAT_JOBS.pop((uid, iid), None)
+    item, kept = db.inbox_get(uid, iid), True
     if item and item["enc"]:
         db.inbox_update_plain(uid, iid, {**(item["data"] or {}), "text": text, "tt": now_ms()})
     else:
@@ -610,8 +663,9 @@ async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool 
                 e["sit"] = short(text, 120)
             db.put_entry(uid, eid, e)
             break
-    if status:
-        await status.edit_text(f"{transcribe.label(dur)}:\n«{text[:3500]}»\n\nТекст будет рядом с голосовой.")
+        else:
+            kept = False
+    await say(shown + ("Текст будет рядом с голосовой." if kept else VOICE_GONE))
 
 
 @dp.message(F.text & ~F.text.startswith("/"))
@@ -876,12 +930,14 @@ async def api_e2e_rewrap(request):
 
 
 async def api_inbox_delete(request):
-    """Приложение влило входящие в записи (уже перешифрованы ключом пользователя) — удалить запечатанные."""
+    """Приложение влило входящие в записи (уже перешифрованы ключом пользователя) — удалить запечатанные.
+    drop — человек сам удалил сообщение: расшифровка этой голосовой, готовая или будущая, тоже не нужна."""
     body = await read_json(request)
     ids = body.get("ids") if isinstance(body, dict) else None
     if not isinstance(ids, list) or len(ids) > 500 or not all(isinstance(i, str) and 0 < len(i) <= 40 for i in ids):
         raise web.HTTPBadRequest(text="bad ids")
-    return web.json_response({"ok": True, "deleted": db.inbox_delete(request["uid"], ids)})
+    extra = chat_drop(request["uid"], ids) if body.get("drop") is True else []
+    return web.json_response({"ok": True, "deleted": db.inbox_delete(request["uid"], ids + extra)})
 
 
 async def api_inbox_attach(request):
@@ -2356,6 +2412,7 @@ async def main():
         log.info("purged %d entries from trash", n)
     asyncio.create_task(reminders_loop())
     asyncio.create_task(patch_on_start())
+    transcribe.start()
     await dp.start_polling(bot)
 
 

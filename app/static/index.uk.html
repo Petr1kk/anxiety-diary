@@ -578,7 +578,7 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
   <div id="recT">0:00</div>
   <div id="recBusy" role="status" hidden><span class="rspin" aria-hidden="true"></span><span>Триває розшифрування…</span></div>
   <div class="row" style="margin-top:14px"><button class="save" type="button" id="recDone" disabled>Готово — розшифрувати</button><button class="save" type="button" id="recRetry" hidden>Повторити</button><button class="ghost" type="button" id="recNo">Скасувати</button></div>
-  <p class="note" id="recHint" hidden>Вікно можна закрити — розшифрування продовжиться, текст сам потрапить у запис.</p>
+  <p class="note" id="recHint" hidden>Це може зайняти кілька хвилин, довгий запис — довше. Вікно можна закрити — розшифрування продовжиться, текст сам потрапить у запис.</p>
 </div></div>
 <div id="recP" role="status" aria-live="polite" hidden><span class="rspin" id="recPS" aria-hidden="true"></span><span id="recPT">Розшифрування… 0%</span><button type="button" id="recPR" hidden>Повторити</button><button type="button" id="recPX" aria-label="Закрити" hidden>×</button></div>
 <style>
@@ -614,7 +614,7 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
    к той же записи, и только после подтверждения копия на телефоне стирается. Слушать — плеер AUD ниже.
    Приложение закрыли — при следующем открытии resume() забирает готовый текст или присылает звук серверу ещё раз.
    Плашка #recP одна: в форме стоит над «очистить форму», на других экранах — под шапкой.
-   Проценты примерные: растут плавно и стоят на ~93%, пока не ответит сервер. */
+   Проценты примерные: считаются от времени и длины записи, выше 93% не идут, пока не ответит сервер. */
 {
   const $=id=>document.getElementById(id),tg=window.Telegram&&Telegram.WebApp;
   let rec=null,chunks=[],stream=null,tick=0,cb=null,busy=false,curId=null,curTs=0,wake=null;
@@ -727,13 +727,15 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
       if(job!==j)return null;
       if(!r){if(sent++>2)throw new Error("lost");
         const fd=new FormData();fd.append("file",b,"voice."+(b.type.match(/mp4/)?"m4a":b.type.match(/ogg/)?"ogg":"webm"));
-        r=await a.api("POST","/api/transcribe?id="+j.id,fd,true)}
+        j.t0=Date.now();r=await a.api("POST","/api/transcribe?id="+j.id,fd,true)}
       if(r.state!=="busy")return r;
       await nap(net?4000:2500);get=true}}
   async function run(){
     const j=job;if(!j)return;
     j.state="busy";j.pct=0;j.ask=false;clearInterval(j.timer);
-    j.timer=setInterval(()=>{j.pct+=(TOP-j.pct)*.06;if(job===j)paintP()},300);
+    // сервер тратит примерно две длины записи и ещё секунд 15; открыли заново — считаем от конца записи
+    j.t0=j.again?(j.ts||0)+(j.dur||0)*1000:Date.now();const T=(15+2*(j.dur||0))*400;
+    j.timer=setInterval(()=>{j.pct=TOP*(1-Math.exp(-Math.max(0,Date.now()-j.t0)/T));if(job===j)paintP()},300);
     paint();
     let msg="",retry="send",to=null;
     try{
@@ -1597,7 +1599,7 @@ $("chatList").onclick=async ev=>{const b=ev.target.closest("button[data-ca]");if
   if(b.dataset.ca==="att"){const p=card.querySelector(".chatPick");p.hidden=!p.hidden;return}
   const t=b.dataset.t,it=chatItems.find(x=>String(x.id)===String(iid));if(!it)return;
   if(b.dataset.ca==="del"){trAsk("Видалити це повідомлення? До щоденника воно не потрапить, а в чаті з ботом залишиться.",async()=>{
-      try{await api("DELETE","/api/inbox",{ids:[it.id,...(it.ibx?[it.ibx]:[])]});[it.id,it.ibx,it.tg].forEach(x=>x&&chatGone.add(x));
+      try{await api("DELETE","/api/inbox",{ids:[it.id,...(it.ibx?[it.ibx]:[])],drop:true});[it.id,it.ibx,it.tg].forEach(x=>x&&chatGone.add(x));
         chatItems=chatItems.filter(x=>x.id!==it.id);renderChat();flash("Повідомлення видалено")}
       catch(e){flash("Не вдалося видалити, спробуй ще раз")}});return}
   try{if(it.e2e){if(!dek)return;let e,created=false;if(t==="new"){created=true;e=newOpenEntry(+it.t||it.at)}else e=entries.find(x=>x.id===t);if(!e)return;
