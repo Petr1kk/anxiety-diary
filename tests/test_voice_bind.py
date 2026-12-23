@@ -172,12 +172,12 @@ def main():
                 pg.on("pageerror", lambda ex: errs.append(str(ex)))
                 pg.goto(base + ("/uk" if lang == "uk" else "/"))
                 pg.wait_for_timeout(1500)
-                m = pg.evaluate("""() => {const n=document.querySelector('nav.tabs .in'); if(!n) return null;
-                    const bs=[...n.querySelectorAll('button')];
+                m = pg.evaluate("""() => {const n=document.querySelector('header .in'); if(!n) return null;
+                    const bs=[...n.querySelectorAll('button')].filter(b=>b.offsetWidth);
                     return {sw:n.scrollWidth, cw:n.clientWidth, bad:bs.filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.textContent.trim()),
                             out:bs.filter(b=>b.getBoundingClientRect().right>window.innerWidth+0.5).length, n:bs.length}}""")
-                ok(m and m["sw"] <= m["cw"] and not m["bad"] and not m["out"] and m["n"] >= 4,
-                   f"[{lang}] вкладки помещаются в 360px ({m})")
+                ok(m and m["sw"] <= m["cw"] and not m["bad"] and not m["out"] and m["n"] >= 1,
+                   f"[{lang}] шапка с меню помещается в 360px ({m})")
                 if lang == "ru":
                     box = pg.locator("#chatBox")
                     ok(box.is_visible(), "[ru] блок «Из чата» виден")

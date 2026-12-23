@@ -40,6 +40,9 @@ def main() -> int:
     class FakeBot:
         async def send_message(self, chat, text, **kw):
             sent.append((chat, text))
+
+        async def get_me(self, **kw):  # проверка «Telegram отвечает» перед проходом
+            return None
     M.bot = FakeBot()
     M.ADMINS = set()
 

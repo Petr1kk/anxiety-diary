@@ -10,9 +10,9 @@ header{padding:22px max(4vw,14px) 6px}header div,main{max-width:1200px;margin:0 
 h1{margin:0;font-size:26px;letter-spacing:-.01em}header p{margin:4px 0 0;color:var(--mut);font-size:14px}
 main{padding:10px max(4vw,14px) 40px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;align-items:center}
-.tabs [role=tab]{min-height:42px;padding:0 18px;border-radius:12px;border:0;background:var(--gs);color:var(--mut);font:600 15px system-ui;cursor:pointer}
+.tabs [role=tab]{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--gs);color:var(--mut);font:600 15px system-ui;cursor:pointer}
 .tabs [aria-selected=true]{background:var(--g);color:light-dark(#fff,#0E1714)}
-.pr{margin-left:auto;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
+.pr{margin-left:auto;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
 .tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
 table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 .sheet th{background:var(--gs);text-align:left;font-weight:700;padding:10px;border-bottom:1px solid var(--line);vertical-align:bottom;font-size:13px}
@@ -36,10 +36,10 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 .ph{display:none;margin:18px 0 8px;font-size:18px}.wsum{color:var(--mut);margin:0 0 12px}.wsum b{color:var(--ink);font-size:18px}
 .wins{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .wins li{display:flex;gap:14px;padding:12px 14px;border-top:1px solid var(--line)}.wins li:first-child{border-top:0}
-.wins .wd{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13px;min-width:118px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
+.wins .wd{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13px;min-width:118px}.wins .u{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}.wins .dn .u{color:var(--mut)}.wins .dn small{display:block;color:var(--mut)}.tkh{margin:18px 0 8px;font-size:15px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
 :focus-visible{outline:3px solid var(--g);outline-offset:2px}
 @media print{@page{size:A4 landscape;margin:10mm}:root{color-scheme:light}body{background:#fff;color:#000;font-size:11px}
- .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table],.view[data-v=wins]{display:block!important}.ph{display:block}
+ .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table],.view[data-v=wins],.view[data-v=talk]{display:block!important}.ph{display:block}
  .wins{border:0}.wins li{border-top:1px solid #999;break-inside:avoid}.tw{border:0;overflow:visible}
  table.sheet{min-width:0}.sheet th{background:#eee}.sheet td,.sheet th{border:1px solid #999!important;padding:5px}tr{break-inside:avoid}
  .sheet td.lv span{color:#000;border:1px solid #999;background:none!important}}
@@ -54,7 +54,7 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 "use strict";
 // Этап 3 E2E: данные приходят зашифрованными, ключ — во фрагменте URL (#…), на сервер он не уходит.
 var LANG="ru";
-var UK={"Дневник тревоги":"Щоденник тривоги","Дневник состояний":"Щоденник станів","Уровень (0–10)":"Рівень (0–10)","Состояние":"Стан","тревога":"тривога","Загрузка…":"Завантаження…",
+var UK={"Дневник":"Щоденник","Дневник состояний":"Щоденник станів","Уровень (0–10)":"Рівень (0–10)","Состояние":"Стан","тревога":"тривога","Загрузка…":"Завантаження…",
 "Фон не отмечен":"Фон не позначено","Нормально":"Нормально","Есть фоновая тревога":"Є фонова тривога","Тяжело, тревога весь день":"Важко, тривога весь день",
 "Есть тревога":"Є тривога","Тяжело весь день":"Важко весь день","Фон дня:":"Фон дня:","в процессе":"у процесі","длилось":"тривало",
 "меньше минуты":"менше хвилини","мин":"хв","ч":"год","Итог:":"Підсумок:","из 10":"з 10","есть голосовая (в дневнике владельца)":"є голосове (у щоденнику власника)",
@@ -66,7 +66,7 @@ var UK={"Дневник тревоги":"Щоденник тривоги","Дн�
 "Пн":"Пн","Вт":"Вт","Ср":"Ср","Чт":"Чт","Пт":"Пт","Сб":"Сб","Вс":"Нд","Прошлый месяц":"Попередній місяць","Следующий месяц":"Наступний місяць","записей":"записів",
 "побед":"перемог","дней, когда настроение было супер":"днів, коли настрій був супер","За этот период побед не записано.":"За цей період перемог не записано.",
 "Последние":"Останні","дней":"днів","Все записи":"Усі записи","средний уровень":"середній рівень","фон дней":"фон днів","нормально":"нормально","есть тревога":"є тривога","тяжело":"важко",
-"Победы":"Перемоги","Записи":"Записи","Таблица":"Таблиця","Календарь":"Календар","Распечатать / PDF":"Роздрукувати / PDF","За этот период записей нет.":"За цей період записів немає.",
+"Победы":"Перемоги","Поговорить":"Поговорити","Уже обсудили":"Вже обговорили","обсудили":"обговорили","Тем для разговора пока нет.":"Тем для розмови поки немає.","Записи":"Записи","Таблица":"Таблиця","Календарь":"Календар","Распечатать / PDF":"Роздрукувати / PDF","За этот период записей нет.":"За цей період записів немає.",
 "Нажми на день с записями, чтобы их увидеть.":"Натисни на день із записами, щоб їх побачити.","уровень":"рівень","полоска снизу — фон дня":"смужка знизу — фон дня",
 "Только просмотр. Доступ открыл владелец дневника и может закрыть его в любой момент.":"Лише перегляд. Доступ відкрив власник щоденника і може закрити його будь-коли.",
 "Данные на момент последнего открытия дневника владельцем.":"Дані на момент останнього відкриття щоденника власником."};
@@ -152,8 +152,17 @@ function render(data){
   var sub=(days?T("Последние")+" "+days+" "+T("дней"):T("Все записи"))+" · "+T("записей")+": "+ents.length;
   if(lv.length)sub+=" · "+T("средний уровень")+": "+(lv.reduce(function(a,b){return a+b},0)/lv.length).toFixed(1);
   if(cnt[1]+cnt[2]+cnt[3])sub+=" · "+T("фон дней")+": "+T("нормально")+" "+cnt[1]+", "+T("есть тревога")+" "+cnt[2]+", "+T("тяжело")+" "+cnt[3];
+  // темы «Поговорить потом»: необсуждённые — все, обсуждённые — ниже, если обсудили за период
+  var talk=all.filter(function(e){return e.kind==="talk"&&typeof e.t==="string"&&e.t.trim()});
+  var tkOpen=talk.filter(function(e){return!e.done}).sort(function(a,b){return b.ts-a.ts});
+  var tkDone=talk.filter(function(e){return e.done&&e.done>=since}).sort(function(a,b){return b.done-a.done});
+  var tkD=function(ts){var d=new Date(ts);return p2(d.getDate())+"."+p2(d.getMonth()+1)+"."+d.getFullYear()};
+  var tkUl=function(a){return'<ul class="wins">'+a.map(function(w){return'<li'+(w.done?' class="dn"':"")+'><span class="wd">'+tkD(w.ts)+" "+hm(w.ts)+(w.done?"<small>"+T("обсудили")+" "+tkD(w.done)+"</small>":"")+'</span><span class="u">'+esc(w.t)+"</span></li>"}).join("")+"</ul>"};
+  var talkHtml=(tkOpen.length?tkUl(tkOpen):'<p class="empty">'+T("Тем для разговора пока нет.")+"</p>")+(tkDone.length?'<h3 class="tkh">'+T("Уже обсудили")+"</h3>"+tkUl(tkDone):"");
   var winsTab='<button type="button" role="tab" data-v="wins" aria-selected="false">'+T("Победы")+" ("+wins.length+")</button>";
   var winsView='<div class="view" data-v="wins" hidden><h2 class="ph">'+T("Победы")+"</h2>"+winsHtml+"</div>";
+  winsTab+='<button type="button" role="tab" data-v="talk" aria-selected="false">'+T("Поговорить")+" ("+tkOpen.length+")</button>";
+  winsView+='<div class="view" data-v="talk" hidden><h2 class="ph">'+T("Поговорить")+"</h2>"+talkHtml+"</div>";
   var pr='<button type="button" class="pr" id="prBtn">'+T("Распечатать / PDF")+"</button>",body;
   if(!rows.length){body='<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">'+T("Записи")+"</button>"+winsTab+pr+
     '</div><div class="view" data-v="table"><p class="empty">'+T("За этот период записей нет.")+"</p></div>"+winsView}

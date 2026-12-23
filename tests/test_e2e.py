@@ -8,6 +8,7 @@
 Код восстановления в вывод не печатается. Код выхода 1, если что-то не так.
 """
 import base64
+import datetime
 import hashlib
 import json
 import os
@@ -287,6 +288,10 @@ def main() -> int:
             pg.fill("#e2eIn", code2)
             pg.click("#e2eOpen")
             pg.wait_for_function("!document.querySelector('#e2eM.on')", timeout=30000)
+            try:   # записи рисуются чуть позже, чем закрывается окно кода
+                pg.wait_for_function("s => document.documentElement.innerHTML.includes(s)", arg=SECRET, timeout=10000)
+            except Exception:
+                pass   # не появились — скажет проверка ниже
             ok(SECRET in pg.content() and not errs, "E2E-страница с журналом ошибок открывается кодом, ошибок JS нет")
             pg.evaluate("setTimeout(()=>{throw new Error('e2e-test-boom')},0)")
             pg.wait_for_timeout(1200)
@@ -333,6 +338,9 @@ def main() -> int:
                 async def send_message(self, chat, text, **kw):
                     sent.append((chat, text))
 
+                async def get_me(self, **kw):  # проверка «Telegram отвечает» перед напоминаниями
+                    return None
+
                 async def get_file(self, fid):
                     return types.SimpleNamespace(file_path="voice.ogg")
 
@@ -358,7 +366,7 @@ def main() -> int:
                     replies.append(t)
                     return Status()
                 return types.SimpleNamespace(from_user=types.SimpleNamespace(id=uid), text=text, voice=voice, audio=None,
-                                             video_note=None, reply=reply, answer=answer)
+                                             video_note=None, date=datetime.datetime.now(datetime.timezone.utc), reply=reply, answer=answer)
 
             ent_before = con.execute("SELECT COUNT(*) FROM entries WHERE h=?", (ha,)).fetchone()[0]
             arun(M.on_text(msg(ADMIN, "  текстом " + SECRET + "  ")))
@@ -367,7 +375,7 @@ def main() -> int:
             M.transcribe.enabled = lambda: False  # расшифровку вызываем сами, чтобы дождаться
             arun(M.on_voice(msg(ADMIN, voice=vo)))
             iv = con.execute("SELECT id FROM inbox WHERE h=? ORDER BY ts DESC, rowid DESC LIMIT 1", (ha,)).fetchone()[0]
-            arun(M.voice_to_text(msg(ADMIN), iv, "FILEID-voice-1", 7, e2e=True))
+            arun(M.voice_to_text(msg(ADMIN), iv, "FILEID-voice-1", 7))
             ok("голосом " + SECRET in replies[-1] and "под замок" in replies[-1], "расшифровка голоса показана в чате, текст ушёл под замок")
             rows = con.execute("SELECT id, data FROM inbox WHERE h=?", (ha,)).fetchall()
             ok(len(rows) == 3, "во входящих 3 элемента: текст, голосовая, расшифровка")

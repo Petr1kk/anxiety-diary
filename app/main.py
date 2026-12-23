@@ -10,20 +10,25 @@ import json
 import secrets
 import logging
 import os
+import random
+import re
 import time
 import uuid
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, Dispatcher, F
+from aiogram.exceptions import (ClientDecodeError, TelegramAPIError, TelegramBadRequest, TelegramForbiddenError,
+                                TelegramMigrateToChat, TelegramNetworkError, TelegramNotFound, TelegramRetryAfter)
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (ErrorEvent, BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
                            ChatMemberUpdated, MenuButtonWebApp, Message, WebAppInfo)
-from aiohttp import web
+from aiohttp import ClientConnectorError, ConnectionTimeoutError, web
 
 from auth import validate_init_data
-from db import DB
+from db import DB, VOICE_USER_MAX, VoiceFull
 import transcribe
 import uk_bot
 import patchnote
@@ -199,7 +204,7 @@ async def notify_trusted(uid: int, text: str) -> None:
 
 
 PSY_EXPLAIN = (
-    "Тебя приглашают посмотреть личный дневник тревоги — обычно так делают для психолога.\n\n"
+    "Тебя приглашают посмотреть личный дневник — обычно так делают для специалиста.\n\n"
     "Что это значит: если согласишься, записи владельца можно будет читать только из этого "
     "Telegram-аккаунта, через кнопку бота. Переслать доступ другому человеку нельзя. "
     "Владелец может закрыть доступ в любой момент — бот тебе об этом сообщит.")
@@ -212,7 +217,7 @@ async def cmd_start_psy(m: Message):
     if not inv:
         return await m.answer("Приглашение недействительно или устарело. Попроси владельца дневника прислать новое.")
     if inv["uid"] == m.from_user.id:
-        return await m.answer("Это приглашение нужно отправить психологу, а не открывать самому 🙂")
+        return await m.answer("Это приглашение нужно отправить специалисту, а не открывать самому 🙂")
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="Принять", callback_data="psyok:" + code),
         InlineKeyboardButton(text="Отказаться", callback_data="psyno:" + code)]])
@@ -234,13 +239,13 @@ async def cb_psy(c: CallbackQuery):
         await c.message.edit_text("Приглашение недействительно или устарело.")
         return await c.answer()
     if inv["uid"] == c.from_user.id:
-        await c.message.edit_text("Своё приглашение принять нельзя — его нужно отправить психологу.")
+        await c.message.edit_text("Своё приглашение принять нельзя — его нужно отправить специалисту.")
         return await c.answer()
     if action == "psyno":
         db.decline_psy_invite(code)
         await c.message.edit_text("Ты отказался(ась). Доступа к дневнику нет.")
         try:
-            await bot.send_message(inv["uid"], "Психолог отказался от доступа к дневнику. Можно создать новое приглашение.")
+            await bot.send_message(inv["uid"], "Специалист отказался от доступа к дневнику. Можно создать новое приглашение.")
         except Exception:
             pass
         return await c.answer()
@@ -264,7 +269,7 @@ async def cmd_start(m: Message):
         return await m.answer("Это личный дневник, доступ закрыт.")
     db.ensure_user(m.from_user.id)
     touch(m.from_user.id)
-    text = ("Привет! Это твой дневник тревоги.\n\n"
+    text = ("Привет! Это твой дневник.\n\n"
             "• Открой дневник кнопкой ниже или через кнопку меню слева от поля ввода.\n"
             "• Голосовую или текст можно отправить сюда — бот спросит, к какой записи их добавить.\n"
             "• /reminders — включить или выключить напоминания.\n"
@@ -291,7 +296,7 @@ async def cmd_resetpin(m: Message):
 async def cmd_help(m: Message):
     url = help_url()
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Как всё устроено", url=url)]]) if url else None
-    await m.answer("Как работает дневник, PIN, код восстановления, доверенный человек, доступ для психолога "
+    await m.answer("Как работает дневник, PIN, код восстановления, доверенный человек, доступ для специалиста "
                    "и что происходит с данными — всё на одной странице.", reply_markup=kb)
 
 
@@ -428,6 +433,34 @@ async def cmd_reminders(m: Message):
     await m.answer("Напоминания включены 🔔" if on else "Напоминания выключены 🔕")
 
 
+# Тестовый режим (только ADMINS): голосовые и текст из чата разбираются, но никуда не сохраняются.
+# Окно [начало, конец) лежит в базе и сверяется с временем отправки сообщения (m.date), поэтому перезапуск бота
+# режим не сбрасывает, а сообщение, дошедшее с опозданием, остаётся тестовым.
+TEST_MIN = 30
+TEST_MARK = "🧪 Тест, в дневник не сохранено"
+
+
+def in_test(m: Message) -> bool:
+    return m.from_user.id in ADMINS and db.in_test(m.from_user.id, int(m.date.timestamp()))
+
+
+@dp.message(Command("test"))
+async def cmd_test(m: Message):
+    """Служебная, в список команд не входит. Остальным — тишина, как на любую неизвестную команду."""
+    uid = m.from_user.id
+    if uid not in ADMINS or not allowed(uid):
+        return
+    sent = int(m.date.timestamp())
+    if in_test(m):
+        db.set_test_end(uid, sent)
+        return await m.answer("Тестовый режим выключен. Голосовые и текст снова сохраняются в дневник.")
+    end = max(sent, int(time.time())) + TEST_MIN * 60
+    db.set_test(uid, sent, end)
+    await m.answer(f"🧪 Тестовый режим включён до {hhmm(end * 1000)}.\n"
+                   "Голосовые и текст, которые ты пришлёшь сюда, в дневник не попадут.\n"
+                   "Выключить раньше: /test. Потом всё снова будет сохраняться.")
+
+
 E2E_SAVED = "Сохранил под замок. Куда добавить?"
 PLAIN_SAVED = "Сохранил. Куда добавить?"
 E2E_NO_LOCK = "Не получилось сохранить: открой дневник и попробуй ещё раз."
@@ -512,6 +545,12 @@ async def on_voice(m: Message):
     media = m.voice or m.audio or m.video_note
     kind = "voice" if m.voice else "audio" if m.audio else "video_note"
     dur = int(getattr(media, "duration", 0) or 0)
+    if in_test(m):   # решается здесь один раз: дальше режим уже не перепроверяется
+        if transcribe.enabled():
+            chat_voice(voice_to_text(m, "", media.file_id, dur, test=True))
+        else:
+            await m.reply(f"{TEST_MARK}.\nРасшифровка голосовых выключена.")
+        return
     e2e = db.is_e2e(uid)
     iid = to_inbox(uid, {"k": "voice", "tg": media.file_id, "kind": kind, "dur": dur})
     if not iid:
@@ -519,36 +558,96 @@ async def on_voice(m: Message):
         return
     await m.reply(E2E_SAVED if e2e else PLAIN_SAVED, reply_markup=bind_kb(uid, iid))
     if transcribe.enabled():
-        asyncio.create_task(voice_to_text(m, iid, media.file_id, dur, e2e=e2e))
+        if e2e:
+            CHAT_JOBS[(uid, iid)] = {"text": None, "drop": False, "exp": 0.0}
+        chat_voice(voice_to_text(m, iid, media.file_id, dur))
 
 
-async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool = False) -> None:
+# Голосовые из чата. Модель считает по одной, поэтому от одного человека в общую очередь идёт одна голосовая за раз:
+# пачка от одного не задерживает остальных, а звук скачивается, только когда дошла очередь.
+CHAT_TASKS: set[asyncio.Task] = set()      # ссылки: без них сборщик мусора может убрать ждущую задачу
+CHAT_TURN: dict[int, asyncio.Lock] = {}    # uid -> очередь человека
+# E2E: (uid, id голосовой) -> {text: id её расшифровки, drop: голосовую удалили, exp}. Только id и только в памяти:
+# содержимое сервер не видит, а текст удалённой голосовой не должен прийти в дневник отдельным сообщением.
+CHAT_JOBS: dict[tuple[int, str], dict] = {}
+
+
+def chat_voice(work) -> None:
+    t = asyncio.create_task(work)
+    CHAT_TASKS.add(t)
+    t.add_done_callback(CHAT_TASKS.discard)
+
+
+def chat_drop(uid: int, ids: list[str]) -> list[str]:
+    """Человек удалил голосовые. Вернёт id их расшифровок, если те уже во входящих; ещё не готовые не сохраним."""
+    now = time.time()
+    for k in [k for k, j in CHAT_JOBS.items() if j["exp"] and j["exp"] < now]:
+        del CHAT_JOBS[k]
+    out = []
+    for job in filter(None, (CHAT_JOBS.get((uid, i)) for i in ids)):
+        job["drop"] = True
+        if job["text"]:
+            out.append(job["text"])
+    return out
+
+
+async def chat_hear(m: Message, file_id: str) -> str:
+    uid = m.from_user.id
+    turn = CHAT_TURN.setdefault(uid, asyncio.Lock())
+    try:
+        async with turn:
+            f = await bot.get_file(file_id)
+            buf = await bot.download_file(f.file_path)
+            return await transcribe.transcribe(buf.read(), db.get_lang(uid) or "ru")
+    except Exception:
+        log.exception("voice download failed")
+        return ""
+    finally:
+        if not turn.locked() and not getattr(turn, "_waiters", None):
+            CHAT_TURN.pop(uid, None)
+
+
+VOICE_GONE = "Голосовой в дневнике уже нет, поэтому текст туда не попал."
+
+
+async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, test: bool = False) -> None:
     """Скачивает голосовую, расшифровывает на сервере и дописывает текст к ней.
     E2E: звук и текст только в памяти; текст сразу запечатывается во входящие (приложение само прикрепит рядом с голосовой).
-    Обычный аккаунт: если голосовая ещё ждёт выбора — текст ложится к ней во входящие, иначе — в запись, куда её прикрепили."""
+    Обычный аккаунт: если голосовая ещё ждёт выбора — текст ложится к ней во входящие, иначе — в запись, куда её прикрепили.
+    test — только показать текст, ничего не сохраняя."""
     uid = m.from_user.id
     status = None
     try:
-        status = await m.answer("🎤 Расшифровываю голосовое…")
-        f = await bot.get_file(file_id)
-        buf = await bot.download_file(f.file_path)
-        text = await transcribe.transcribe(buf.read(), db.get_lang(uid) or "ru")
-    except Exception:
-        log.exception("voice download failed")
-        text = ""
+        status = await m.answer("🎤 Расшифровываю голосовое… Обычно это минута-две, длинное — дольше.")
+    except Exception as e:  # не дошло сообщение о ходе — расшифровать всё равно надо
+        log.warning("voice status not sent: %s", type(e).__name__)
+
+    async def say(t: str) -> None:
+        await (status.edit_text(t) if status else m.answer(t))
+
+    text = await chat_hear(m, file_id)
+    if test:
+        await say(f"{TEST_MARK}.\n" + (f"{transcribe.label(dur)}:\n«{text[:3500]}»" if text
+                                       else "Не получилось расшифровать голосовое."))
+        return
     if not text:
-        if status:
-            await status.edit_text("Не получилось расшифровать голосовое — сама голосовая сохранена.")
+        CHAT_JOBS.pop((uid, iid), None)
+        await say("Не получилось расшифровать голосовое — сама голосовая сохранена.")
         return
-    if e2e:
+    shown = f"{transcribe.label(dur)}:\n«{text[:3500]}»\n\n"
+    if db.is_e2e(uid):  # именно сейчас: пока ждали, человек мог включить шифрование или удалить аккаунт
+        job = CHAT_JOBS.get((uid, iid), {})
+        if job.get("drop"):
+            del CHAT_JOBS[(uid, iid)]
+            await say(shown + VOICE_GONE)
+            return
         saved = to_inbox(uid, {"k": "voice_text", "tg": file_id, "v": text, "dur": dur})
-        text_out = text[:3500]
         del text
-        if status:
-            await status.edit_text(f"{transcribe.label(dur)}:\n«{text_out}»\n\n"
-                                   + ("Текст сохранил под замок, он будет рядом с голосовой." if saved else E2E_NO_LOCK))
+        job.update(text=saved, exp=time.time() + VOICE_TTL)
+        await say(shown + ("Текст сохранил под замок, он будет рядом с голосовой." if saved else E2E_NO_LOCK))
         return
-    item = db.inbox_get(uid, iid)
+    CHAT_JOBS.pop((uid, iid), None)
+    item, kept = db.inbox_get(uid, iid), True
     if item and item["enc"]:
         db.inbox_update_plain(uid, iid, {**(item["data"] or {}), "text": text, "tt": now_ms()})
     else:
@@ -564,13 +663,17 @@ async def voice_to_text(m: Message, iid: str, file_id: str, dur: int, e2e: bool 
                 e["sit"] = short(text, 120)
             db.put_entry(uid, eid, e)
             break
-    if status:
-        await status.edit_text(f"{transcribe.label(dur)}:\n«{text[:3500]}»\n\nТекст будет рядом с голосовой.")
+        else:
+            kept = False
+    await say(shown + ("Текст будет рядом с голосовой." if kept else VOICE_GONE))
 
 
 @dp.message(F.text & ~F.text.startswith("/"))
 async def on_text(m: Message):
     if not allowed(m.from_user.id):
+        return
+    if in_test(m):
+        await m.reply(TEST_MARK)
         return
     uid = m.from_user.id
     iid = to_inbox(uid, {"k": "text", "v": m.text.strip()[:4000]})
@@ -760,7 +863,7 @@ async def api_state(request):
           "trash_days": u["trash_days"], "trash": db.trash_count(uid),
           "trusted": (db.get_trusted(uid) or {}).get("name"),
           "invite": bool(u["invite"] and (u["invite_exp"] or 0) > time.time()),
-          "shares": [share_view(x) for x in db.list_shares(uid)]}
+          "shares": [share_view(x) for x in db.list_shares(uid)], "audio": db.voice_list(uid)}
     if u["e2e"]:
         # записи — шифротекст клиента; legacy — то, что бот успел записать по-старому (клиент перешифрует)
         st.update(db.e2e_keys(uid), e2e=True, legacy=st["entries"], entries=db.list_blobs(uid), inbox=db.inbox_list(uid))
@@ -827,12 +930,14 @@ async def api_e2e_rewrap(request):
 
 
 async def api_inbox_delete(request):
-    """Приложение влило входящие в записи (уже перешифрованы ключом пользователя) — удалить запечатанные."""
+    """Приложение влило входящие в записи (уже перешифрованы ключом пользователя) — удалить запечатанные.
+    drop — человек сам удалил сообщение: расшифровка этой голосовой, готовая или будущая, тоже не нужна."""
     body = await read_json(request)
     ids = body.get("ids") if isinstance(body, dict) else None
     if not isinstance(ids, list) or len(ids) > 500 or not all(isinstance(i, str) and 0 < len(i) <= 40 for i in ids):
         raise web.HTTPBadRequest(text="bad ids")
-    return web.json_response({"ok": True, "deleted": db.inbox_delete(request["uid"], ids)})
+    extra = chat_drop(request["uid"], ids) if body.get("drop") is True else []
+    return web.json_response({"ok": True, "deleted": db.inbox_delete(request["uid"], ids + extra)})
 
 
 async def api_inbox_attach(request):
@@ -922,6 +1027,7 @@ async def api_delete_me(request):
     uid = request["uid"]
     await notify_trusted(uid, "Владелец удалил свой дневник. Сохранённый код восстановления больше не нужен.")
     db.delete_user(uid)
+    voice_drop(uid)
     drop_sessions(db.h(uid))
     return web.json_response({"ok": True})
 
@@ -988,7 +1094,7 @@ async def api_share_create(request):
     invite = f"https://t.me/{BOT_USERNAME}?start=psy_{code}"
     period = f"последние {days} дней" if days else "все записи"
     try:
-        await bot.send_message(request["uid"], f"Приглашение для психолога ({period}). Перешли это сообщение психологу — "
+        await bot.send_message(request["uid"], f"Приглашение для специалиста ({period}). Перешли это сообщение специалисту — "
                                f"он(а) откроет бота и примет доступ. Приглашение одноразовое и действует 3 дня.\n{invite}",
                                disable_web_page_preview=True)
     except Exception:
@@ -1048,12 +1154,12 @@ async def api_share_public(request):
         if db.link_notify_due(s["id"], SHARE_NOTIFY_MIN * 60):
             try:
                 await bot.send_message(s["uid"], "👀 Ссылку открыли (ссылка для браузера). "
-                                                 "Закрыть доступ можно в приложении: Ещё → Доступ для психолога.")
+                                                 "Закрыть доступ можно в приложении: Ещё → Доступ для специалиста.")
             except Exception:
                 pass
     elif s["first_view"]:
         try:
-            await bot.send_message(s["uid"], "👀 Ссылку для психолога только что открыли впервые.")
+            await bot.send_message(s["uid"], "👀 Ссылку для специалиста только что открыли впервые.")
         except Exception:
             pass
     return web.json_response({"id": s["id"], "days": s["days"], "expires": s["expires"], "blob": s["blob"],
@@ -1100,7 +1206,7 @@ async def api_psy_get(request):
         return web.json_response({"error": "not found"}, status=404, headers=PSY_HEADERS)
     if s["first_view"]:
         try:
-            await bot.send_message(s["uid"], "👀 Психолог впервые открыл дневник.")
+            await bot.send_message(s["uid"], "👀 Специалист впервые открыл дневник.")
         except Exception:
             pass
     out = {"id": s["id"], "days": s["days"], "expires": s["expires"], "fmt": s["fmt"],
@@ -1248,7 +1354,7 @@ async def api_send_report(request):
     if len(data) > 15 * 1024 * 1024:
         raise web.HTTPRequestEntityTooLarge(max_size=15 * 1024 * 1024, actual_size=len(data))
     name = field.filename or "report.png"
-    caption = request.query.get("caption", "Дневник тревоги")[:200]
+    caption = request.query.get("caption", "Дневник")[:200]
     # отправляем файлом, а не фото: так Telegram не пережимает и текст отчёта остаётся чётким
     await bot.send_document(uid, BufferedInputFile(data, name), caption=caption)
     return web.json_response({"ok": True})
@@ -1527,10 +1633,33 @@ async def share_page(request):
                             .replace("{SUB}", ""), content_type="text/html", headers=headers, status=404)
     if s["first_view"]:
         try:
-            await bot.send_message(s["uid"], "👀 Ссылку для психолога только что открыли впервые.")
+            await bot.send_message(s["uid"], "👀 Ссылку для специалиста только что открыли впервые.")
         except Exception:
             pass
     return web.Response(text=render_share_html(s), content_type="text/html", headers=headers)
+
+
+def share_talks(entries: list, since: float) -> tuple[int, str]:
+    """Темы «Поговорить потом»: необсуждённые — все, обсуждённые — ниже, если обсудили за период."""
+    def num(v):
+        return v if isinstance(v, (int, float)) else 0
+
+    def dt(v, fmt="%d.%m.%Y %H:%M"):
+        return datetime.fromtimestamp(num(v) / 1000, TZ).strftime(fmt)
+
+    def item(e):
+        d = e.get("done")
+        was = f'<small>обсудили {dt(d, "%d.%m.%Y")}</small>' if d else ""
+        cls = ' class="dn"' if d else ""
+        return f'<li{cls}><span class="wd">{dt(e.get("ts"))}{was}</span><span class="u">{html.escape(str(e["t"]))}</span></li>'
+
+    def items(a):
+        return '<ul class="wins">' + "".join(item(e) for e in a) + "</ul>"
+    talks = [e for e in entries if e.get("kind") == "talk" and str(e.get("t") or "").strip()]
+    wait = sorted((e for e in talks if not e.get("done")), key=lambda e: -num(e.get("ts")))
+    done = sorted((e for e in talks if num(e.get("done")) and num(e["done"]) >= since), key=lambda e: -num(e["done"]))
+    out = items(wait) if wait else '<p class="empty">Тем для разговора пока нет.</p>'
+    return len(wait), out + (f'<h3 class="tkh">Уже обсудили</h3>{items(done)}' if done else "")
 
 
 def render_share_html(s: dict) -> str:
@@ -1562,6 +1691,9 @@ def render_share_html(s: dict) -> str:
                {k: sum(1 for e in rows if e.get("kind") == "day" and e.get("bg") == k) for k in (1, 2, 3)}))
     wins_tab = (f'<button type="button" role="tab" data-v="wins" aria-selected="false">Победы ({len(wins)})</button>')
     wins_view = f'<div class="view" data-v="wins" hidden><h2 class="ph">Победы</h2>{wins_html}</div>'
+    talk_n, talk_html = share_talks(db.list_entries(s["uid"]), since)
+    wins_tab += f'<button type="button" role="tab" data-v="talk" aria-selected="false">Поговорить ({talk_n})</button>'
+    wins_view += f'<div class="view" data-v="talk" hidden><h2 class="ph">Поговорить</h2>{talk_html}</div>'
     if not rows:
         body = (f'<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">Записи</button>'
                 f'{wins_tab}<button type="button" class="pr" onclick="window.print()">Распечатать / PDF</button></div>'
@@ -1598,9 +1730,9 @@ header{padding:22px max(4vw,14px) 6px}header div,main{max-width:1200px;margin:0 
 h1{margin:0;font-size:26px;letter-spacing:-.01em}header p{margin:4px 0 0;color:var(--mut);font-size:14px}
 main{padding:10px max(4vw,14px) 40px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;align-items:center}
-.tabs [role=tab]{min-height:42px;padding:0 18px;border-radius:12px;border:0;background:var(--gs);color:var(--mut);font:600 15px system-ui;cursor:pointer}
+.tabs [role=tab]{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--gs);color:var(--mut);font:600 15px system-ui;cursor:pointer}
 .tabs [aria-selected=true]{background:var(--g);color:light-dark(#fff,#0E1714)}
-.pr{margin-left:auto;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
+.pr{margin-left:auto;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
 .tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
 table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 .sheet th{background:var(--gs);text-align:left;font-weight:700;padding:10px;border-bottom:1px solid var(--line);vertical-align:bottom;font-size:13px}
@@ -1624,10 +1756,10 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 .ph{display:none;margin:18px 0 8px;font-size:18px}.wsum{color:var(--mut);margin:0 0 12px}.wsum b{color:var(--ink);font-size:18px}
 .wins{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .wins li{display:flex;gap:14px;padding:12px 14px;border-top:1px solid var(--line)}.wins li:first-child{border-top:0}
-.wins .wd{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13px;min-width:118px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
+.wins .wd{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13px;min-width:118px}.wins .u{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}.wins .dn .u{color:var(--mut)}.wins .dn small{display:block;color:var(--mut)}.tkh{margin:18px 0 8px;font-size:15px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
 :focus-visible{outline:3px solid var(--g);outline-offset:2px}
 @media print{@page{size:A4 landscape;margin:10mm}:root{color-scheme:light}body{background:#fff;color:#000;font-size:11px}
- .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table],.view[data-v=wins]{display:block!important}.ph{display:block}
+ .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table],.view[data-v=wins],.view[data-v=talk]{display:block!important}.ph{display:block}
  .wins{border:0}.wins li{border-top:1px solid #999;break-inside:avoid}.tw{border:0;overflow:visible}
  table.sheet{min-width:0}.sheet th{background:#eee}.sheet td,.sheet th{border:1px solid #999!important;padding:5px}tr{break-inside:avoid}
  .sheet td.lv span{color:#000;border:1px solid #999;background:none!important}}
@@ -1651,19 +1783,191 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 </script></body></html>"""
 
 
+# ---- Диктовка из мини-аппа. Расшифровка идёт отдельной задачей и не зависит от соединения: приложение можно
+# закрыть, а потом забрать текст по тому же id. Здесь звук и текст живут ТОЛЬКО в памяти процесса — ни диск, ни база,
+# ни журнал их не видят (важно для E2E). Звук выбрасываем сразу после расшифровки, текст — когда приложение
+# подтвердило получение (DELETE) или через VOICE_TTL. Сервер перезапустился → 404 → телефон присылает звук ещё раз.
+# Хранение звука — отдельно (api_audio_* ниже): его присылает телефон, когда текст уже вставлен.
+VOICE_TTL = 6 * 3600
+VOICE_MAX_FILE = 15 * 1024 * 1024
+VOICE_MAX_TOTAL = 60 * 1024 * 1024  # весь звук, который ждёт расшифровки, у всех вместе
+VOICE_PER_USER = 3   # сколько голосовых одного человека ждут расшифровки
+VOICE_KEEP = 10      # сколько готовых текстов держим для одного человека
+VOICE_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
+VOICE_JOBS: dict[tuple[int, str], dict] = {}  # (uid, id) -> {task, run, size, text (None — ещё идёт), exp}
+VOICE_TURN = asyncio.Lock()  # по одной: очередь ждёт здесь и не занимает потоки
+
+
+async def voice_run(job: dict, data: bytes, lang: str) -> None:
+    text = ""
+    try:
+        async with VOICE_TURN:
+            job["run"] = True
+            text = await transcribe.transcribe(data, lang)
+    except Exception as e:  # только тип ошибки: текста в журнале быть не должно
+        log.error("dictation failed: %s", type(e).__name__)
+    finally:
+        job["text"], job["size"], job["exp"] = text, 0, time.time() + VOICE_TTL
+
+
+def voice_gc(now: float | None = None) -> None:
+    now = now or time.time()
+    for k in [k for k, j in VOICE_JOBS.items() if j["text"] is not None and j["exp"] < now]:
+        VOICE_JOBS.pop(k, None)
+
+
+def voice_drop(uid: int, cid: str | None = None) -> None:
+    """Забыть одну диктовку или все диктовки человека. Ждущую очереди отменяем, уже начатая доработает впустую."""
+    for k in [k for k in VOICE_JOBS if k[0] == uid and cid in (None, k[1])]:
+        job = VOICE_JOBS.pop(k)
+        if not job["run"]:
+            job["task"].cancel()
+
+
+def voice_state(job: dict) -> web.Response:
+    if job["text"] is None:
+        return web.json_response({"state": "busy"})
+    return web.json_response({"state": "done" if job["text"] else "fail", "ok": bool(job["text"]),
+                              "text": job["text"], "label": transcribe.label()},
+                             headers={"Cache-Control": "no-store"})
+
+
 async def api_transcribe(request):
-    """Мини-апп записывает голос и присылает сюда — возвращаем текст. Сам звук не сохраняется."""
+    """Голос из мини-аппа → текст. С ?id= отвечаем сразу, текст забирают через /api/dictation/{id};
+    тот же id второй раз не расшифровываем. Без id (старая страница) — ждём и отдаём текст в ответе."""
     if not transcribe.enabled():
         raise web.HTTPServiceUnavailable(text="transcription off")
+    uid, cid = request["uid"], request.query.get("id")
+    if cid is not None and not VOICE_ID.fullmatch(cid):
+        raise web.HTTPBadRequest(text="bad id")
     reader = await request.multipart()
     field = await reader.next()
     if field is None or field.name != "file":
         raise web.HTTPBadRequest(text="no file")
     data = await field.read(decode=False)
-    if len(data) > 15 * 1024 * 1024:
-        raise web.HTTPRequestEntityTooLarge(max_size=15 * 1024 * 1024, actual_size=len(data))
-    text = await transcribe.transcribe(data, db.get_lang(request["uid"]) or "ru")
-    return web.json_response({"ok": bool(text), "text": text, "label": transcribe.label()})
+    if len(data) > VOICE_MAX_FILE:
+        raise web.HTTPRequestEntityTooLarge(max_size=VOICE_MAX_FILE, actual_size=len(data))
+    voice_gc()
+    key = (uid, cid or "once-" + secrets.token_urlsafe(12))
+    job = VOICE_JOBS.get(key)
+    if job is None or job["text"] == "":  # новая или прошлая попытка не удалась
+        waiting = [k for k, j in VOICE_JOBS.items() if j["text"] is None]
+        if sum(k[0] == uid for k in waiting) >= VOICE_PER_USER:
+            raise web.HTTPTooManyRequests(text="too many voices", headers={"Retry-After": "30"})
+        if sum(j["size"] for j in VOICE_JOBS.values()) + len(data) > VOICE_MAX_TOTAL:
+            raise web.HTTPTooManyRequests(text="voice queue is full", headers={"Retry-After": "60"})
+        ready = sorted((j["exp"], k) for k, j in VOICE_JOBS.items() if k[0] == uid and j["text"] is not None)
+        for _, k in ready[:max(0, len(ready) - VOICE_KEEP + 1)]:
+            VOICE_JOBS.pop(k, None)
+        job = VOICE_JOBS[key] = {"text": None, "run": False, "size": len(data), "exp": 0.0}
+        job["task"] = asyncio.create_task(voice_run(job, data, db.get_lang(uid) or "ru"))
+    del data
+    if cid is None:
+        try:
+            await asyncio.wait([job["task"]])
+        finally:
+            VOICE_JOBS.pop(key, None)
+    return voice_state(job)
+
+
+async def api_dictation_get(request):
+    voice_gc()
+    job = VOICE_JOBS.get((request["uid"], request.match_info["id"]))
+    if job is None:
+        raise web.HTTPNotFound(text="no dictation")
+    return voice_state(job)
+
+
+async def api_dictation_done(request):
+    """Приложение сохранило текст (или человек отказался) — забываем его."""
+    voice_drop(request["uid"], request.match_info["id"])
+    return web.json_response({"ok": True})
+
+
+# ---- Звук диктовок: хранение и прослушивание в дневнике. Не /api/voice/ — тот пересылает голосовые из чата.
+# Всё только по h(uid): чужой и несуществующий id неотличимы (404). Наружу (специалист, ссылки, отчёты) не отдаётся.
+AUDIO_MIME = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/aac"}
+AUDIO_NOW: dict[int, int] = {}   # uid → сколько его загрузок сейчас в памяти
+AUDIO_TOTAL = 8
+
+
+def _int(v, top: int) -> int:
+    return min(int(v), top) if v and v.isascii() and v.isdigit() else 0
+
+
+async def api_audio_put(request):
+    """Тело — байты звука (у E2E — уже шифротекст). Повтор с тем же id безопасен: отвечаем так же, второй файл не заводим.
+    У перешедшего на E2E тот же запрос меняет старый, зашифрованный сервером звук на шифротекст телефона."""
+    uid, vid, q = request["uid"], request.match_info["id"], request.query
+    if not VOICE_ID.fullmatch(vid):
+        raise web.HTTPBadRequest(text="bad id")
+    eid, fmt = valid_id(q.get("eid", "")), 2 if q.get("fmt") == "2" else 1
+    mime = q.get("mime", "").split(";")[0].strip().lower()
+    if mime not in AUDIO_MIME:
+        raise web.HTTPBadRequest(text="bad mime")
+    if db.is_e2e(uid) != (fmt == 2):
+        return web.json_response({"error": "format"}, status=409)
+    if (request.content_length or 0) > VOICE_MAX_FILE + 64:
+        return web.json_response({"error": "too_big"}, status=413)
+    old = db.voice_meta(uid, vid)
+    if old and old["fmt"] == fmt:
+        return web.json_response({"ok": True})
+    if not old and q.get("re"):   # перешифровка звука, который тем временем удалили, — не воскрешать
+        raise web.HTTPNotFound(text="not found")
+    if AUDIO_NOW.get(uid, 0) >= 2 or sum(AUDIO_NOW.values()) >= AUDIO_TOTAL:
+        raise web.HTTPTooManyRequests(text="busy", headers={"Retry-After": "15"})
+    AUDIO_NOW[uid] = AUDIO_NOW.get(uid, 0) + 1
+    try:
+        data = await request.read()   # обрыв посередине — исключение, на диск ничего не попало
+        if len(data) > VOICE_MAX_FILE + 64:
+            return web.json_response({"error": "too_big"}, status=413)
+        if len(data) < 30 or (fmt == 2 and data[0] != 2):
+            raise web.HTTPBadRequest(text="bad audio")
+        if not old:
+            db.voice_room(uid, len(data))
+        file, size = await asyncio.to_thread(db.voice_write, uid, vid, fmt, data)
+    except ConnectionResetError:   # связь пропала посреди загрузки: телефон пришлёт ещё раз
+        return web.Response(status=400)
+    except VoiceFull:
+        return web.json_response({"error": "full", "max_mb": VOICE_USER_MAX // 1024 // 1024}, status=413)
+    finally:
+        AUDIO_NOW[uid] -= 1
+        if not AUDIO_NOW[uid]:
+            del AUDIO_NOW[uid]
+    if db.is_e2e(uid) != (fmt == 2):   # пока писали, человек перешёл на E2E
+        db.voice_drop_file(file)
+        return web.json_response({"error": "format"}, status=409)
+    if old:
+        done = db.voice_reseal(uid, vid, file, size)
+    else:
+        done = db.voice_add(uid, vid, eid, fmt, file, size, mime, _int(q.get("dur"), 86400),
+                            _int(q.get("at"), 10 ** 14) or int(time.time() * 1000))
+    if not done:
+        db.voice_drop_file(file)   # такой же прислали параллельно
+        if not db.voice_meta(uid, vid):
+            raise web.HTTPNotFound(text="not found")   # перешифровывали, а звук тем временем удалили
+    return web.json_response({"ok": True})
+
+
+async def api_audio_get(request):
+    uid, vid = request["uid"], request.match_info["id"]
+    meta = db.voice_meta(uid, vid)
+    data = await asyncio.to_thread(db.voice_read, uid, vid, meta) if meta else None
+    if data is None:
+        raise web.HTTPNotFound(text="not found")
+    return web.Response(body=data, content_type="application/octet-stream", headers={
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Audio-Fmt": str(meta["fmt"])})
+
+
+async def api_audio_delete(request):
+    if not db.voice_delete(request["uid"], request.match_info["id"]):
+        raise web.HTTPNotFound(text="not found")
+    return web.json_response({"ok": True})
+
+
+async def api_audio_keep(request):
+    """Телефон: у меня есть незаконченная новая запись с этим id — её звук не брошен."""
+    return web.json_response({"ok": True, "n": db.voice_touch(request["uid"], valid_id(request.match_info["eid"]))})
 
 
 async def api_lang_get(request):
@@ -1748,7 +2052,28 @@ async def health(request):
     return web.Response(text="ok")
 
 
+def signed_uid(request: web.Request) -> int | None:
+    """Для лимита запросов: чей это запрос, если подпись Telegram верна (иначе None — считаем по IP)."""
+    if request.path.startswith("/api/"):
+        data = request.headers.get("X-Telegram-Init-Data", "")
+    elif request.path in ("/", "/uk"):
+        data = request.query.get("tg", "")
+    else:
+        return None
+    try:
+        user = validate_init_data(data, BOT_TOKEN)
+    except ValueError:  # не-UTF-8 байты в заголовке: иначе исключение обошло бы лимит
+        return None
+    return user["id"] if user else None
+
+
+def link_live(token: str) -> bool:
+    """Для лимита запросов: действует ли ссылка для браузера."""
+    return bool(token) and len(token) <= 64 and all(c in TOKEN_OK for c in token) and db.share_status(token) == "live"
+
+
 def make_app() -> web.Application:
+    ratelimit.setup(signed_uid, link_live)
     app = web.Application(middlewares=[ratelimit.rate_mw, errors_mw, auth_mw], client_max_size=16 * 1024 * 1024)
     app.router.add_get("/", index)
     app.router.add_get("/uk", index_uk)
@@ -1790,6 +2115,12 @@ def make_app() -> web.Application:
     app.router.add_put("/api/psy/{id}/pub", api_psy_pub)
     app.router.add_put("/api/shares/{id}/psykey", api_share_psykey)
     app.router.add_post("/api/transcribe", api_transcribe)
+    app.router.add_get("/api/dictation/{id}", api_dictation_get)
+    app.router.add_delete("/api/dictation/{id}", api_dictation_done)
+    app.router.add_put("/api/audio/{id}", api_audio_put)
+    app.router.add_get("/api/audio/{id}", api_audio_get)
+    app.router.add_delete("/api/audio/{id}", api_audio_delete)
+    app.router.add_post("/api/audio-keep/{eid}", api_audio_keep)
     app.router.add_post("/api/pin/recover", api_pin_recover)
     app.router.add_post("/api/trust/invite", api_trust_invite)
     app.router.add_delete("/api/trust", api_trust_delete)
@@ -1806,35 +2137,13 @@ async def reminders_loop():
             await check_reminders()
         except Exception:
             log.exception("reminders failed")
+        voice_gc()
         await asyncio.sleep(300)
 
 
 async def check_reminders():
-    # 1) открытая запись висит долго — спросить, отпустило ли
-    for r in db.open_to_nudge(now_ms() - NUDGE_AFTER_MIN * 60_000):
-        uid = r["uid"]
-        if not r["reminders"]:
-            db.mark_nudged(uid, r["id"])
-            continue
-        try:
-            if r["data"] is None:  # E2E: сервер не знает текст записи
-                text = "Запись всё ещё «в процессе». Отпустило? Можно подвести итог."
-            else:
-                text = f"Запись «{short(r['data'].get('sit') or 'без названия')}» всё ещё «в процессе». Отпустило? Можно подвести итог."
-            await bot.send_message(uid, text, reply_markup=open_kb("Подвести итог"))
-        except Exception:
-            log.warning("nudge failed")
-        db.mark_nudged(uid, r["id"])
-
-    # 1б) E2E: входящие из бота давно ждут — без текста, только «открой дневник»
-    for r in db.inbox_to_nudge(now_ms() - INBOX_NUDGE_H * 3600_000):
-        if r["reminders"] and allowed(r["uid"]):
-            try:
-                await bot.send_message(r["uid"], "Сообщения из чата ждут под замком. Открой дневник, чтобы они попали в записи.",
-                                       reply_markup=open_kb())
-            except Exception:
-                log.warning("inbox nudge failed")
-        db.inbox_mark_nudged(r["h"])
+    # 1) открытая запись висит долго — спросить, отпустило ли;  1б) входящие из бота давно ждут
+    await send_notices(entry_notices() + inbox_notices())
 
     now = datetime.now(TZ)
 
@@ -1847,6 +2156,9 @@ async def check_reminders():
         n = db.purge_trash()
         if n:
             log.info("purged %d entries from trash", n)
+        n = db.voice_clean()  # звук брошенных черновиков
+        if n:
+            log.info("purged %d draft voices", n)
         n = db.purge_links()  # просроченные/отозванные ссылки для браузера: стираем снимок
         if n:
             log.info("purged %d browser links", n)
@@ -1854,33 +2166,253 @@ async def check_reminders():
     # 2) статистика админам раз в день
     today = now.strftime("%Y-%m-%d")
     if ADMINS and now.hour >= STATS_HOUR and db.get_meta("stats_sent") != today:
-        db.set_meta("stats_sent", today)
-        text = stats_text(now)
-        for aid in ADMINS:
-            try:
-                await bot.send_message(aid, text)
-            except Exception:
-                log.warning("stats to admin failed (он нажал /start в боте?)")
+        await send_notices(stats_notices(now))
+        if not any(m <= 0 for m in stats_marks(today).values()):
+            db.set_meta("stats_sent", today)
 
     # 3) вечером: если за день не было ни одной записи
-    # цикл крутится раз в ~5 минут: без отметки весь час REMIND_HOUR он ~12 раз
-    # проходил бы по всем пользователям; отметка в meta переживает перезапуск
+    # цикл крутится раз в ~5 минут: отметка в meta не даёт весь час REMIND_HOUR ходить по всем
+    # пользователям и переживает перезапуск. Ставим её, только когда неотправленных не осталось
     if now.hour != REMIND_HOUR or db.get_meta("remind_day") == today:
         return
+    if await send_reminders(now):
+        db.set_meta("remind_day", today)
+
+
+# --- напоминания о записях и входящих, статистика админам
+# Уведомление — функция, которую зовут перед самой отправкой: она заново читает базу и возвращает None (уже не
+# нужно) или (кому, текст, кнопки, занять, вернуть). «Занять» ставит отметку «больше не слать» до отправки,
+# «вернуть» снимает её, если точно не дошло. Исход неизвестен или процесс упал — отметка остаётся: дубль хуже пропуска.
+# Число точных неудач хранится в самой отметке (db.after_fail), поэтому повторы не бесконечные.
+
+quiet_until = 0.0  # time.monotonic(): раньше этого Telegram просил не писать (retry_after)
+
+
+async def send_notices(jobs: list) -> None:
+    """Один проход. Не дошедшее остаётся на следующий (через ~5 минут): здесь не ждём, чтобы не держать цикл."""
+    if not jobs or time.monotonic() < quiet_until or not await telegram_ready():
+        return
+    random.shuffle(jobs)  # чтобы тот, у кого всё время ошибка, не задерживал одних и тех же людей
+    unknown = 0
+    for job in jobs:
+        notice = job()
+        if not notice:
+            continue
+        uid, text, kb, claim, release = notice
+        claim()
+        result, _ = await deliver(uid, text, kb)
+        if result in ("wait", "retry"):
+            release()
+        if result == "unknown":
+            unknown += 1
+        if result == "wait" or unknown >= REMIND_UNKNOWN_MAX:
+            return
+        if result != "done" and not await telegram_ready():
+            return
+        await asyncio.sleep(REMIND_PAUSE)
+
+
+def entry_notices() -> list:
+    def cutoff():
+        return now_ms() - NUDGE_AFTER_MIN * 60_000
+
+    def job(uid, eid):
+        fresh = db.open_to_nudge(cutoff(), uid, eid)
+        if not fresh or not fresh[0]["reminders"]:
+            return None
+        r = fresh[0]
+        if r["data"] is None:  # E2E: сервер не знает текст записи
+            text = "Запись всё ещё «в процессе». Отпустило? Можно подвести итог."
+        else:
+            text = f"Запись «{short(str(r['data'].get('sit') or 'без названия'))}» всё ещё «в процессе». Отпустило? Можно подвести итог."
+        return (uid, text, open_kb("Подвести итог"), lambda: db.mark_nudged(uid, eid),
+                lambda: db.nudge_failed(uid, eid, r["nudged"]))
+
+    jobs = []
+    for r in db.open_to_nudge(cutoff()):
+        if r["reminders"]:
+            jobs.append(partial(job, r["uid"], r["id"]))
+        else:
+            db.mark_nudged(r["uid"], r["id"])
+    return jobs
+
+
+def inbox_notices() -> list:
+    """Входящие ждут под замком — без текста, только «открой дневник»."""
+    def cutoff():
+        return now_ms() - INBOX_NUDGE_H * 3600_000
+
+    def job(uid, h):
+        fresh = db.inbox_to_nudge(cutoff(), h)
+        if not fresh or not fresh[0]["reminders"]:
+            return None
+        old = []
+        return (uid, "Сообщения из чата ждут под замком. Открой дневник, чтобы они попали в записи.", open_kb(),
+                lambda: old.extend(db.inbox_mark_nudged(h)), lambda: db.inbox_nudge_failed(h, old))
+
+    jobs = []
+    for r in db.inbox_to_nudge(cutoff()):
+        if r["reminders"] and allowed(r["uid"]):
+            jobs.append(partial(job, r["uid"], r["h"]))
+        else:
+            db.inbox_mark_nudged(r["h"])
+    return jobs
+
+
+def stats_marks(today: str) -> dict[str, int]:
+    """Кому из админов сегодня уже ушла статистика: {псевдоним: отметка}, смысл отметки — как у nudged в db.py."""
+    saved = json.loads(db.get_meta("stats_marks") or "{}")
+    marks = saved.get("marks", {}) if saved.get("day") == today else {}
+    return {h: marks.get(h, 0) for h in map(db.h, ADMINS)}
+
+
+def stats_notices(now: datetime) -> list:
+    today = now.strftime("%Y-%m-%d")
+
+    def mark(h, value):
+        db.set_meta("stats_marks", json.dumps({"day": today, "marks": {**stats_marks(today), h: value}}))
+
+    def job(aid):
+        h = db.h(aid)
+        old = stats_marks(today)[h]
+        if old > 0 or datetime.now(TZ).strftime("%Y-%m-%d") != today:
+            return None
+        return aid, stats_text(now), None, lambda: mark(h, 1), lambda: mark(h, db.after_fail(old))
+
+    marks = stats_marks(today)
+    return [partial(job, aid) for aid in ADMINS if marks[db.h(aid)] <= 0]
+
+
+# --- вечерние напоминания
+REMIND_TEXT = "Как прошёл день? Если была тревога — запиши пару слов, пока помнишь."
+REMIND_PAUSE = 0.05       # секунд между отправками: не больше ~20 сообщений в секунду
+REMIND_TIMEOUT = 20       # секунд ждём ответа Telegram
+REMIND_WAIT_MAX = 90      # Telegram просит ждать дольше — не держим цикл, продолжим на следующем проходе
+REMIND_UNKNOWN_MAX = 3    # столько отправок без ответа за проход — прерываемся, чтобы не потерять остальных
+REMIND_TRIES = 3          # попыток одному человеку за проход, если Telegram просит подождать
+
+
+def remind_due(uid: int, now: datetime) -> bool:
+    """Нужно ли напоминание прямо сейчас. Читает базу заново: проход может идти долго."""
+    today = now.strftime("%Y-%m-%d")
+    u = db.get_user(uid)
+    # «дата?» — отправка была начата, но исход неизвестен (см. send_reminder): второй раз не шлём
+    if not u or not u["reminders"] or u["last_remind"] in (today, today + "?") or not allowed(uid):
+        return False
     day_start = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
-    for u in db.all_users():
-        uid = u["uid"]
-        if not u["reminders"] or u["last_remind"] == today or not allowed(uid):
-            continue
+    if db.count_since(uid, day_start):
         db.set_last_remind(uid, today)
-        if db.count_since(uid, day_start):
-            continue
+        return False
+    return True
+
+
+async def deliver(uid: int, text: str, kb: InlineKeyboardMarkup | None = None) -> tuple[str, float]:
+    """Одна попытка отправить, базу не трогает. Возвращает (исход, сколько секунд ждать):
+    done — дошло или Telegram отказал насовсем, больше не слать; wait — Telegram просит подождать;
+    retry — точно не дошло, повторить позже; unknown — неизвестно, дошло ли."""
+    global quiet_until
+    try:
+        await bot.send_message(uid, text, reply_markup=kb, request_timeout=REMIND_TIMEOUT)
+    except TelegramRetryAfter as e:
+        quiet_until = time.monotonic() + e.retry_after
+        return "wait", e.retry_after
+    except TelegramNetworkError as e:
+        # исходная ошибка: в aiogram 3.34 — e.original, в более старых — __cause__
+        if isinstance(getattr(e, "original", None) or e.__cause__, (ClientConnectorError, ConnectionTimeoutError)):
+            return "retry", 0  # соединения не было — сообщение точно не ушло
+        return "unknown", 0
+    except (TelegramForbiddenError, TelegramBadRequest, TelegramNotFound, TelegramMigrateToChat) as e:
+        log.info("reminder refused: %s", type(e).__name__)  # бот заблокирован, чат не найден — повтор не поможет
+    except (TelegramAPIError, ClientDecodeError) as e:  # остальные отказы: 5xx, 502 с HTML вместо JSON, сбой токена
+        if not said_ok(e):
+            return "retry", 0
+    except Exception as e:  # непонятно что — могло и уйти
+        log.warning("reminder failed: %s", type(e).__name__)
+        return "unknown", 0
+    return "done", 0
+
+
+async def send_reminder(uid: int, today: str) -> tuple[str, float]:
+    """Вечернее напоминание: одна попытка, исход — как у deliver.
+
+    Перед отправкой пишем «дата?», после успеха — «дата», при точной неудаче отметку снимаем. Если процесс
+    упал посреди отправки или ответ потерялся (таймаут, обрыв), остаётся «дата?», и сегодня человеку больше
+    не пишем: лучше пропустить одно напоминание, чем прислать два."""
+    db.set_last_remind(uid, today + "?")
+    result, delay = await deliver(uid, REMIND_TEXT, open_kb())
+    if result != "unknown":
+        db.set_last_remind(uid, today if result == "done" else None)
+    return result, delay
+
+
+def said_ok(e: Exception) -> bool:
+    """Telegram ответил «ok», но aiogram не разобрал сам ответ (новое поле в API): запрос выполнен."""
+    if not isinstance(e, ClientDecodeError):
+        return False
+    data = e.data
+    if isinstance(data, str):  # aiogram 3.34 кладёт сюда текст ответа, более старые — разобранный словарь
         try:
-            await bot.send_message(uid, "Как прошёл день? Если была тревога — запиши пару слов, пока помнишь.",
-                                   reply_markup=open_kb())
-        except Exception:
-            log.warning("reminder failed")
-    db.set_meta("remind_day", today)  # после прохода: упавший проход повторится через 5 минут
+            data = json.loads(data)
+        except ValueError:
+            return False
+    return isinstance(data, dict) and data.get("ok") is True
+
+
+async def telegram_ready() -> bool:
+    """Отвечает ли Telegram. Проверяем безобидным запросом, чтобы при сбое не терять чьё-то напоминание на таймауте."""
+    try:
+        await bot.get_me(request_timeout=REMIND_TIMEOUT)
+        return True
+    except Exception as e:
+        if said_ok(e):
+            return True
+        log.warning("reminders: telegram not ready (%s)", type(e).__name__)
+        return False
+
+
+async def send_reminders(start: datetime) -> bool:
+    """Проход вечерних напоминаний. True — неотправленных не осталось, день можно закрыть."""
+    today = start.strftime("%Y-%m-%d")
+
+    def clock() -> datetime | None:  # None — час напоминаний кончился
+        now = datetime.now(TZ)
+        return now if now.hour == REMIND_HOUR and now.strftime("%Y-%m-%d") == today else None
+
+    todo = [u["uid"] for u in db.all_users() if remind_due(u["uid"], start)]
+    if not todo:
+        return True
+    if not await telegram_ready():
+        return False
+    random.shuffle(todo)  # чтобы те, у кого всё время ошибка, не задерживали одних и тех же людей
+    left = unknown = 0
+    for uid in todo:
+        for attempt in range(REMIND_TRIES):
+            now = clock()
+            if not now:
+                log.warning("reminders: hour is over, some were not sent")
+                return False
+            if not remind_due(uid, now):
+                break
+            result, delay = await send_reminder(uid, today)
+            await asyncio.sleep(REMIND_PAUSE)
+            if result == "wait":
+                if delay > REMIND_WAIT_MAX or attempt == REMIND_TRIES - 1:  # лимит общий для бота — остальным тоже рано
+                    log.warning("reminders: flood limit, continue on next pass")
+                    return False
+                await asyncio.sleep(delay)
+                continue
+            if result == "retry":
+                left += 1
+            if result == "unknown":
+                unknown += 1
+                if unknown >= REMIND_UNKNOWN_MAX:
+                    return False
+            if result != "done" and not await telegram_ready():
+                return False
+            break
+    if left:
+        log.warning("reminders: %d not sent, retry on next pass", left)
+    return not left
 
 
 # ---------------------------------------------------------------- запуск
@@ -1906,6 +2438,7 @@ async def main():
         log.info("purged %d entries from trash", n)
     asyncio.create_task(reminders_loop())
     asyncio.create_task(patch_on_start())
+    transcribe.start()
     await dp.start_polling(bot)
 
 

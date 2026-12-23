@@ -27,7 +27,7 @@ def main() -> int:
     bad += [f"ru: нет «{t}»" for t in RU_TEXTS if t not in RU]
     bad += [f"uk: нет «{t}»" for t in UK_TEXTS if t not in UK]
     # проценты не доходят до 100 сами: потолок 93, 100% ставится только после ответа сервера
-    if "TOP=93" not in RU or "(TOP-j.pct)" not in RU:
+    if "TOP=93" not in RU or "TOP*(1-Math.exp(" not in RU:
         bad.append("ru: нет потолка 93% у примерного прогресса")
     if "window.__dictate" not in RU:
         bad.append("ru: окно события не может запустить диктовку")
