@@ -1585,7 +1585,12 @@ def entry_cells(e: dict, esc, lang: str = "ru") -> str:
 
 TABLE_HEAD = ('<table class="sheet"><thead><tr><th>Дата</th><th>Ситуация</th><th>Триггер</th><th>Что я чувствую в теле</th>'
               '<th>Какие мысли были?</th><th>Состояние</th><th>Уровень (0–10)</th><th>Что помогло / Что я сделал?</th><th>Потребности</th>'
-              '<th>Комментарий</th></tr></thead><tbody>')
+              '<th>Комментарий</th></tr></thead>')
+
+
+def day_rows(entries: list, esc, lang: str = "ru") -> str:
+    """Один день — один <tbody>: стили рисуют вокруг него рамку."""
+    return "<tbody>" + "".join(entry_cells(e, esc, lang) for e in entries) + "</tbody>"
 
 
 def month_grid(y: int, m: int, by_day: dict) -> str:
@@ -1702,11 +1707,11 @@ def render_share_html(s: dict) -> str:
         by_day: dict[str, list] = {}
         for e in rows:
             by_day.setdefault(day_key(e), []).append(e)
-        table = TABLE_HEAD + "".join(entry_cells(e, esc, lang) for e in rows) + "</tbody></table>"
+        table = TABLE_HEAD + "".join(day_rows(v, esc, lang) for v in by_day.values()) + "</table>"
         months = sorted({k[:7] for k in by_day} | {datetime.now(TZ).strftime("%Y-%m")})
         cal = "".join(month_grid(int(k[:4]), int(k[5:]), by_day) for k in months)
         days = "".join(f'<section class="dayv" data-d="{k}" hidden><h3>{k[8:]}.{k[5:7]}.{k[:4]}</h3><div class="tw">'
-                       + TABLE_HEAD + "".join(entry_cells(e, esc, lang) for e in v) + "</tbody></table></div></section>"
+                       + TABLE_HEAD + day_rows(v, esc, lang) + "</table></div></section>"
                        for k, v in by_day.items())
         body = (f'<div class="tabs" role="tablist"><button type="button" role="tab" data-v="table" aria-selected="true">Таблица</button>'
                 f'<button type="button" role="tab" data-v="cal" aria-selected="false">Календарь</button>{wins_tab}'
@@ -1724,23 +1729,33 @@ def render_share_html(s: dict) -> str:
 SHARE_HTML = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Дневник состояний — просмотр</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#EEF3EF,#0E1714);--card:light-dark(#fff,#15211C);--ink:light-dark(#13201A,#E6EEE9);--mut:light-dark(#5A6B62,#8FA399);--g:light-dark(#1E6A45,#9BD8B0);--gs:light-dark(#E2ECE5,#1D2B25);--line:light-dark(#D3DED7,#263731)}
+:root{color-scheme:light dark;--bg:light-dark(#EEF3EF,#0E1714);--card:light-dark(#fff,#15211C);--ink:light-dark(#13201A,#E6EEE9);--mut:light-dark(#5A6B62,#8FA399);--g:light-dark(#1E6A45,#9BD8B0);--gs:light-dark(#E2ECE5,#1D2B25);--line:light-dark(#D3DED7,#263731);--day:light-dark(#7FA38E,#5C8271)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{padding:22px max(4vw,14px) 6px}header div,main{max-width:1200px;margin:0 auto}
+header{padding:22px max(4vw,14px) 6px}header div{max-width:1440px;margin:0 auto}
 h1{margin:0;font-size:26px;letter-spacing:-.01em}header p{margin:4px 0 0;color:var(--mut);font-size:14px}
-main{padding:10px max(4vw,14px) 40px}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;align-items:center}
+main{padding:10px max(4vw,14px) 40px}main>*{max-width:1440px;margin-left:auto;margin-right:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px auto 14px;align-items:center}
 .tabs [role=tab]{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--gs);color:var(--mut);font:600 15px system-ui;cursor:pointer}
 .tabs [aria-selected=true]{background:var(--g);color:light-dark(#fff,#0E1714)}
 .pr{margin-left:auto;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui;cursor:pointer}
-.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
-table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
-.sheet th{background:var(--gs);text-align:left;font-weight:700;padding:10px;border-bottom:1px solid var(--line);vertical-align:bottom;font-size:13px}
-.sheet td{padding:10px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+/* Таблица: каждый день — свой <tbody> в скруглённой рамке. Колонки общие, потому что таблица одна.
+   border-collapse:separate обязателен: при collapse скругление ячеек не работает. */
+.tw{overflow-x:auto}
+table.sheet{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+.sheet th{background:var(--gs);text-align:left;font-weight:700;padding:10px;border:solid var(--line);border-width:1px 0;vertical-align:bottom;font-size:13px;min-width:8.3em}
+.sheet th:first-child{border-left-width:1px;border-radius:14px 0 0 14px;min-width:6.6em}.sheet th:last-child{border-right-width:1px;border-radius:0 14px 14px 0;min-width:13em}
+.sheet th:nth-child(4){min-width:9.1em}.sheet th:nth-child(6){min-width:7.3em}.sheet th:nth-child(7){min-width:6.2em}
+.sheet td{background:var(--card);padding:10px;border:0 solid var(--line);border-top-width:1px;vertical-align:top;overflow-wrap:anywhere}
 .sheet td+td,.sheet th+th{border-left:1px solid var(--line)}
-.sheet td.dt{white-space:nowrap;font-weight:700;width:86px}.sheet .t{color:var(--mut);font-weight:600;font-size:12px}
-.sheet td.lv{width:96px;text-align:center}.sheet td.lv span{display:inline-block;min-width:52px;padding:6px 8px;border-radius:10px;color:#fff;font-weight:800}
+.sheet tbody::before{content:"";display:table-row;height:14px}
+.sheet tbody tr:first-child td{border-top:2px solid var(--day)}.sheet tbody tr:last-child td{border-bottom:2px solid var(--day)}
+.sheet tbody td:first-child{border-left:2px solid var(--day)}.sheet tbody td:last-child{border-right:2px solid var(--day)}
+.sheet tbody tr:first-child td:first-child{border-top-left-radius:14px}.sheet tbody tr:first-child td:last-child{border-top-right-radius:14px}
+.sheet tbody tr:last-child td:first-child{border-bottom-left-radius:14px}.sheet tbody tr:last-child td:last-child{border-bottom-right-radius:14px}
+.sheet td.dt{font-weight:700}.sheet tbody tr:first-child td.dt{font-size:17px}.sheet .t{color:var(--mut);font-weight:600;font-size:12px}
+.sheet td.lv{text-align:center}.sheet td.lv span{display:inline-block;min-width:52px;padding:6px 8px;border-radius:10px;color:#fff;font-weight:800}
 .sheet tr.dayrow td{background:light-dark(#F6F9F7,#121D19)}.bgdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+@media(max-width:1250px){header,main{padding-left:14px;padding-right:14px}.sheet th:last-child{min-width:10.4em}.sheet td,.sheet th{padding:10px 7px}}
 .k{font-weight:650}
 .cal{display:grid;gap:14px}.month{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;max-width:520px}
 .mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.mh b{font-size:18px}
@@ -1754,14 +1769,16 @@ table.sheet{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}
 .lg{display:inline-block;width:90px;height:8px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,hsl(140 55% 40%),hsl(75 65% 40%),hsl(38 85% 46%),hsl(8 70% 46%))}
 .empty{color:var(--mut);text-align:center;padding:30px}
 .ph{display:none;margin:18px 0 8px;font-size:18px}.wsum{color:var(--mut);margin:0 0 12px}.wsum b{color:var(--ink);font-size:18px}
-.wins{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.wins{max-width:1066px;list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .wins li{display:flex;gap:14px;padding:12px 14px;border-top:1px solid var(--line)}.wins li:first-child{border-top:0}
 .wins .wd{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13px;min-width:118px}.wins .u{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}.wins .dn .u{color:var(--mut)}.wins .dn small{display:block;color:var(--mut)}.tkh{margin:18px 0 8px;font-size:15px}.note{font-size:12px;color:var(--mut);text-align:center;margin-top:20px}
 :focus-visible{outline:3px solid var(--g);outline-offset:2px}
 @media print{@page{size:A4 landscape;margin:10mm}:root{color-scheme:light}body{background:#fff;color:#000;font-size:11px}
  .tabs,.view[data-v=cal],.note{display:none!important}.view[data-v=table],.view[data-v=wins],.view[data-v=talk]{display:block!important}.ph{display:block}
- .wins{border:0}.wins li{border-top:1px solid #999;break-inside:avoid}.tw{border:0;overflow:visible}
- table.sheet{min-width:0}.sheet th{background:#eee}.sheet td,.sheet th{border:1px solid #999!important;padding:5px}tr{break-inside:avoid}
+ .wins{border:0}.wins li{border-top:1px solid #999;break-inside:avoid}.tw{overflow:visible}
+ :root{--line:#bbb;--day:#444}header,main{padding-left:0;padding-right:0}
+ table.sheet,.sheet th{font-size:11px}.sheet th{background:#eee}.sheet td,.sheet tr.dayrow td{background:none}.sheet td,.sheet th{padding:5px}
+ .sheet tbody tr:first-child td.dt{font-size:14px}.sheet .t{font-size:10px}tr{break-inside:avoid}tr.dayrow{break-after:avoid}
  .sheet td.lv span{color:#000;border:1px solid #999;background:none!important}}
 </style></head><body><header><div><h1>Дневник состояний</h1><p>{SUB}</p></div></header>
 <main>{BODY}<p class="note">Только просмотр. Доступ открыл владелец дневника и может закрыть его в любой момент.</p></main>
