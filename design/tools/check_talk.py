@@ -5,8 +5,13 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 DESIGN = Path(__file__).resolve().parents[1]
-APP = [("home", ""), ("empty", "talk=empty"), ("hist", "go=hist"), ("win", "sheet=talk"), ("from", "sheet=talk&from=e0"), ("dup", "sheet=talk&from=e1")]
+APP = [("home", ""), ("empty", "talk=empty"), ("hist", "go=hist"), ("win", "sheet=talk"), ("win0", "sheet=talk&talk=empty"),
+       ("add", "sheet=talk&add=1"), ("draft", "sheet=talk&draft=1"), ("edit", "sheet=talk&edit=t2"), ("from", "sheet=talk&from=e0"), ("dup", "sheet=talk&from=e1")]
 PSY = [("tab", "tab=talk"), ("tab0", "tab=talk&talk=empty"), ("list", "")]
+DAYS = ("psy-a", "psy-b", "psy-c", "psy-d")  # сводка специалиста: рамки по дням, телефон и компьютер
+FRAMES = """()=>{const f=[...document.querySelectorAll('.dayf,tbody')].filter(e=>e.getBoundingClientRect().height>0),o=[];
+ if(document.documentElement.scrollWidth>innerWidth)o.push('прокрутка вбок');if(f.length<4)o.push('рамок '+f.length);
+ f.forEach(e=>{const c=e.tagName==='TBODY'&&innerWidth>860?e.rows[0].cells[0]:e,s=getComputedStyle(c);if(s.borderTopWidth!=='2px'||parseFloat(s.borderTopLeftRadius)<14)o.push('нет рамки дня')});return o}"""
 BAD = """()=>{const o=[],W=innerWidth,T='.talkc,.tkgo,.talk.open button,.talk.open textarea,[role=tab]';
  if(document.documentElement.scrollWidth>W)o.push('прокрутка вбок '+document.documentElement.scrollWidth);
  document.querySelectorAll(T).forEach(e=>{const r=e.getBoundingClientRect();if(!r.width)return;
@@ -48,11 +53,29 @@ def main():
             # живой сценарий: записать тему из карточки, счётчик и метка меняются, «Обсудили» возвращает счётчик
             pg.goto(f"{base}/v1/index.html"); pg.wait_for_timeout(900)
             c = lambda: pg.inner_text(".talkc small")
-            a = c(); pg.click("#openEnt .tkgo"); pg.click(".talk .save"); b = c()
+            a = c(); pg.click("#openEnt .tkgo"); assert pg.is_visible(".tkf"); pg.click(".talk .save"); b = c()
+            assert not pg.is_visible(".tkf") and pg.is_visible(".tkadd")  # поле закрылось, снова кнопка
             on = pg.locator("#openEnt .tkgo.on").count(); pg.click(".tki .ok"); d = c()
+            pg.click(".tkadd"); pg.fill("#tkT", "Черновик"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300); pg.click(".talkc")
+            assert pg.inner_text(".tkadd") == "Продолжить новую тему" and pg.is_visible(".tkhas")
+            pg.click(".tkadd"); assert pg.input_value("#tkT") == "Черновик"; pg.click(".tkb .no"); assert pg.inner_text(".tkadd") == "Записать тему"
+            pg.click(".tki >> nth=0 >> [data-talk=edit]"); assert pg.locator(".tki.ed #tkT").count() == 1
+            pg.fill("#tkT", "Новый текст"); pg.click(".tki.ed .save"); assert pg.inner_text(".tki >> nth=0 >> p") == "Новый текст"
             pg.keyboard.press("Escape"); pg.wait_for_timeout(100); shut = pg.locator(".talk.open").count() == 0
             print(w, "сценарий:", a, "→", b, "→", d, "| метка в карточке", on, "| Escape закрыл", shut)
             ctx.close()
+        for w, h in ((360, 740), (390, 844), (1280, 900), (1440, 900)):
+            for th in ("light", "dark"):
+                ctx = br.new_context(viewport={"width": w, "height": h}); pg = ctx.new_page(); errs = []
+                pg.on("pageerror", lambda e: errs.append(str(e)))
+                for v in DAYS:
+                    pg.goto(f"{base}/{v}/index.html?theme={th}"); pg.wait_for_timeout(60); n += 1
+                    r = pg.evaluate(FRAMES) + errs; errs.clear()
+                    if r:
+                        bad.append((v, "дни", "ru", th, w, sorted(set(r))[:4]))
+                    if out:
+                        pg.screenshot(path=str(out / f"{v}-days-{th}-{w}.png"))
+                ctx.close()
         br.close()
     srv.shutdown()
     print("экранов", n, "замечаний", len(bad))

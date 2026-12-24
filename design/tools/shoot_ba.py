@@ -205,7 +205,7 @@ ITEMS = {
     # Психологу (браузер) — снимки ссылки /s/ берутся из блока E2E ниже
     "p1-mob": {
         "before": dict(share=dict(kind="s", size="m"), marks=[dict(sel=".tw", label="Таблица шире экрана, старые записи сверху")]),
-        "a": dict(mock=dict(path="psy-a", size="m", theme="light"), marks=[dict(rect=[8, 300, 374, 530], label="Карточки, новые сверху")]),
+        "a": dict(mock=dict(path="psy-a", size="m", theme="light"), marks=[dict(rect=[8, 300, 374, 530], label="Карточки, у каждого дня своя рамка")]),
         "b": dict(mock=dict(path="psy-d", size="m", theme="light"), marks=[dict(rect=[8, 160, 374, 670], label="Карточки с «пик → после»")]),
     },
     "p2-desk": {
@@ -231,7 +231,8 @@ ITEMS = {
         "before": dict(policy=dict(size="d"), marks=[dict(rect=[8, 8, 1424, 130], label="Чипы-меню и сплошной текст", below=True)]),
         "a": dict(mock=dict(path="policy", q="style=doc", size="d", theme="light"), marks=[dict(rect=[8, 8, 1424, 884], label="Оглавление слева, текст колонкой", below=True)]),
     },
-    # 25. «Поговорить потом» — «Было» с origin/main a1fa136, где кнопка уже есть.
+    # 25. «Поговорить потом» — «Было» с origin/main a3cecb4 (окно с кнопкой «Записать тему»).
+    # П1–П3 тоже пересняты с a3cecb4 (рамки по дням) — отдельным запуском, без talk-*.
     # talk-empty снимается первым: остальные с talks=True сначала засевают темы.
     "talk-empty": {
         "before": dict(app=dict(screen="home", pre=center("#talkB")), marks=[dict(sel="#talkB", pad=5, label="Тем ещё нет")]),
@@ -244,8 +245,22 @@ ITEMS = {
     },
     "talk-win": {
         "before": dict(talks=True, app=dict(screen="home", pre="document.querySelector('#talkB').click()"), marks=[dict(sel="#talkM > *", pad=-3, label="Окно с темами")]),
-        "a": dict(mock=dict(path="v1", q="sheet=talk"), marks=[dict(sel="#talk", pad=-3, label="Шторка: поле и темы")]),
+        "a": dict(mock=dict(path="v1", q="sheet=talk"), marks=[dict(sel="#talk", pad=-3, label="Кнопка «Записать тему» и карточки")]),
         "b": dict(mock=dict(path="v2", q="sheet=talk", theme="light"), marks=[dict(sel="#talk", pad=-3, label="Светлая тема")]),
+    },
+    "talk-add": {
+        "before": dict(talks=True, app=dict(screen="home", pre="document.querySelector('#talkB').click();document.querySelector('#tkAdd').click()"), marks=[dict(sel="#tkF", pad=5, label="Поле — после нажатия", below=True)]),
+        "a": dict(mock=dict(path="v1", q="sheet=talk&add=1", pre="new Promise(r=>setTimeout(r,2500))"), marks=[dict(sel=".tkn", pad=5, label="Поле — после нажатия", below=True)]),
+    },
+    "talk-edit": {
+        "before": dict(talks=True, app=dict(screen="home", pre="document.querySelector('#talkB').click();document.querySelector('#tkList [data-t=edit]').click()"), marks=[dict(sel="#tkF", pad=5, label="Поле внутри карточки", below=True)]),
+        "a": dict(mock=dict(path="v1", q="sheet=talk&edit=t2", pre="new Promise(r=>setTimeout(r,2500))"), marks=[dict(sel=".tki.ed", pad=5, label="Поле внутри карточки", below=True)]),
+    },
+    "talk-draft": {
+        "before": dict(talks=True, app=dict(screen="home", pre="document.querySelector('#talkB').click();document.querySelector('#tkAdd').click();"
+                       "var t=document.querySelector('#tkT');t.value='Как просить о помощи';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#tkClose').click()",
+                       post="document.querySelector('#talkB').click()"), marks=[dict(sel="#tkNew", pad=5, label="Есть черновик", below=True)]),
+        "a": dict(mock=dict(path="v3", q="sheet=talk&draft=1&lang=uk", pre="new Promise(r=>setTimeout(r,2500))"), marks=[dict(sel=".tkn", pad=5, label="Есть черновик", below=True)]),
     },
     "talk-open": {
         "before": dict(talks=True, app=dict(screen="home", pre=center("#openList .tkgo")), marks=[dict(sel="#openList .tkgo", pad=5, label="Карточка «В процессе»", below=True)]),

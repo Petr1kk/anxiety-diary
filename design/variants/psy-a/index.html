@@ -33,8 +33,10 @@ svg{width:100%;height:auto;display:block}.gl{stroke:var(--line)}.gt{fill:var(--m
 .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font:600 13.5px var(--ui);cursor:pointer;white-space:nowrap}
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .search{flex:1;min-width:180px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 12px;font:15px var(--ui)}
-.day{color:var(--mut);font:600 12.5px var(--ui);letter-spacing:.06em;text-transform:uppercase;margin:18px 4px 8px}
-.e{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 18px;margin-bottom:10px;display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:6px 18px}
+/* день — одна рамка, записи внутри разделены линией */
+.dayf{border:2px solid color-mix(in srgb,var(--acc) 50%,var(--line));border-radius:20px;background:var(--card);margin-bottom:14px;overflow:hidden}
+.day{margin:0;padding:11px 18px 9px;background:var(--soft);font:700 16px var(--ui)}
+.e{border-top:1px solid var(--line);padding:14px 18px;display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:6px 18px}
 .e h3{margin:0;font:650 16.5px/1.35 var(--ui)}.e .meta{color:var(--mut);font-size:13px}
 .lvl{grid-row:1/span 3;grid-column:2;text-align:right}
 .lvl b{font:800 26px var(--ui)}.lvl b.hi{color:var(--hi)}.lvl b.mid{color:var(--mid)}.lvl b.lo{color:var(--lo)}.lvl span{color:var(--mut);font-size:12px;display:block}
@@ -52,7 +54,7 @@ foot,.foot{display:block;color:var(--mut);font-size:13px;margin-top:22px;text-al
 .tk.done{border-left-color:var(--line)}.tk.done p{color:var(--mut);font-weight:400}
 .tkh{margin:20px 4px 10px;font:700 16px var(--ui)}.tk0{padding:34px 16px;text-align:center;color:var(--mut)}
 @media(max-width:860px){.w{padding:16px 14px 40px}h1{font-size:24px}.grid{display:block}aside{position:static;margin-bottom:14px}
-  .acc{margin-left:0;width:100%;flex-wrap:wrap}.e{grid-template-columns:1fr 64px;padding:12px 14px}.lvl b{font-size:22px}
+  .acc{margin-left:0;width:100%;flex-wrap:wrap}.e{grid-template-columns:1fr 64px;padding:12px 14px}.day{padding:10px 14px 8px}.lvl b{font-size:22px}
   dl{grid-template-columns:1fr;gap:0}dt{font-size:12.5px;margin-top:6px}.bars-card{display:none}.tools{flex-wrap:nowrap;overflow-x:auto}.search{min-width:150px}}
 @media print{aside{position:static}.tools,.acc .btn{display:none}.grid{display:block}.e{break-inside:avoid}}
 </style></head>
@@ -83,14 +85,14 @@ document.getElementById('kp').innerHTML='<div><b>'+E.length+'</b><span>запи�
 document.getElementById('sp').innerHTML=PSY.spark(300,120);
 function bars(id,k){var c=PSY.count(k).slice(0,4),m=c[0][1];document.getElementById(id).innerHTML=c.map(function(x){return '<div><span>'+PSY.esc(x[0])+'</span><i><em style="width:'+(x[1]/m*100)+'%"></em></i><b>'+x[1]+'</b></div>'}).join('')}
 bars('tr','trig');bars('hp','needs');
-var last='',h='';
-E.forEach(function(e){var dd=PSY.dt(e.d);if(dd!==last){h+='<div class="day">'+PSY.wd(e.d)+', '+dd+'</div>';last=dd}
+var h='';
+PSY.days(E).forEach(function(d){h+='<section class="dayf"><h2 class="day">'+PSY.dt(d.k)+', '+PSY.wd(d.k)+'</h2>';d.es.forEach(function(e){
   var rows=[['Тело',e.body],['Мысли',e.th],['Что помогло',e.help],['Потребность',e.needs],['Триггер',e.trig]].filter(function(r){return r[1]});
   h+='<article class="e"><div class="meta">'+PSY.tm(e.d)+' · '+PSY.esc(e.place)+'</div><h3>'+PSY.esc(e.sit)+'</h3>'+
    '<div class="lvl"><b class="'+PSY.lv(e.l0)+'">'+e.l0+'</b> → <b class="'+PSY.lv(e.l1)+'">'+e.l1+'</b><span>пик → после</span></div>'+
    '<div>'+e.emo.map(function(x){return '<span class="tag">'+x+'</span>'}).join('')+'</div>'+
    '<dl style="grid-column:1/-1">'+rows.map(function(r){return '<dt>'+r[0]+'</dt><dd>'+PSY.esc(r[1])+'</dd>'}).join('')+'</dl>'+
-   (e.note?'<div class="note">💬 '+PSY.esc(e.note)+'</div>':'')+'</article>'});
+   (e.note?'<div class="note">💬 '+PSY.esc(e.note)+'</div>':'')+'</article>'});h+='</section>'});
 document.getElementById('list').innerHTML=h;
 document.getElementById('tabs').innerHTML=PSY.tabs();document.getElementById('talk').innerHTML=PSY.talkHtml();PSY.tabsOn();UKT({"Дневник клиента · только просмотр": "Щоденник клієнта · лише перегляд", "Дневник Ани": "Щоденник Ані", "Доступ до 27 дек · просмотров 3": "Доступ до 27 гру · переглядів 3", "записей": "записів", "21 ноя – 20 дек": "21 лис – 20 гру", "до 27 дек": "до 27 гру", "Коротко за месяц": "Коротко за місяць", "средний пик": "середній пік", "снижение после": "зниження після", "Уровень тревоги": "Рівень тривоги", "пик": "пік", "после": "після", "Частые триггеры": "Часті тригери", "Частые потребности": "Часті потреби", "Поговорить": "Поговорити", "Уже обсудили": "Вже обговорили", "обсудили": "обговорили", "Тем для разговора пока нет.": "Тем для розмови поки немає.", "Только просмотр. Дневник ведёт клиент, править записи нельзя.": "Лише перегляд. Щоденник веде клієнт, змінювати записи не можна.", "Поиск по записям": "Пошук за записами", "просмотр": "перегляд", "Критика": "Критика", "Неопределённость": "Невизначеність", "Поддержка": "Підтримка", "Безопасность": "Безпека", "Оценка": "Оцінка", "Срочность": "Терміновість"});
 </script></body></html>

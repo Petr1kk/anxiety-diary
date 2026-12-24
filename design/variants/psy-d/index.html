@@ -22,7 +22,9 @@ header .in{max-width:1200px;margin:0 auto;padding:12px 18px 10px}
 .feed{border-right:1px solid var(--line);min-height:80vh}
 .wk{padding:14px 18px 4px;color:var(--mut);font:600 12px var(--ui);letter-spacing:.06em;text-transform:uppercase}
 .it{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;padding:11px 18px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
-.it.sel{background:var(--soft)}
+/* день — одна рамка: число стоит у первой записи дня */
+.dayf{border:2px solid color-mix(in srgb,var(--acc) 50%,var(--line));border-radius:16px;margin:8px 12px 12px;background:var(--card);overflow:hidden}
+.dayf .it{padding:11px 12px}.dayf>:last-child{border-bottom:0}.it.sel{background:var(--soft)}
 .it .d{text-align:center;line-height:1.1}.it .d b{display:block;font:800 18px var(--ui)}.it .d small{color:var(--mut);font-size:11.5px}
 .it h3{margin:0;font:600 15px/1.3 var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it p{margin:1px 0 0;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lv{display:flex;gap:4px;align-items:center;font:800 14px var(--ui)}.lv i{width:30px;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;color:#fff}
@@ -54,7 +56,7 @@ header .tabs{margin:10px 0 0;max-width:460px}.tv{max-width:760px;margin:0 auto;p
 @keyframes sh{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}
 @media(max-width:860px){.lay{display:block}.feed{border:0}.det{display:none}.it.sel+.open{display:block}
-  .open{padding:4px 18px 14px 74px;border-bottom:1px solid var(--line);background:var(--soft);font-size:14.5px}.open .f{padding:8px 0}}
+  .open{padding:4px 14px 14px 68px;border-bottom:1px solid var(--line);background:var(--soft);font-size:14.5px}.open .f{padding:8px 0}}
 </style></head>
 <body>
 <div id="root"></div>
@@ -73,10 +75,11 @@ else{
  var wk='';
  function det(e){return '<div class="f"><small>Тело</small>'+x(e.body)+'</div><div class="f"><small>Мысли</small>'+x(e.th)+'</div><div class="f"><small>Эмоции</small>'+e.emo.map(function(t){return '<span class="tag">'+t+'</span>'}).join('')+'</div>'+
    (e.trig?'<div class="f"><small>Триггер</small>'+x(e.trig)+'</div>':'')+'<div class="f"><small>Что помогло</small>'+x(e.help)+'</div>'+(e.needs?'<div class="f"><small>Потребность</small>'+x(e.needs)+'</div>':'')+(e.note?'<div class="note">💬 '+x(e.note)+'</div>':'')}
- E.forEach(function(e,i){var d=new Date(e.d),w=e.d>='2026-12-14'?'Эта неделя и прошлая':e.d>='2026-12-01'?'Начало декабря':'Ноябрь';
+ var i=-1;PSY.days(E).forEach(function(g){g.es.forEach(function(e,j){i++;var d=new Date(e.d),w=e.d>='2026-12-14'?'Эта неделя и прошлая':e.d>='2026-12-01'?'Начало декабря':'Ноябрь';
   if(w!==wk){h+='<div class="wk">'+w+'</div>';wk=w}
-  h+='<div class="it'+(i===0?' sel':'')+'"><div class="d"><b>'+d.getDate()+'</b><small>'+PSY.MON[d.getMonth()]+'</small></div><div><h3>'+x(e.sit)+'</h3><p>'+PSY.tm(e.d)+' · '+x(e.place)+' · '+e.emo.join(', ')+'</p></div>'+
-   '<div class="lv"><i class="'+PSY.lv(e.l0)+'">'+e.l0+'</i><span>→</span><i class="'+PSY.lv(e.l1)+'">'+e.l1+'</i></div></div>'+(i===0?'<div class="open">'+det(e)+'</div>':'')});
+  if(!j)h+='<section class="dayf">';
+  h+='<div class="it'+(i===0?' sel':'')+'"><div class="d">'+(j?'':'<b>'+d.getDate()+'</b><small>'+PSY.MON[d.getMonth()]+'</small>')+'</div><div><h3>'+x(e.sit)+'</h3><p>'+PSY.tm(e.d)+' · '+x(e.place)+' · '+e.emo.join(', ')+'</p></div>'+
+   '<div class="lv"><i class="'+PSY.lv(e.l0)+'">'+e.l0+'</i><span>→</span><i class="'+PSY.lv(e.l1)+'">'+e.l1+'</i></div></div>'+(i===0?'<div class="open">'+det(e)+'</div>':'')});h+='</section>'});
  var e=E[0];h+='</div><div class="det"><div class="m">'+PSY.wd(e.d)+', '+PSY.dt(e.d)+' · '+PSY.tm(e.d)+' · '+x(e.place)+'</div><h2>'+x(e.sit)+'</h2>'+
   '<div class="sc"><div><small>Пик</small><b style="color:var(--hi)">'+e.l0+'</b>/10</div><div><small>После</small><b style="color:var(--mid)">'+e.l1+'</b>/10</div><div><small>Снижение</small><b>−'+(e.l0-e.l1)+'</b></div></div>'+det(e)+'</div></div>';
  R.innerHTML=h;PSY.tabsOn();UKT({"Дневник клиента · только просмотр": "Щоденник клієнта · лише перегляд", "Дневник Ани": "Щоденник Ані", "Доступ до 27 дек · просмотров 3": "Доступ до 27 гру · переглядів 3", "записей": "записів", "21 ноя – 20 дек": "21 лис – 20 гру", "до 27 дек": "до 27 гру", "Коротко за месяц": "Коротко за місяць", "средний пик": "середній пік", "снижение после": "зниження після", "Уровень тревоги": "Рівень тривоги", "пик": "пік", "после": "після", "Частые триггеры": "Часті тригери", "Частые потребности": "Часті потреби", "Поговорить": "Поговорити", "Уже обсудили": "Вже обговорили", "обсудили": "обговорили", "Тем для разговора пока нет.": "Тем для розмови поки немає.", "Только просмотр. Дневник ведёт клиент, править записи нельзя.": "Лише перегляд. Щоденник веде клієнт, змінювати записи не можна.", "Поиск по записям": "Пошук за записами", "просмотр": "перегляд", "Критика": "Критика", "Неопределённость": "Невизначеність", "Поддержка": "Підтримка", "Безопасность": "Безпека", "Оценка": "Оцінка", "Срочность": "Терміновість"});

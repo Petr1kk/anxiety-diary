@@ -34,7 +34,7 @@ svg{width:100%;height:auto;display:block}.gl{stroke:var(--line)}.gt{fill:var(--m
 .flag{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.flag:first-of-type{border:0}.flag small{color:var(--mut);white-space:nowrap}
 .list{grid-column:1/-1}
 .row{display:grid;grid-template-columns:110px minmax(0,1fr) 180px 80px;gap:14px;padding:11px 4px;border-top:1px solid var(--line);align-items:baseline}
-.row:first-of-type{border:0}.row small{color:var(--mut)}.row .lv{font-weight:800;white-space:nowrap}.hi{color:var(--hi)}.mid{color:var(--mid)}.lo{color:var(--lo)}
+.dayf{border:2px solid color-mix(in srgb,var(--acc) 50%,var(--line));border-radius:14px;padding:2px 14px;margin-top:10px}.row:first-of-type{border:0}.row small{color:var(--mut)}.row .lv{font-weight:800;white-space:nowrap}.hi{color:var(--hi)}.mid{color:var(--mid)}.lo{color:var(--lo)}
 .row p{margin:2px 0 0;color:var(--mut);font-size:13.5px}
 @media(max-width:860px){.w{padding:14px 12px 40px}.seg{margin-left:0;width:100%}.seg button{flex:1}.g{grid-template-columns:1fr 1fr;gap:10px}
   .k{grid-column:span 1}.ch,.hm,.t1,.t2,.t3,.list{grid-column:1/-1}.k b{font-size:24px}.row{grid-template-columns:1fr auto;gap:2px 10px}.row .em{display:none}.row>div:nth-child(2){grid-column:1/-1;grid-row:2}}
@@ -67,5 +67,5 @@ document.getElementById('cal').innerHTML=c;
 function bars(id,k){var a=PSY.count(k).slice(0,4),m=a[0][1];document.getElementById(id).innerHTML=a.map(function(x){return '<div><span>'+x[0]+'</span><i><em style="width:'+(x[1]/m*100)+'%"></em></i><b>'+x[1]+'</b></div>'}).join('')}
 bars('emo','emo');bars('pl','place');
 document.getElementById('fl').innerHTML=E.filter(function(e){return e.note}).map(function(e){return '<div class="flag"><small>'+PSY.dt(e.d)+'</small><span>'+PSY.esc(e.note)+'</span></div>'}).join('');
-document.getElementById('rows').innerHTML=E.slice(0,6).map(function(e){return '<div class="row"><small>'+PSY.wd(e.d)+', '+PSY.dt(e.d)+' · '+PSY.tm(e.d)+'</small><div><b>'+PSY.esc(e.sit)+'</b><p>'+PSY.esc(e.th)+'</p></div><small class="em">'+e.emo.join(', ')+'</small><span class="lv"><span class="'+PSY.lv(e.l0)+'">'+e.l0+'</span> → <span class="'+PSY.lv(e.l1)+'">'+e.l1+'</span></span></div>'}).join('');
+document.getElementById('rows').innerHTML=PSY.days(E.slice(0,6)).map(function(d){return '<div class="dayf">'+d.es.map(function(e){return '<div class="row"><small>'+PSY.wd(e.d)+', '+PSY.dt(e.d)+' · '+PSY.tm(e.d)+'</small><div><b>'+PSY.esc(e.sit)+'</b><p>'+PSY.esc(e.th)+'</p></div><small class="em">'+e.emo.join(', ')+'</small><span class="lv"><span class="'+PSY.lv(e.l0)+'">'+e.l0+'</span> → <span class="'+PSY.lv(e.l1)+'">'+e.l1+'</span></span></div>'}).join('')+'</div>'}).join('');
 </script></body></html>
