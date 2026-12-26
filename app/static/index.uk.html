@@ -363,21 +363,21 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
 <div class="wrap scr" data-s="wins" hidden>
   <section class="glass winc"><div class="bigN" id="wsN">0</div><div><b id="wsT">днів, коли настрій був супер</b><small>за весь час, за позначками на головній</small></div></section>
   <section class="glass"><b class="ch">Мої перемоги</b><p class="note" style="margin:2px 0 8px">Навіть маленькі: встав(ла) вчасно, сказав(ла) «ні», дійшов(ла) до лікаря.</p>
-    <div class="tw"><textarea id="winIn" rows="2" maxlength="300" aria-label="Нова перемога" placeholder="Сьогодні я…"></textarea></div><button type="button" class="save" id="winAdd">Додати перемогу</button>
+    <div class="tw"><textarea id="winIn" rows="2" maxlength="4000" aria-label="Нова перемога" placeholder="Сьогодні я…"></textarea></div><button type="button" class="save" id="winAdd">Додати перемогу</button>
     <div id="winList"></div></section>
 </div>
 
 <!-- ДНЕВНИК БЛАГОДАРНОСТИ -->
 <div class="wrap scr" data-s="grat" hidden>
   <section class="glass"><b class="ch">За що я вдячний(на) сьогодні</b><p class="note" style="margin:2px 0 8px">Дві-три маленькі речі за день: людина, момент, щось смачне. Так легше помічати хороше.</p>
-    <div class="tw"><textarea id="grIn" rows="3" maxlength="600" aria-label="Запис вдячності" placeholder="Сьогодні я вдячний(на)…"></textarea></div><button type="button" class="save" id="grAdd">Зберегти</button></section>
+    <div class="tw"><textarea id="grIn" rows="3" maxlength="4000" aria-label="Запис вдячності" placeholder="Сьогодні я вдячний(на)…"></textarea></div><button type="button" class="save" id="grAdd">Зберегти</button></section>
   <div id="grList"></div>
 </div>
 
 <!-- ПОДДЕРЖКА -->
 <div class="wrap scr" data-s="sup" hidden>
   <section class="glass"><b class="ch">Лист підтримки собі</b><p class="note" style="margin:2px 0 8px">Напиши собі слова, які хочеться почути у важку хвилину.</p><div class="tw"><textarea id="supL" rows="5" maxlength="4000" aria-label="Лист підтримки собі" placeholder="Дорогий(а) я…"></textarea></div></section>
-  <section class="glass"><b class="ch">Що мене надихає</b><div id="supI"></div><div class="addr"><input id="supIIn" maxlength="200" aria-label="Що надихає" placeholder="Музика, людина, місце…"><button type="button" class="ghost prim" id="supIAdd">Додати</button></div></section>
+  <section class="glass"><b class="ch">Що мене надихає</b><div id="supI"></div><div class="addr"><input id="supIIn" maxlength="500" aria-label="Що надихає" placeholder="Музика, людина, місце…"><button type="button" class="ghost prim" id="supIAdd">Додати</button></div></section>
   <section class="glass"><b class="ch">Контакти для підтримки</b><div id="supC"></div><div class="addr"><input id="supCN" maxlength="80" aria-label="Ім’я" placeholder="Ім’я"><input id="supCP" maxlength="80" aria-label="Телефон або нік" placeholder="Телефон або нік"><button type="button" class="ghost prim" id="supCAdd">Додати</button></div></section>
   <section class="glass"><b class="ch">Якщо зовсім погано</b><p class="note" style="margin:4px 0 0">Якщо є думки заподіяти собі шкоду — зателефонуй до екстреної служби своєї країни (112) або на лінію психологічної допомоги. Ти не сам(а).</p></section>
   <button type="button" class="save" id="supSave">Зберегти</button>
@@ -463,7 +463,7 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
 </div></div>
 <div id="momM" role="dialog" aria-modal="true" aria-labelledby="momH"><div class="fin-in">
   <h2 id="momH">Позначити момент</h2>
-  <textarea id="mTxt" rows="2" maxlength="500" placeholder="Що відбувається? Кілька слів — необов’язково" style="width:100%;margin:0 0 10px"></textarea>
+  <textarea id="mTxt" rows="2" maxlength="4000" placeholder="Що відбувається? Кілька слів — необов’язково" style="width:100%;margin:0 0 10px"></textarea>
   <p class="note" style="margin:0 0 8px">Наскільки тривожно зараз? Натисни цифру — і запис збережеться «в процесі», решту допишеш потім.</p>
   <div class="scale" id="mScale"></div>
   <div class="row" style="margin-top:14px"><button class="ghost" id="mNo" type="button" style="flex:1">Скасувати</button></div>
@@ -846,6 +846,38 @@ h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.1;font-weight:800;lette
 <div id="confirm" role="dialog" aria-modal="true"><p id="cQ" style="margin:0 0 12px;font-weight:600">Видалити цей запис?</p><div class="row"><button class="ghost" id="cYes" type="button" style="background:#b3261e;color:#fff;border-color:#b3261e">Видалити</button><button class="ghost" id="cNo" type="button">Скасувати</button></div></div>
 
 <script>
+/* поля для длинного текста: растут вместе с текстом, у предела тихо пишут, сколько осталось */
+{
+  const SEL="#winIn,#grIn,#mTxt,.bgn,#supL,#tkT",ALL=SEL+",#supIIn",hints=new WeakMap(),said=new WeakMap(),wide=new WeakMap();
+  const forms=n=>{const a=n%10,b=n%100;return a===1&&b!==11?["Залишився","символ"]:a>1&&a<5&&(b<12||b>14)?["Залишилося","символи"]:["Залишилося","символів"]};
+  let live=null,liveT=0;
+  // экранная читалка: говорим после паузы и только на порогах, а не на каждую букву
+  function say(el,n,text){const step=text?[0,10,20,50,100,200].find(x=>n<=x):null;if(said.get(el)===step)return;said.set(el,step);
+    clearTimeout(liveT);if(!text){if(live)live.textContent="";return}
+    if(!live){live=document.createElement("div");live.className="sr-left";live.setAttribute("role","status");document.body.append(live)}
+    liveT=setTimeout(()=>{live.textContent=document.activeElement===el?text:""},1000)}
+  function left(el){const n=Math.max(0,el.maxLength-el.value.length),low=n<=(el.id==="supIIn"?50:200),f=forms(n),text=low?`${f[0]} ${n} ${f[1]}`:"";
+    let h=hints.get(el);if(!h&&low){h=document.createElement("p");h.className="note left";h.setAttribute("aria-hidden","true");hints.set(el,h);(el.closest(".tw,.addr")||el).after(h)}
+    if(h){h.textContent=text;h.hidden=!low}say(el,n,text)}
+  // высота по тексту; потолок задан в CSS. Прокрутку страницы, окна и самого поля сохраняем, чтобы ничего не прыгало
+  function size(el){if(!el.clientWidth)return;const box=el.closest(".fin-in"),y=scrollY,b=box&&box.scrollTop,t=el.scrollTop;
+    el.style.height="";if(el.value){el.style.height="auto";el.style.height=el.scrollHeight+el.offsetHeight-el.clientHeight+"px"}
+    el.scrollTop=t;if(box)box.scrollTop=b;if(scrollY!==y)scrollTo(0,y)}
+  const ro=window.ResizeObserver&&new ResizeObserver(es=>es.forEach(({target:el})=>{const w=el.clientWidth;if(wide.get(el)!==w){wide.set(el,w);size(el)}}));
+  const fit=window.fitField=el=>{if(!el||!el.matches(ALL))return;if(el.matches(SEL)){if(ro&&!wide.has(el)){wide.set(el,-1);ro.observe(el)}size(el)}left(el)};
+  // поле выросло — кнопка под ним не должна уйти за клавиатуру
+  function keep(el){const v=window.visualViewport,top=v?v.offsetTop:0,bottom=top+(v?v.height:innerHeight),r=el.getBoundingClientRect(),box=el.closest(".fin-in");
+    const over=Math.min(r.bottom+84-bottom,r.top-top-(box?8:96));if(over>0)(box||window).scrollBy(0,over)}
+  document.addEventListener("input",ev=>{const el=ev.target;if(!el.matches||!el.matches(ALL))return;fit(el);if(document.activeElement===el&&el.matches(SEL))keep(el)});
+  // браузер молча обрезает вставку длиннее предела — говорим об этом
+  document.addEventListener("beforeinput",ev=>{const el=ev.target;if(!el.matches||!el.matches(ALL)||ev.isComposing)return;
+    const d=ev.data||(ev.dataTransfer&&ev.dataTransfer.getData("text/plain"))||"";if(d.length<2)return;
+    const room=el.maxLength-el.value.length+el.selectionEnd-el.selectionStart;
+    if(d.replace(/\r\n/g,"\n").length>room&&window.__app)__app.flash(`Вставилося не все: у полі вміщується до ${el.maxLength} символів`)});
+  document.querySelectorAll(ALL).forEach(fit);
+}
+</script>
+<script>
 {
 
 const HELP=["Дихання","Поговорив з кимось","Відволікся","Музика","Вийшов покурити","Записав думки","Нічого"];
@@ -1171,7 +1203,7 @@ function tkPlace(){const c=tkOn&&tkCur?tkCard(tkCur):null,to=c||$("tkNew"),f=$("
   $("tkList").querySelectorAll(".tki.ed").forEach(x=>{if(x!==c)x.classList.remove("ed")});if(c)c.classList.add("ed");
   f.hidden=!tkOn;$("tkL").textContent=c?"Змінити тему":"Нова тема";
   $("tkAdd").hidden=add;$("tkAdd").textContent=has?"Продовжити нову тему":"Записати тему";$("tkHas").hidden=add||!has;
-  $("tkList").classList.toggle("add",add)}
+  $("tkList").classList.toggle("add",add);if(tkOn)fitField($("tkT"))}
 function tkForm(cur,from,text,src){tkOn=true;tkCur=cur;tkFrom=from;
   $("tkT").value=tkDrafts[tkKey()]??text;$("tkSrc").textContent=src||"";$("tkSrc").hidden=!src;tkRender()}
 function tkHide(){const id=tkCur;tkOn=false;tkCur=tkFrom=null;$("tkT").blur();tkRender();
@@ -1301,7 +1333,11 @@ function asCsv(){const q=s=>'"'+String(s??"").replace(/"/g,'""')+'"';const h=["�
   return "﻿"+[h,...period().slice().reverse().map(e=>isDay(e)?[dayDate(e),"","","","","","","Фон дня: "+bgText(e),"","","","","",""]:[fmtShort(e.ts),sitOf(e),bodyOf(e),thOf(e),emoName(e.emo||"anx"),e.level??"",helpOf(e),noteOf(e),e.levelEnd??"",e.open?"в процесі":e.endTs?fmtDur(e.endTs-e.ts):"",e.summary||"",trigOf(e),needOf(e),sclStr(e)])].map(r=>r.map(q).join(";")).join("\r\n")}
 
 // report: image
-function wrap(ctx,text,w){const out=[];for(const para of String(text).split("\n")){let line="";for(const word of para.split(" ")){const t=line?line+" "+word:word;if(ctx.measureText(t).width>w&&line){out.push(line);line=word}else line=t}out.push(line)}return out}
+function wrap(ctx,text,w){const out=[];for(const para of String(text).split("\n")){let line="";for(let word of para.split(" ")){
+    // слово длиннее строки режем по буквам, иначе оно уйдёт за край картинки
+    while(word.length>1&&ctx.measureText(word).width>w){if(line){out.push(line);line=""}let n=Math.min(word.length-1,Math.ceil(word.length*w/ctx.measureText(word).width*1.3));
+      while(n>1&&ctx.measureText(word.slice(0,n)).width>w)n--;if(n>1&&/[\uD800-\uDBFF]/.test(word[n-1]))n--;out.push(word.slice(0,n));word=word.slice(n)}
+    const t=line?line+" "+word:word;if(ctx.measureText(t).width>w&&line){out.push(line);line=word}else line=t}out.push(line)}return out}
 async function reportBlob(){
   try{await document.fonts.ready}catch(e){}
   const v=period().slice().reverse(),W=1080,P=56,IW=W-P*2-96;
@@ -1510,13 +1546,15 @@ function updPv(only){(only?[only]:document.querySelectorAll(".sec[data-k]")).for
   d.querySelector(".pv").textContent=t||"Натисни, щоб додати";d.classList.toggle("done",!!t)})}
 // отметить момент
 $("mScale").innerHTML=Array.from({length:11},(_,i)=>`<button type="button" class="lv" data-l="${i}" style="background:${col(i)};color:#fff">${i}</button>`).join("");
-$("momB").onclick=()=>{$("mTxt").value="";$("momM").classList.add("on")};
-$("mNo").onclick=()=>$("momM").classList.remove("on");
-$("momM").onclick=ev=>{if(ev.target.id==="momM")$("momM").classList.remove("on")};
+// текст стирают только «Отмена» и удачное сохранение: закрыл окно случайно или пропала сеть — он на месте
+$("momB").onclick=()=>{$("momM").classList.add("on");fitField($("mTxt"))};
+$("mNo").onclick=()=>{$("mTxt").value="";fitField($("mTxt"));$("momM").classList.remove("on")};
+let momBg=false;$("momM").onpointerdown=ev=>{momBg=ev.target.id==="momM"};   // окно сдвинулось под пальцем — это не тап мимо
+$("momM").onclick=ev=>{if(momBg&&ev.target.id==="momM")$("momM").classList.remove("on")};
 $("mScale").onclick=async ev=>{const b=ev.target.closest(".lv");if(!b)return;const l=+b.dataset.l,ts=Date.now();
   const rec={level:l,voice:[],sitQ:[],sit:$("mTxt").value.trim(),body:[],bodyT:"",thQ:[],th:"",help:[],helpT:"",noteQ:[],note:"",ts,open:true};
   const id="e"+ts.toString(36)+Math.random().toString(36).slice(2,6);$("momM").classList.remove("on");
-  try{await saveRec(id,rec);flash(`Позначено: рівень ${l}. Підсумок підіб’єш потім`);try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}catch(e){flash("Не вдалося зберегти")}};
+  try{await saveRec(id,rec);if($("mTxt").value.trim()===rec.sit){$("mTxt").value="";fitField($("mTxt"))}flash(`Позначено: рівень ${l}. Підсумок підіб’єш потім`);try{TG.HapticFeedback.notificationOccurred("success")}catch(e){}}catch(e){$("momM").classList.add("on");fitField($("mTxt"));flash("Не вдалося зберегти. Текст на місці, спробуй ще раз")}};
 // дыхание
 let brT=null,brOn=false;
 function stopBreath(){brOn=false;clearTimeout(brT);const c=$("bc");if(!c)return;c.style.transition="transform .6s";c.style.transform="scale(1)";c.innerHTML="Натисни<br>«Почати»";$("brB").textContent="Почати"}
@@ -1567,11 +1605,11 @@ function dwHTML(k,title,sub){const m=dayMark(k),n=notesOf(m),ed=dwEdit&&dwEdit.k
   return `<div class="dw" data-day="${k}"><div class="dwh"><b>${title}</b>${sub?`<small>${sub}</small>`:""}</div>
   <div class="bgb">${[1,2,3].map(v=>`<button type="button" data-bg="${v}" aria-pressed="${!!(m&&m.bg===v)}"><i style="background:${BG[v].c}"></i>${BG[v].s}</button>`).join("")}</div>
   <div class="dnl">${n.map((x,i)=>`<button type="button" class="dn${ed===i?" ed":""}" data-ni="${i}" aria-label="Змінити запис ${i+1}"><b${x.bg&&BG[x.bg]?` style="background:${BG[x.bg].c};color:#fff"`:""}>${i+1}</b><small>${hm(x.t)}</small><span>${esc(noteLabel(x))}</span></button>`).join("")}</div>
-  <textarea class="bgn" maxlength="500" rows="2" placeholder="${ed!=null?"Виправ опис позначки "+(ed+1):"Опис — необов’язково. Позначка ставиться дотиком до варіанта"}">${esc(dr)}</textarea>
+  <textarea class="bgn" maxlength="2000" rows="2" placeholder="${ed!=null?"Виправ опис позначки "+(ed+1):"Опис — необов’язково. Позначка ставиться дотиком до варіанта"}">${esc(dr)}</textarea>
   <div class="bgr"><button type="button" class="save bgs" ${dr.trim()||ed!=null?"":"hidden"} ${dr.trim()?"":"disabled"}>${ed!=null?"Зберегти зміни":"Додати опис"}</button>${ed!=null?`<button type="button" class="ghost bgc">Скасувати</button><button type="button" class="ghost bgd">Видалити</button>`:""}</div>
   ${m?`<button type="button" class="link bgx">прибрати позначку дня</button>`:""}</div>`}
 function paintDW(box,k,title,sub){const a=document.activeElement,foc=a&&box.contains(a)&&a.classList.contains("bgn");
-  if(foc&&!dwForce)return;box.innerHTML=dwHTML(k,title,sub);
+  if(foc&&!dwForce)return;box.innerHTML=dwHTML(k,title,sub);fitField(box.querySelector(".bgn"));
   if(foc){const t=box.querySelector(".bgn");t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
 function renderDays(){const t=dayKey(Date.now());
   paintDW($("dayC"),t,"Як минає день?","Не про ситуацію — про загальний фон: затяжна тривога теж рахується");
@@ -1839,7 +1877,7 @@ body.kb-open textarea{max-height:max(40px,calc(var(--vvh,100vh) - 16px))}
       const ov=openOverlay();
       if(ov){if(ov.id==="codeM"){document.getElementById("codeOk").click()}
         else if(ov.id==="e2eM"){const x=[...ov.querySelectorAll("#e2eLater,#e2eAskNo")].find(b=>b.offsetParent);if(x)x.click()}
-        else{const close=ov.querySelector("#recNo,#fNo,#mNo,#cNo,#evClose,#trashClose,#tkClose");if(close)close.click();else ov.classList.remove("on")}
+        else{const close=ov.querySelector("#recNo,#fNo,#cNo,#evClose,#trashClose,#tkClose");if(close)close.click();else ov.classList.remove("on")}
         setTimeout(sync,0);return}
       if(typeof go==="function")go("home")});
     window.__onScreen=s=>{screen=s;sync()};
@@ -2078,7 +2116,7 @@ function renderWins(){const n=superDays();$("wsN").textContent=n;$("wsT").textCo
   const ws=X("win").sort((a,b)=>b.ts-a.ts);
   $("winList").innerHTML=ws.length?ws.map(w=>`<div class="wi" data-id="${esc(w.id)}"><span class="wst">★</span><div><div>${esc(w.t)}</div><small>${esc(A.fmt(w.ts))}</small></div><button type="button" class="ghost" data-del aria-label="Видалити">✕</button></div>`).join(""):`<p class="note" style="margin-top:12px">Тут будуть твої перемоги ♡</p>`}
 $("winAdd").onclick=async()=>{const t=$("winIn").value.trim();if(!t){$("winIn").focus();return}const ts=Date.now();
-  try{await A.saveX("w"+ts.toString(36),{kind:"win",t,ts});$("winIn").value="";A.flash("Перемогу записано ★");renderWins()}catch(e){A.flash("Не вдалося зберегти")}};
+  try{await A.saveX("w"+ts.toString(36),{kind:"win",t,ts});$("winIn").value="";fitField($("winIn"));A.flash("Перемогу записано ★");renderWins()}catch(e){A.flash("Не вдалося зберегти")}};
 $("winList").onclick=async ev=>{const b=ev.target.closest("[data-del]");if(!b)return;const id=b.closest(".wi").dataset.id;
   if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Точно?";setTimeout(()=>{if(b.isConnected){b.dataset.sure="";b.textContent="✕"}},3000);return}
   try{await A.delX(id);renderWins()}catch(e){A.flash("Не вдалося видалити")}};
@@ -2087,11 +2125,13 @@ $("winList").onclick=async ev=>{const b=ev.target.closest("[data-del]");if(!b)re
 let sup=null;
 function savePrefs(patch){const p={...(A.xtra.find(x=>x.kind==="prefs")||{}),...patch,kind:"prefs",ts:Date.now()};delete p.id;return A.saveX("prefs",p)}
 function renderSup(){const p=A.xtra.find(x=>x.kind==="prefs")||{};if(!sup)sup={letter:p.letter||"",insp:[...(p.insp||[])],cont:[...(p.cont||[])]};
-  if(document.activeElement!==$("supL"))$("supL").value=sup.letter;
+  if(document.activeElement!==$("supL"))$("supL").value=sup.letter;fitField($("supL"));
   $("supI").innerHTML=sup.insp.length?`<div class="chips">${sup.insp.map((t,i)=>`<button type="button" class="chip pos" data-di="${i}" aria-label="Прибрати">${esc(t)} ✕</button>`).join("")}</div>`:`<p class="note">Музика, люди, місця, цитати — усе, що дає сили</p>`;
   $("supC").innerHTML=sup.cont.map((c,i)=>`<div class="wi"><span class="wst">☏</span><div><div>${esc(c.n)}</div><small>${esc(c.p)}</small></div><button type="button" class="ghost" data-dc="${i}" aria-label="Видалити">✕</button></div>`).join("")}
-const supSave=async(msg)=>{sup.letter=$("supL").value;try{await savePrefs({letter:sup.letter,insp:sup.insp,cont:sup.cont});if(msg)A.flash(msg)}catch(e){A.flash("Не вдалося зберегти")}};
-$("supIAdd").onclick=()=>{const v=$("supIIn").value.trim();if(!v)return;sup.insp.push(v);$("supIIn").value="";renderSup();supSave()};
+const supSave=async(msg)=>{sup.letter=$("supL").value;try{await savePrefs({letter:sup.letter,insp:sup.insp,cont:sup.cont});if(msg)A.flash(msg);return true}catch(e){A.flash("Не вдалося зберегти");return false}};
+$("supL").oninput=()=>{if(sup)sup.letter=$("supL").value};  // иначе перерисовка экрана стёрла бы несохранённое письмо
+$("supIAdd").onclick=async()=>{const f=$("supIIn"),v=f.value.trim();if(!v)return;sup.insp.push(v);f.value="";fitField(f);renderSup();
+  if(!await supSave()&&!f.value){const i=sup.insp.lastIndexOf(v);if(i>=0)sup.insp.splice(i,1);f.value=v;fitField(f);renderSup()}};  // не сохранилось — текст обратно в поле
 $("supCAdd").onclick=()=>{const n=$("supCN").value.trim(),p=$("supCP").value.trim();if(!n&&!p)return;sup.cont.push({n:n||p,p:n?p:""});$("supCN").value=$("supCP").value="";renderSup();supSave()};
 $("supI").onclick=ev=>{const b=ev.target.closest("[data-di]");if(!b)return;sup.insp.splice(+b.dataset.di,1);renderSup();supSave()};
 $("supC").onclick=ev=>{const b=ev.target.closest("[data-dc]");if(!b)return;sup.cont.splice(+b.dataset.dc,1);renderSup();supSave()};
@@ -2116,7 +2156,7 @@ function renderGrat(){const g=X("grat").sort((a,b)=>b.ts-a.ts),by={};g.forEach(x
   const td=dk(Date.now()),yd=dk(Date.now()-DAY);
   $("grList").innerHTML=g.length?Object.entries(by).map(([k,xs])=>`<section class="glass"><b class="ch">${k===td?"Сьогодні":k===yd?"Вчора":esc(new Date(xs[0].ts).toLocaleDateString("uk-UA",{day:"numeric",month:"long"}))}</b>${xs.map(x=>`<div class="wi" data-id="${esc(x.id)}"><span class="wst">♡</span><div><div>${esc(x.t)}</div><small>${hm(x.ts)}</small></div><button type="button" class="ghost" data-del aria-label="Видалити">✕</button></div>`).join("")}</section>`).join(""):`<p class="note" style="margin-top:12px">Тут з’являться твої записи вдячності ♡</p>`}
 $("grAdd").onclick=async()=>{const t=$("grIn").value.trim();if(!t){$("grIn").focus();return}const ts=Date.now();
-  try{await A.saveX("g"+ts.toString(36),{kind:"grat",t,ts});$("grIn").value="";A.flash("Записано ♡");renderGrat()}catch(e){A.flash("Не вдалося зберегти")}};
+  try{await A.saveX("g"+ts.toString(36),{kind:"grat",t,ts});$("grIn").value="";fitField($("grIn"));A.flash("Записано ♡");renderGrat()}catch(e){A.flash("Не вдалося зберегти")}};
 $("grList").onclick=async ev=>{const b=ev.target.closest("[data-del]");if(!b)return;const id=b.closest(".wi").dataset.id;
   if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Точно?";setTimeout(()=>{if(b.isConnected){b.dataset.sure="";b.textContent="✕"}},3000);return}
   try{await A.delX(id);renderGrat()}catch(e){A.flash("Не вдалося видалити")}};
@@ -2407,9 +2447,19 @@ input[type=range]{accent-color:var(--rose);width:100%;min-height:36px}
 .winc{display:flex;align-items:center;gap:16px}
 .winc .bigN{font-size:56px}
 .winc b{display:block;font-size:16px}
-.wi{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.wi{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .wi>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .wi small{display:block}
+.wi>div>div,.dn span{white-space:pre-wrap}.e .t,.op .t{white-space:pre-line}.mini2{overflow-wrap:anywhere}
+#supI .chip{max-width:100%;text-align:left;border-radius:18px;overflow-wrap:anywhere}
+/* поля, которые растут вместе с текстом (высоту ставит fitField) */
+:is(#winIn,#grIn,#mTxt,.bgn,#supL,#tkT){display:block;resize:none;max-height:min(46vh,360px)}
+body.kb-open textarea:is(#winIn,#grIn,.bgn,#supL){max-height:max(64px,min(240px,calc(var(--vvh,100vh) - 200px)))}
+body.kb-open #momM{top:var(--vvt,0px);bottom:auto;height:var(--vvh,100%)}
+body.kb-open #momM .fin-in{max-height:100%}
+body.kb-open #momM textarea{max-height:max(48px,min(140px,calc(var(--vvh,100vh) - 230px)))}
+.note.left{margin:4px 2px 0;font-size:13px;text-align:right}#momM .left{margin:-6px 2px 8px}
+.sr-left{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .wst{width:34px;height:34px;border-radius:50%;background:rgba(233,140,175,.15);color:var(--rose);display:grid;place-items:center;flex:none}
 .wi .ghost{min-width:40px}
 #supL,#winIn{width:100%;box-sizing:border-box;padding:10px 12px;font:inherit}

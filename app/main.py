@@ -59,7 +59,7 @@ errlog.setup(Path(DB_PATH).parent / "logs")   # data/logs/errors.log — пер�
 # Кто уже перешёл, остаётся на E2E при любом значении.
 E2E_USERS = os.environ.get("E2E_USERS", "admins").strip().lower()
 E2E_MAX_BODY = 16 * 1024 * 1024
-BLOB_MAX = 200_000
+BLOB_MAX = 400_000
 
 class UkMiddleware(BaseRequestMiddleware):
     """Все исходящие сообщения бота — на языке получателя (если он выбрал украинский)."""
@@ -1138,6 +1138,40 @@ async def api_share_update(request):
     return web.json_response({"ok": True})
 
 
+# Заголовок User-Agent присылает посторонний: сам он в сообщение не попадает, только слова из этих списков.
+# Порядок важен: Edge, Opera и другие тоже называют себя Chrome, а Chrome называет себя Safari.
+UA_SYSTEMS = (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"), ("CrOS", "ChromeOS"),
+              ("Macintosh", "Mac"), ("Linux", "Linux"))
+UA_BROWSERS = ((r"Edg(?:e|A|iOS)?/", "Edge"), (r"OPR/|Opera|OPiOS/|OPT/", "Opera"), (r"YaBrowser/", "Yandex Browser"),
+               (r"SamsungBrowser/", "Samsung Internet"), (r"Firefox/|FxiOS/", "Firefox"), (r"Chrome/|CriOS/", "Chrome"),
+               (r"Version/\S+ (?:Mobile/\S+ )?Safari/", "Safari"))
+
+
+def ua_device(ua: str) -> str:
+    """Грубо: «Chrome на Windows». Нигде не хранится и в журнал не пишется."""
+    ua = (ua or "")[:512]
+    system = next((name for mark, name in UA_SYSTEMS if mark in ua), "")
+    browser = next((name for rx, name in UA_BROWSERS if re.search(rx, ua)), "")
+    if browser and system:
+        return f"{browser} на {system}"
+    if system:
+        return f"браузер на {system}"
+    return browser or "неизвестное устройство"
+
+
+def link_opened_text(ua: str, now: datetime | None = None) -> str:
+    """Уведомление об открытии ссылки. Своего пояса у пользователя на сервере нет, поэтому пояс подписан."""
+    now = now.astimezone(TZ) if now else datetime.now(TZ)
+    if TZ.key in ("Europe/Kyiv", "Europe/Kiev"):
+        zone = "по киевскому времени"
+    else:
+        off = now.strftime("%z")
+        zone = f"(UTC{off[:3]}:{off[3:]})"
+    return (f"👀 Ссылку открыли (ссылка для браузера) в {now:%H:%M} {zone}.\n"
+            f"Устройство: {ua_device(ua)}.\n"
+            "Если это был ты, всё в порядке. Закрыть доступ можно в приложении: Ещё → Доступ для специалиста.")
+
+
 async def api_share_public(request):
     """Этап 3: данные для share.html — зашифрованный снимок. Ключ в #фрагменте, сюда не приходит."""
     headers = SHARE_HEADERS
@@ -1153,8 +1187,7 @@ async def api_share_public(request):
     if s.get("kind") == "link":
         if db.link_notify_due(s["id"], SHARE_NOTIFY_MIN * 60):
             try:
-                await bot.send_message(s["uid"], "👀 Ссылку открыли (ссылка для браузера). "
-                                                 "Закрыть доступ можно в приложении: Ещё → Доступ для специалиста.")
+                await bot.send_message(s["uid"], link_opened_text(request.headers.get("User-Agent", "")))
             except Exception:
                 pass
     elif s["first_view"]:
@@ -1745,7 +1778,7 @@ table.sheet{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .sheet th{background:var(--gs);text-align:left;font-weight:700;padding:10px;border:solid var(--line);border-width:1px 0;vertical-align:bottom;font-size:13px;min-width:8.3em}
 .sheet th:first-child{border-left-width:1px;border-radius:14px 0 0 14px;min-width:6.6em}.sheet th:last-child{border-right-width:1px;border-radius:0 14px 14px 0;min-width:13em}
 .sheet th:nth-child(4){min-width:9.1em}.sheet th:nth-child(6){min-width:7.3em}.sheet th:nth-child(7){min-width:6.2em}
-.sheet td{background:var(--card);padding:10px;border:0 solid var(--line);border-top-width:1px;vertical-align:top;overflow-wrap:anywhere}
+.sheet td{background:var(--card);padding:10px;border:0 solid var(--line);border-top-width:1px;vertical-align:top;overflow-wrap:anywhere}.sheet .u{white-space:pre-line}
 .sheet td+td,.sheet th+th{border-left:1px solid var(--line)}
 .sheet tbody::before{content:"";display:table-row;height:14px}
 .sheet tbody tr:first-child td{border-top:2px solid var(--day)}.sheet tbody tr:last-child td{border-bottom:2px solid var(--day)}
